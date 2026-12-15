@@ -33,6 +33,9 @@ reference value, with the error shown on screen.
 | **SABR Model** | Hagan approximation, least-squares smile calibration, SABR Monte Carlo | Calibration recovers true (α, ρ, ν) to ~1e-17 RMSE on synthetic smile; Hagan ATM matches analytic ATM vol |
 | **Kelly Criterion** | Binary/normal/multi-asset Kelly, growth curves, wealth simulation | f\* = p − q/b exactly (analytic = numeric); normal Kelly = (μ−rf)/σ²; g(full) > g(half) > 0 |
 | **Pairs Trading** | Cointegrated-pair simulation, OLS hedge ratio, ADF test, z-score backtest | Hedge ratio within 3 SE of truth; ADF t = −5.21 rejects unit root; balance-sheet & flow accounting errors < 1e-6 |
+| **Real Options** | Deferral/expansion/abandonment lattices, investment triggers | Perpetual trigger matches Dixit–Pindyck closed form exactly (385.08); finite-horizon trigger below it; option value ≥ NPV |
+| **Futures Hedging** | Min-variance hedge ratio, basis risk, causal rolling hedge, cross-hedge | ĥ = 0.629 vs true 0.640 (within SE); hedged-variance identity exact (~1e-19); effectiveness = R² |
+| **Portfolio Insurance** | Protective put vs CPPI, gap risk, insurance cost sweeps | CPPI terminal wealth ≥ floor on GBM paths (min 90.79 vs floor 90); multiplier identity exact |
 
 ## Run locally
 

@@ -69,6 +69,12 @@ Use the sidebar to open a lab:
     wealth-path simulation.
 25. **Pairs Trading** — cointegration testing and a z-score backtest with
     transaction costs.
+26. **Real Options** — deferral, expansion, and abandonment options on a
+    binomial lattice vs the static NPV rule.
+27. **Futures Hedging** — minimum-variance hedge ratios, basis risk, and
+    rolling out-of-sample evaluation.
+28. **Portfolio Insurance** — protective puts vs CPPI, floor protection,
+    and gap risk under jumps.
 
 All labs are bilingual (English / 中文), seed-fixed for reproducibility, and
 run with no API keys.

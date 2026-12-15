@@ -519,3 +519,51 @@ def test_pairs_cointegration(pairs):
     bt = pairs.backtest_pairs_zscore(sim["p_a"], sim["p_b"], ols["alpha_hat"], ols["beta_hat"], 60, 2.0, 0.5, 4.0, 5.0)
     assert bt["max_bs_err"] < 1e-6
     assert bt["max_flow_err"] < 1e-6
+
+
+# --- Real options lab ---------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def realopt():
+    return load("realopt_page", "26_Real_Options.py")
+
+
+def test_real_options_trigger(realopt):
+    import math as _m
+    b = 0.5 - 0.75 + _m.sqrt(0.0625 + 2.5)
+    assert realopt.dixit_pindyck_perpetual_trigger(100.0, 0.05, 0.02, 0.20) == pytest.approx(b / (b - 1) * 100, abs=1e-9)
+    v = realopt.value_deferral_lattice(120.0, 100.0, 0.05, 0.02, 0.20, 5.0, 200)
+    assert v["option_value"] >= 20.0
+    trig = realopt.find_deferral_trigger(100.0, 0.05, 0.02, 0.20, 5.0, 200)
+    assert 100.0 < trig < realopt.dixit_pindyck_perpetual_trigger(100.0, 0.05, 0.02, 0.20)
+
+
+# --- Futures hedging lab ------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def hedging():
+    return load("hedging_page", "27_Futures_Hedging.py")
+
+
+def test_hedge_ratio_recovery(hedging):
+    sim = hedging.simulate_spot_futures_returns(1000, 0.20, 0.25, 0.8, 0.22, 0.6, 42)
+    ols = hedging.ols_min_var_hedge(sim["r_s"], sim["r_f"])
+    assert abs(ols["h_hat"] - 0.8 * 0.20 / 0.25) < 3 * ols["se_h"]
+    assert ols["identity_abs_err"] < 1e-15
+    assert ols["he_is"] == pytest.approx(ols["r2"], abs=1e-9)
+
+
+# --- Portfolio insurance lab --------------------------------------------------
+
+@pytest.fixture(scope="module")
+def cppi():
+    return load("cppi_page", "28_Portfolio_Insurance.py")
+
+
+def test_cppi_floor(cppi):
+    import math as _m
+    paths = cppi.simulate_asset_paths(100.0, 0.05, 0.20, 1.0, 2000, 252, 42)
+    res = cppi.run_cppi_on_paths(paths["s_paths"], 100.0, 90.0, 0.02, 1.0, 4.0)
+    w_term = np.asarray(res["w_term"])
+    assert w_term.min() >= 90.0 - 0.5
+    assert res["max_mult_err"] < 1e-9
