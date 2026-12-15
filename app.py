@@ -53,6 +53,8 @@ Use the sidebar to open a lab:
     Carlo, benchmarked against a fine binomial tree.
 17. **Short-Rate Models** — Vasicek and CIR bond prices, yield curves, and
     bond options, analytic vs Monte Carlo.
+18. **GARCH Volatility** — GARCH(1,1) simulation, maximum-likelihood
+    estimation, and volatility forecast term structure.
 19. **Risk-Neutral Density** — Breeden–Litzenberger density extraction from
     a SABR/SVI-smoothed call smile.
 
