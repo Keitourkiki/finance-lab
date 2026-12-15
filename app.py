@@ -45,6 +45,10 @@ Use the sidebar to open a lab:
     rates, DV01, and FRAs.
 13. **Merton Credit Risk** — structural credit model with calibration from
     equity value and volatility, distance-to-default, and credit spreads.
+15. **Black-Litterman** — equilibrium implied returns and investor views
+    blended into posterior expected returns and weights.
+16. **Longstaff-Schwartz** — American put pricing by least-squares Monte
+    Carlo, benchmarked against a fine binomial tree.
 
 All labs are bilingual (English / 中文), seed-fixed for reproducibility, and
 run with no API keys.

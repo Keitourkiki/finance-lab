@@ -21,6 +21,8 @@ reference value, with the error shown on screen.
 | **Exotic Options** | Asian & barrier options by Monte Carlo, control variates, Brownian-bridge correction | Geometric Asian MC vs Kemna–Vorst closed form within standard error; barrier → vanilla as barrier → ∞ |
 | **Interest Rate Swaps** | Swap valuation from a bootstrapped curve, par rate, DV01, FRAs | Par swap NPV = 0; floating leg = 1 − DF(Tₙ) identity; DV01 vs bump repricing |
 | **Merton Credit Risk** | Structural credit model, calibration from equity value/volatility, credit spreads | Calibrated parameters reproduce input equity value/volatility (~1e-12); equity + debt = asset value |
+| **Black-Litterman** | Equilibrium implied returns, absolute/relative views, posterior weights | Implied returns reproduce market weights (~1e-16); posterior → prior at zero confidence, → view at full confidence |
+| **Longstaff-Schwartz** | American puts by least-squares Monte Carlo, exercise-boundary visualization | LSM vs 2,000-step binomial tree within standard error (4.481 vs 4.487 on the LS2001 benchmark); LSM ≥ European |
 
 ## Run locally
 

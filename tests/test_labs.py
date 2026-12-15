@@ -292,3 +292,40 @@ def test_merton_calibration_round_trip(merton):
     total = fwd["equity"] + fwd["debt"] if isinstance(fwd, dict) else None
     if total is not None:
         assert total == pytest.approx(cal["V0"], abs=1e-6)
+
+
+# --- Black-Litterman lab ------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def blab():
+    return load("bl_page", "15_Black_Litterman.py")
+
+
+def test_black_litterman_limits(blab):
+    vols = np.array([0.18, 0.07, 0.25, 0.15, 0.20])
+    corr = np.eye(5) + 0.2 * (np.ones((5, 5)) - np.eye(5))
+    cov = blab.build_covariance_matrix(vols, corr)
+    w_mkt = np.array([0.3, 0.2, 0.2, 0.15, 0.15])
+    pi = blab.equilibrium_implied_returns(2.5, cov, w_mkt)
+    recovered = np.asarray(blab.optimize_mv_weights(pi, cov, 2.5, True))
+    assert np.max(np.abs(recovered - w_mkt)) < 1e-9
+    views = [{"active": True, "a": 0, "b": 1, "vtype": "absolute", "q_pct": 10.0, "conf_pct": 50.0}]
+    for conf, want in ((0.0, pi[0]), (1.0, 0.10)):
+        pack = blab.build_view_matrices(views, 5, 0.05, cov, confidence_override=conf)
+        mu = np.asarray(blab.solve_black_litterman(pi, cov, 0.05, 2.5, pack)["mu_bl"])
+        assert mu[0] == pytest.approx(want, abs=1e-9)
+
+
+# --- Longstaff-Schwartz lab ---------------------------------------------------
+
+@pytest.fixture(scope="module")
+def lsm():
+    return load("lsm_page", "16_Longstaff_Schwartz.py")
+
+
+def test_lsm_against_tree_benchmark(lsm):
+    bench = lsm.crr_put_benchmark(36, 40, 1.0, 0.06, 0.20, 2000)
+    res = lsm.price_american_put_lsm(36, 40, 1.0, 0.06, 0.20, n_steps=50, n_paths=50000)
+    assert res["am_price"] >= res["eu_mc_price"]
+    assert abs(res["am_price"] - bench["am_price"]) < 3 * res["am_se"] + 0.01
+    assert bench["eu_price"] == pytest.approx(lsm.bs_put_price(36, 40, 1.0, 0.06, 0.20), abs=1e-3)
