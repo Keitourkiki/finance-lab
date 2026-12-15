@@ -45,6 +45,8 @@ Use the sidebar to open a lab:
     rates, DV01, and FRAs.
 13. **Merton Credit Risk** — structural credit model with calibration from
     equity value and volatility, distance-to-default, and credit spreads.
+14. **Heston Stochastic Volatility** — semi-analytic and Monte Carlo pricing
+    under stochastic volatility, with the implied-volatility smile.
 15. **Black-Litterman** — equilibrium implied returns and investor views
     blended into posterior expected returns and weights.
 16. **Longstaff-Schwartz** — American put pricing by least-squares Monte

@@ -329,3 +329,25 @@ def test_lsm_against_tree_benchmark(lsm):
     assert res["am_price"] >= res["eu_mc_price"]
     assert abs(res["am_price"] - bench["am_price"]) < 3 * res["am_se"] + 0.01
     assert bench["eu_price"] == pytest.approx(lsm.bs_put_price(36, 40, 1.0, 0.06, 0.20), abs=1e-3)
+
+
+# --- Heston lab ---------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def heston():
+    return load("heston_page", "14_Heston_Stochastic_Vol.py")
+
+
+def test_heston_lewis_matches_gil_pelaez(heston):
+    for xi in (0.005, 0.3):
+        lewis = heston.heston_price_lewis(100, 100, 1.0, 0.05, 0.04, 0.04, 2.0, xi, -0.7, "call")
+        gp = heston.heston_price_gil_pelaez(100, 100, 1.0, 0.05, 0.04, 0.04, 2.0, xi, -0.7, "call")
+        assert abs(lewis - gp) < 1e-6
+
+
+def test_heston_zero_vol_of_vol_limit(heston):
+    lewis = heston.heston_price_lewis(100, 100, 1.0, 0.05, 0.04, 0.04, 2.0, 1e-4, -0.7, "call")
+    assert lewis == pytest.approx(10.4506, abs=1e-3)
+    mc = heston.heston_mc_full_truncation(100, 100, 1.0, 0.05, 0.04, 0.04, 2.0, 0.3, -0.7, n_paths=40000, n_steps=100)
+    gp = heston.heston_price_gil_pelaez(100, 100, 1.0, 0.05, 0.04, 0.04, 2.0, 0.3, -0.7, "call")
+    assert abs(mc["call_price"] - gp) < 3 * mc["call_se"] + 0.02
