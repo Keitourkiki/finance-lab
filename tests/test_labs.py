@@ -415,3 +415,37 @@ def test_rnd_integral_and_forward(rnd):
     if rep.ndim == 2:
         rep = rep[0]
     assert np.max(np.abs(rep - calls)) < 0.05
+
+
+# --- Jump-diffusion lab -------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def jumpdiff():
+    return load("jumpdiff_page", "20_Merton_Jump_Diffusion.py")
+
+
+def test_jump_diffusion_limits(jumpdiff):
+    series0 = jumpdiff.merton_series_price(100, 100, 1, 0.05, 0, 0.2, 0.0, -0.1, 0.3)
+    assert series0 == pytest.approx(10.4506, abs=1e-3)
+    series = jumpdiff.merton_series_price(100, 100, 1, 0.05, 0, 0.2, 0.5, -0.1, 0.3)
+    mc = jumpdiff.merton_mc_price(100, 100, 1, 0.05, 0, 0.2, 0.5, -0.1, 0.3, 100000)
+    assert abs(mc["call_price"] - series) < 3 * mc["call_se"] + 0.02
+
+
+# --- Gaussian copula CDO lab --------------------------------------------------
+
+@pytest.fixture(scope="module")
+def copula():
+    return load("copula_page", "21_Gaussian_Copula_CDO.py")
+
+
+def test_copula_tranche_adding_up(copula):
+    sa = copula.semi_analytic_tranches(100, 0.05, 0.4, 0.3, 0.03, 0.07)
+    assert sa["el_eq"] + sa["el_mz"] + sa["el_sn"] == pytest.approx(sa["el_port"], abs=1e-9)
+    assert sa["el_port"] == pytest.approx(0.05 * 0.6, abs=1e-9)
+    mc = copula.mc_gaussian_copula_tranches(100, 0.05, 0.4, 0.3, 0.03, 0.07, 200000)
+    assert abs(mc["el_sn"] - sa["el_sn"]) < 3 * mc["se_sn"] + 0.001
+    lo = copula.semi_analytic_tranches(100, 0.05, 0.4, 0.0, 0.03, 0.07)
+    hi = copula.semi_analytic_tranches(100, 0.05, 0.4, 0.6, 0.03, 0.07)
+    assert hi["el_sn"] > lo["el_sn"]
+    assert hi["el_eq"] < lo["el_eq"]

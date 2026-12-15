@@ -27,6 +27,8 @@ reference value, with the error shown on screen.
 | **Short-Rate Models** | Vasicek & CIR bond prices, yield curves, bond options | MC bond price vs analytic (Vasicek diff ~4e-6); CIR paths stay non-negative; long-run yield asymptote |
 | **GARCH Volatility** | GARCH(1,1) simulation, NumPy MLE (grid + Nelder–Mead), forecast term structure | Estimates recover true parameters (α 0.0801 vs 0.08); log-likelihood at estimates ≥ at true parameters; forecast → unconditional variance |
 | **Risk-Neutral Density** | SABR smile, SVI smoothing, Breeden–Litzenberger density, tail probabilities | Density integrates to 1 (0.9986 on the test grid); density mean ≈ forward; repricing reproduces input calls |
+| **Merton Jump-Diffusion** | Poisson-series and Monte Carlo pricing, IV smile | Series → Black–Scholes as λ → 0 (exact); series vs MC within standard error (13.358 vs 13.334 ± 0.068) |
+| **Gaussian Copula CDO** | One-factor copula tranche expected losses, implied correlation | Tranche ELs sum to portfolio EL (PD × LGD); MC vs semi-analytic agree; senior EL ↑ / equity EL ↓ with correlation |
 
 ## Run locally
 

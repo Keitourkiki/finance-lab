@@ -57,6 +57,10 @@ Use the sidebar to open a lab:
     estimation, and volatility forecast term structure.
 19. **Risk-Neutral Density** — Breeden–Litzenberger density extraction from
     a SABR/SVI-smoothed call smile.
+20. **Merton Jump-Diffusion** — series and Monte Carlo pricing under
+    jump-diffusion, with the implied-volatility smile.
+21. **Gaussian Copula CDO** — tranche expected losses by Monte Carlo and
+    semi-analytic integration, with implied correlation.
 
 All labs are bilingual (English / 中文), seed-fixed for reproducibility, and
 run with no API keys.
