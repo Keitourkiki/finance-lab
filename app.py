@@ -33,6 +33,12 @@ Use the sidebar to open a lab:
    options, with convergence to Black–Scholes.
 7. **Yield Curve Fitting** — fit a Nelson–Siegel curve by least squares, with
    forward rates, discount factors, and parameter recovery checks.
+8. **Option Strategies** — multi-leg strategies (spreads, straddles, iron
+   condors) with payoff charts, combined Greeks, and breakevens.
+9. **Efficient Frontier** — Markowitz mean–variance optimization with the
+   minimum-variance and tangency portfolios.
+10. **Finite Difference PDE** — solve the Black–Scholes PDE with explicit and
+    Crank–Nicolson schemes, with grid-convergence checks.
 
 All labs are bilingual (English / 中文), seed-fixed for reproducibility, and
 run with no API keys.

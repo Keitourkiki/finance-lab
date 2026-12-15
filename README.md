@@ -15,6 +15,9 @@ reference value, with the error shown on screen.
 | **Implied Volatility** | IV from market prices (bisection vs Newton–Raphson), volatility smile | Price → IV → price round-trip; both solvers agree; recovers σ = 20% from the 10.4506 benchmark price |
 | **Binomial Tree** | Cox–Ross–Rubinstein trees, European & American exercise | Tree price converges to Black–Scholes; American put premium ≥ 0; put–call parity on the tree |
 | **Yield Curve Fitting** | Nelson–Siegel least-squares fit, forward curve, discount factors | Noiseless parameter recovery to ~1e-14; refit residuals; discount-factor monotonicity |
+| **Option Strategies** | Multi-leg strategies, payoff & value charts, combined Greeks, breakevens | Expiry payoff vs analytic piecewise-linear payoff; strategy value vs sum of leg Black–Scholes prices |
+| **Efficient Frontier** | Markowitz optimization, minimum-variance & tangency portfolios, capital allocation line | Analytic frontier vs KKT solution (~1e-16); two-asset closed form; weights sum to 1 |
+| **Finite Difference PDE** | Black–Scholes PDE by explicit & Crank–Nicolson schemes, price surfaces | PDE price vs closed form with 2nd-order grid convergence; American put ≥ European put |
 
 ## Run locally
 

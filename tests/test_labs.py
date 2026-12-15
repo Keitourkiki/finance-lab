@@ -156,3 +156,81 @@ def test_nelson_siegel_recovery(curve):
         y = curve.nelson_siegel_yield(t, fit["beta0"], fit["beta1"], fit["beta2"], fit["lam"])
         d = curve.nelson_siegel_discount(t, fit["beta0"], fit["beta1"], fit["beta2"], fit["lam"])
         assert d == pytest.approx(math.exp(-y * t), abs=1e-12)
+
+
+# --- Option strategies lab ----------------------------------------------------
+
+@pytest.fixture(scope="module")
+def strat():
+    return load("strat_page", "8_Option_Strategies.py")
+
+
+def test_straddle_payoff_and_value(strat):
+    legs = strat.build_strategy_preset("straddle", 100, 1.0, 0.05, 0.20)
+    for spot in (80.0, 100.0, 120.0):
+        assert strat.strategy_expiry_payoff(spot, legs) == pytest.approx(abs(spot - 100), abs=1e-9)
+    piecewise = strat.build_analytic_piecewise_payoff(legs)
+    for spot in (85.0, 95.0, 105.0, 115.0):
+        assert strat.evaluate_piecewise(spot, piecewise) == pytest.approx(
+            strat.strategy_expiry_payoff(spot, legs), abs=1e-9
+        )
+    value = strat.strategy_bs_value(100, legs, 1.0, 0.05, 0.20)
+    leg_sum = sum(
+        leg["quantity"] * strat.bs_price(100, leg["strike"], 1.0, 0.05, 0.20, leg["option_type"])
+        for leg in legs
+    )
+    assert value == pytest.approx(leg_sum, abs=1e-9)
+    assert value == pytest.approx(10.4506 + 5.5735, abs=1e-3)
+
+
+# --- Efficient frontier lab ---------------------------------------------------
+
+@pytest.fixture(scope="module")
+def frontier():
+    return load("frontier_page", "9_Efficient_Frontier.py")
+
+
+def test_frontier_analytic_vs_kkt(frontier):
+    mu = np.array([0.08, 0.04, 0.12])
+    vols = np.array([0.18, 0.07, 0.25])
+    corr = np.array([[1, 0.2, 0.3], [0.2, 1, 0.1], [0.3, 0.1, 1.0]])
+    cov = frontier.build_covariance_matrix(vols, corr)
+    model = frontier.solve_markowitz_analytic(mu, cov)
+    w = np.asarray(frontier.frontier_portfolio_analytic(0.08, model, cov)["weights"])
+    assert w.sum() == pytest.approx(1.0, abs=1e-9)
+    assert float(w @ mu) == pytest.approx(0.08, abs=1e-9)
+    w_kkt, _ = frontier.frontier_portfolio_kkt(0.09, mu, cov)
+    w_ana = np.asarray(frontier.frontier_portfolio_analytic(0.09, model, cov)["weights"])
+    assert np.max(np.abs(w_ana - np.asarray(w_kkt))) < 1e-9
+    assert model["var_mvp_analytic"] <= min(vols**2)
+
+
+def test_two_asset_closed_form(frontier):
+    two = frontier.two_asset_closed_form(0.08, 0.04, 0.18, 0.07, 0.2, 0.02)
+    s1, s2, rho = 0.18, 0.07, 0.2
+    w1 = (s2**2 - rho * s1 * s2) / (s1**2 + s2**2 - 2 * rho * s1 * s2)
+    assert two["w1_mvp"] == pytest.approx(w1, abs=1e-12)
+
+
+# --- Finite difference PDE lab ------------------------------------------------
+
+@pytest.fixture(scope="module")
+def pde():
+    return load("pde_page", "10_Finite_Difference_PDE.py")
+
+
+def test_pde_convergence(pde):
+    bs = pde.bs_price_scalar(100, 100, 1.0, 0.05, 0.20, "call")
+    assert bs == pytest.approx(10.4506, abs=5e-5)
+    errs = []
+    for m, n in ((100, 100), (200, 200), (400, 400)):
+        res = pde.solve_bs_pde(100, 100, 1.0, 0.05, 0.20, m, n, "call", "european", "crank_nicolson")
+        errs.append(abs(res["price"] - bs))
+    assert errs[2] < errs[1] < errs[0] and errs[2] < 0.005
+
+
+def test_pde_american_put_premium(pde):
+    eu = pde.solve_bs_pde(100, 100, 1.0, 0.05, 0.20, 200, 200, "put", "european", "crank_nicolson")["price"]
+    am = pde.solve_bs_pde(100, 100, 1.0, 0.05, 0.20, 200, 200, "put", "american", "crank_nicolson")["price"]
+    assert am >= eu
+    assert eu == pytest.approx(5.5735, abs=0.01)
