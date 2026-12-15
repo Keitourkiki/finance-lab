@@ -96,3 +96,63 @@ def test_bond_duration(bond):
     assert metrics["mac_dur"] == pytest.approx(independent, abs=1e-9)
     zero = bond.bond_risk_metrics(1000, 0.0, 10, 0.05, 2)
     assert zero["mac_dur"] == pytest.approx(10.0, abs=1e-9)
+
+
+# --- Implied volatility lab ---------------------------------------------------
+
+@pytest.fixture(scope="module")
+def ivlab():
+    return load("iv_page", "5_Implied_Volatility.py")
+
+
+def test_iv_recovery(ivlab):
+    price = ivlab.bs_price(100, 100, 1.0, 0.05, 0.20, "call")
+    assert price == pytest.approx(10.4506, abs=5e-5)
+    bis = ivlab.solve_iv_bisection(price, 100, 100, 1.0, 0.05, "call")
+    new = ivlab.solve_iv_newton(price, 100, 100, 1.0, 0.05, "call")
+    assert bis["iv"] == pytest.approx(0.20, abs=1e-6)
+    assert new["iv"] == pytest.approx(0.20, abs=1e-6)
+    assert new["iterations"] < bis["iterations"]
+    put_price = ivlab.bs_price(90, 110, 0.5, 0.03, 0.35, "put")
+    assert ivlab.solve_iv_bisection(put_price, 90, 110, 0.5, 0.03, "put")["iv"] == pytest.approx(0.35, abs=1e-6)
+
+
+# --- Binomial tree lab --------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def tree():
+    return load("tree_page", "6_Binomial_Tree.py")
+
+
+def test_binomial_convergence_and_parity(tree):
+    bs = tree.bs_price(100, 100, 1.0, 0.05, 0.20, "call")
+    errs = [abs(tree.crr_price(100, 100, 1.0, 0.05, 0.20, n, "call", "european")["price"] - bs) for n in (50, 500)]
+    assert errs[1] < errs[0] and errs[1] < 0.01
+    eu_put = tree.crr_price(100, 100, 1.0, 0.05, 0.20, 200, "put", "european")["price"]
+    am_put = tree.crr_price(100, 100, 1.0, 0.05, 0.20, 200, "put", "american")["price"]
+    assert am_put >= eu_put
+    call = tree.crr_price(100, 100, 1.0, 0.05, 0.20, 200, "call", "european")["price"]
+    assert call - eu_put == pytest.approx(100 - 100 * math.exp(-0.05), abs=1e-6)
+
+
+# --- Yield curve fitting lab --------------------------------------------------
+
+@pytest.fixture(scope="module")
+def curve():
+    return load("curve_page", "7_Yield_Curve_Fitting.py")
+
+
+def test_nelson_siegel_recovery(curve):
+    tenors, clean, noisy, _ = curve.generate_synthetic_yields()
+    fit = curve.fit_nelson_siegel(tenors, clean)
+    true = curve.SYNTHETIC_TRUE_PARAMS
+    assert fit["beta0"] == pytest.approx(true["beta0"], abs=1e-8)
+    assert fit["beta1"] == pytest.approx(true["beta1"], abs=1e-8)
+    assert fit["beta2"] == pytest.approx(true["beta2"], abs=1e-8)
+    assert fit["lam"] == pytest.approx(true["lam"], abs=1e-6)
+    mono = curve.check_discount_monotonicity(fit["beta0"], fit["beta1"], fit["beta2"], fit["lam"])
+    assert mono["is_monotone"]
+    for t in (1.0, 5.0, 10.0):
+        y = curve.nelson_siegel_yield(t, fit["beta0"], fit["beta1"], fit["beta2"], fit["lam"])
+        d = curve.nelson_siegel_discount(t, fit["beta0"], fit["beta1"], fit["beta2"], fit["lam"])
+        assert d == pytest.approx(math.exp(-y * t), abs=1e-12)

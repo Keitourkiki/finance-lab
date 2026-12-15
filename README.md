@@ -12,6 +12,9 @@ reference value, with the error shown on screen.
 | **Greeks Sensitivity** | Delta, Gamma, Vega, Theta, Rho vs spot and time; higher-order sensitivities | Analytic Greeks vs central finite differences (relative errors ~1e-8–1e-10); Hull textbook benchmark |
 | **Portfolio Risk** | 2–4 asset portfolios, Monte Carlo paths, VaR / Expected Shortfall, risk contributions | Simulated volatility vs analytic $w^\top\Sigma w$; Euler risk-contribution identity; diversification benchmarks |
 | **Bond Pricing & Yield** | Bond price ↔ YTM (bisection), duration & convexity, yield curve | Price → yield → price round-trip error ~1e-11; annuity vs cash-flow DCF; textbook benchmarks |
+| **Implied Volatility** | IV from market prices (bisection vs Newton–Raphson), volatility smile | Price → IV → price round-trip; both solvers agree; recovers σ = 20% from the 10.4506 benchmark price |
+| **Binomial Tree** | Cox–Ross–Rubinstein trees, European & American exercise | Tree price converges to Black–Scholes; American put premium ≥ 0; put–call parity on the tree |
+| **Yield Curve Fitting** | Nelson–Siegel least-squares fit, forward curve, discount factors | Noiseless parameter recovery to ~1e-14; refit residuals; discount-factor monotonicity |
 
 ## Run locally
 

@@ -27,6 +27,12 @@ Use the sidebar to open a lab:
    Expected Shortfall, verified against the analytic variance formula.
 4. **Bond Pricing & Yield** — bond prices, YTM by bisection, duration and
    convexity, and a yield-curve tool, verified by round-trip repricing.
+5. **Implied Volatility** — recover volatility from a market price by
+   bisection and Newton–Raphson, with a volatility-smile chart.
+6. **Binomial Tree** — Cox–Ross–Rubinstein pricing for European and American
+   options, with convergence to Black–Scholes.
+7. **Yield Curve Fitting** — fit a Nelson–Siegel curve by least squares, with
+   forward rates, discount factors, and parameter recovery checks.
 
 All labs are bilingual (English / 中文), seed-fixed for reproducibility, and
 run with no API keys.
