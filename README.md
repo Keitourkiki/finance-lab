@@ -1,0 +1,38 @@
+# Finance Lab
+
+A collection of interactive, self-verifying finance learning labs built with
+Streamlit. Every number in every lab is checked against a closed-form or
+reference value, with the error shown on screen.
+
+## Labs
+
+| Lab | What it teaches | Verification |
+|---|---|---|
+| **Monte Carlo Pricing** | European option pricing by GBM simulation, Greeks, convergence | Monte Carlo vs Black–Scholes (10.4205 vs 10.4506, seed 42, 100k paths); put–call parity |
+| **Greeks Sensitivity** | Delta, Gamma, Vega, Theta, Rho vs spot and time; higher-order sensitivities | Analytic Greeks vs central finite differences (relative errors ~1e-8–1e-10); Hull textbook benchmark |
+| **Portfolio Risk** | 2–4 asset portfolios, Monte Carlo paths, VaR / Expected Shortfall, risk contributions | Simulated volatility vs analytic $w^\top\Sigma w$; Euler risk-contribution identity; diversification benchmarks |
+| **Bond Pricing & Yield** | Bond price ↔ YTM (bisection), duration & convexity, yield curve | Price → yield → price round-trip error ~1e-11; annuity vs cash-flow DCF; textbook benchmarks |
+
+## Run locally
+
+```bash
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+Then pick a lab from the sidebar. All labs are bilingual (English / 中文),
+seed-fixed for reproducibility, and need no API keys.
+
+## Tests
+
+```bash
+python -m pytest tests/
+```
+
+The test suite checks each lab's core formulas against independent reference
+values (Black–Scholes prices and Greeks, the analytic portfolio variance
+formula, textbook bond prices, and YTM round-trips).
+
+## License
+
+MIT

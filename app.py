@@ -1,0 +1,39 @@
+"""Finance Lab — a collection of interactive, self-verifying finance learning labs.
+
+Run locally:
+  pip install -r requirements.txt
+  streamlit run app.py
+"""
+
+import streamlit as st
+
+st.set_page_config(page_title="Finance Lab", page_icon="🧪", layout="wide")
+
+st.title("🧪 Finance Lab")
+st.markdown(
+    """
+Interactive finance learning labs where **every number is verified against a
+closed-form or reference value** — Monte Carlo vs Black–Scholes, analytic vs
+finite-difference Greeks, simulated vs analytic portfolio volatility, and
+price → yield → price round-trips.
+
+Use the sidebar to open a lab:
+
+1. **Monte Carlo Pricing** — option pricing by simulation, with Greeks,
+   convergence charts, and a bilingual tutor.
+2. **Greeks Sensitivity** — how Delta, Gamma, Vega, Theta, and Rho move with
+   spot and time, verified against finite differences.
+3. **Portfolio Risk** — Monte Carlo portfolio simulation with VaR and
+   Expected Shortfall, verified against the analytic variance formula.
+4. **Bond Pricing & Yield** — bond prices, YTM by bisection, duration and
+   convexity, and a yield-curve tool, verified by round-trip repricing.
+
+All labs are bilingual (English / 中文), seed-fixed for reproducibility, and
+run with no API keys.
+"""
+)
+
+st.info(
+    "Each lab shows its own verification panel with reference values and "
+    "errors, so you can see exactly how much to trust every number."
+)
