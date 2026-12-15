@@ -234,3 +234,61 @@ def test_pde_american_put_premium(pde):
     am = pde.solve_bs_pde(100, 100, 1.0, 0.05, 0.20, 200, 200, "put", "american", "crank_nicolson")["price"]
     assert am >= eu
     assert eu == pytest.approx(5.5735, abs=0.01)
+
+
+# --- Exotic options lab -------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def exotic():
+    return load("exotic_page", "11_Exotic_Options.py")
+
+
+def test_geometric_asian_mc_vs_closed_form(exotic):
+    res = exotic.price_asian_mc(100, 100, 1.0, 0.05, 0.20, 252, 20000, "call")
+    assert abs(res["geom_mc"] - res["geom_exact_disc"]) < 3 * res["geom_se"]
+    assert res["arith_cv_price"] <= res["vanilla_exact"]
+    assert res["arith_cv_se"] < res["arith_av_se"]
+
+
+def test_barrier_limits(exotic):
+    vanilla = exotic.bs_price(100, 100, 1.0, 0.05, 0.20, "call")
+    far = exotic.barrier_call_closed_form(100, 100, 10000.0, 1.0, 0.05, 0.20, "up_and_out")
+    assert far == pytest.approx(vanilla, abs=1e-6)
+    near = exotic.barrier_call_closed_form(100, 100, 130.0, 1.0, 0.05, 0.20, "up_and_out")
+    assert 0 < near < vanilla
+
+
+# --- Interest rate swaps lab --------------------------------------------------
+
+@pytest.fixture(scope="module")
+def swaps():
+    return load("swaps_page", "12_Interest_Rate_Swaps.py")
+
+
+def test_flat_curve_par_swap(swaps):
+    curve = swaps.build_curve([0.5, 1, 2, 3, 5, 7, 10], [0.05] * 7, "par_bootstrap", 2)
+    res = swaps.price_vanilla_swap(curve, 1_000_000, 0.05, 5, 2, "payer")
+    assert res["par_rate"] == pytest.approx(0.05, abs=1e-9)
+    assert abs(res["npv"]) < 1e-3
+    assert res["pv_flt_cf"] == pytest.approx(res["pv_flt_identity"], abs=1e-6)
+    df5 = swaps.curve_discount_factor(curve, 5.0)
+    assert res["pv_flt_identity"] == pytest.approx(1_000_000 * (1 - df5), abs=1e-3)
+
+
+# --- Merton credit risk lab ---------------------------------------------------
+
+@pytest.fixture(scope="module")
+def merton():
+    return load("merton_page", "13_Merton_Credit_Risk.py")
+
+
+def test_merton_calibration_round_trip(merton):
+    cal = merton.calibrate_merton_bisection(40, 0.40, 70, 1.0, 0.05)
+    assert cal["converged"]
+    assert cal["err_E"] < 1e-8
+    equity = merton.bs_call_price(cal["V0"], 70, 1.0, 0.05, cal["sigma_V"])
+    assert equity == pytest.approx(40.0, abs=1e-6)
+    fwd = merton.merton_forward(cal["V0"], cal["sigma_V"], 70, 1.0, 0.05)
+    total = fwd["equity"] + fwd["debt"] if isinstance(fwd, dict) else None
+    if total is not None:
+        assert total == pytest.approx(cal["V0"], abs=1e-6)

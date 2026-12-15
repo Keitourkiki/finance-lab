@@ -18,6 +18,9 @@ reference value, with the error shown on screen.
 | **Option Strategies** | Multi-leg strategies, payoff & value charts, combined Greeks, breakevens | Expiry payoff vs analytic piecewise-linear payoff; strategy value vs sum of leg Black–Scholes prices |
 | **Efficient Frontier** | Markowitz optimization, minimum-variance & tangency portfolios, capital allocation line | Analytic frontier vs KKT solution (~1e-16); two-asset closed form; weights sum to 1 |
 | **Finite Difference PDE** | Black–Scholes PDE by explicit & Crank–Nicolson schemes, price surfaces | PDE price vs closed form with 2nd-order grid convergence; American put ≥ European put |
+| **Exotic Options** | Asian & barrier options by Monte Carlo, control variates, Brownian-bridge correction | Geometric Asian MC vs Kemna–Vorst closed form within standard error; barrier → vanilla as barrier → ∞ |
+| **Interest Rate Swaps** | Swap valuation from a bootstrapped curve, par rate, DV01, FRAs | Par swap NPV = 0; floating leg = 1 − DF(Tₙ) identity; DV01 vs bump repricing |
+| **Merton Credit Risk** | Structural credit model, calibration from equity value/volatility, credit spreads | Calibrated parameters reproduce input equity value/volatility (~1e-12); equity + debt = asset value |
 
 ## Run locally
 

@@ -39,6 +39,12 @@ Use the sidebar to open a lab:
    minimum-variance and tangency portfolios.
 10. **Finite Difference PDE** — solve the Black–Scholes PDE with explicit and
     Crank–Nicolson schemes, with grid-convergence checks.
+11. **Exotic Options** — Asian and barrier options by Monte Carlo with
+    control variates and Brownian-bridge crossing corrections.
+12. **Interest Rate Swaps** — swap valuation from a bootstrapped curve, par
+    rates, DV01, and FRAs.
+13. **Merton Credit Risk** — structural credit model with calibration from
+    equity value and volatility, distance-to-default, and credit spreads.
 
 All labs are bilingual (English / 中文), seed-fixed for reproducibility, and
 run with no API keys.
