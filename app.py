@@ -51,6 +51,10 @@ Use the sidebar to open a lab:
     blended into posterior expected returns and weights.
 16. **Longstaff-Schwartz** — American put pricing by least-squares Monte
     Carlo, benchmarked against a fine binomial tree.
+17. **Short-Rate Models** — Vasicek and CIR bond prices, yield curves, and
+    bond options, analytic vs Monte Carlo.
+19. **Risk-Neutral Density** — Breeden–Litzenberger density extraction from
+    a SABR/SVI-smoothed call smile.
 
 All labs are bilingual (English / 中文), seed-fixed for reproducibility, and
 run with no API keys.

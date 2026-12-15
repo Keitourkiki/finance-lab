@@ -351,3 +351,67 @@ def test_heston_zero_vol_of_vol_limit(heston):
     mc = heston.heston_mc_full_truncation(100, 100, 1.0, 0.05, 0.04, 0.04, 2.0, 0.3, -0.7, n_paths=40000, n_steps=100)
     gp = heston.heston_price_gil_pelaez(100, 100, 1.0, 0.05, 0.04, 0.04, 2.0, 0.3, -0.7, "call")
     assert abs(mc["call_price"] - gp) < 3 * mc["call_se"] + 0.02
+
+
+# --- Short-rate models lab ----------------------------------------------------
+
+@pytest.fixture(scope="module")
+def shortrate():
+    return load("shortrate_page", "17_Short_Rate_Models.py")
+
+
+def test_vasicek_mc_vs_analytic(shortrate):
+    analytic = shortrate.vasicek_bond_price(0.03, 5, 0.5, 0.05, 0.01)
+    mc = shortrate.simulate_vasicek_mc(0.03, 5, 0.5, 0.05, 0.01, n_steps=120, n_paths=20000)
+    assert abs(mc["bond_mc"] - analytic) < 5 * mc["bond_se"] + 1e-4
+    assert shortrate.vasicek_yield(0.03, 30, 0.5, 0.05, 0.01) == pytest.approx(
+        shortrate.vasicek_long_run_yield(0.5, 0.05, 0.01), abs=2e-3
+    )
+
+
+def test_cir_nonnegative_and_price(shortrate):
+    mc = shortrate.simulate_cir_mc(0.03, 5, 0.5, 0.05, 0.08, n_steps=120, n_paths=20000)
+    assert mc["min_rate"] >= 0
+    analytic = shortrate.cir_bond_price(0.03, 5, 0.5, 0.05, 0.08)
+    assert abs(mc["bond_mc"] - analytic) < 0.002
+
+
+# --- GARCH lab ----------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def garch():
+    return load("garch_page", "18_GARCH_Volatility.py")
+
+
+def test_garch_parameter_recovery(garch):
+    sim = garch.simulate_garch11(2000, 0.00002, 0.08, 0.90)
+    fit = garch.fit_garch11_mle(tuple(np.asarray(sim["returns"])))
+    assert fit["alpha"] == pytest.approx(0.08, abs=0.03)
+    assert fit["beta"] == pytest.approx(0.90, abs=0.05)
+    ll_true = garch.garch11_log_likelihood(np.asarray(sim["returns"]), 0.00002, 0.08, 0.90)
+    assert fit["ll"] >= ll_true - 1.0
+    assert garch.unconditional_variance(0.00002, 0.08, 0.90) == pytest.approx(0.001, abs=1e-12)
+
+
+# --- Risk-neutral density lab -------------------------------------------------
+
+@pytest.fixture(scope="module")
+def rnd():
+    return load("rnd_page", "19_Risk_Neutral_Density.py")
+
+
+def test_rnd_integral_and_forward(rnd):
+    forward = 100 * math.exp(0.05)
+    strikes = np.linspace(70, 140, 15)
+    ivs = rnd.sabr_hagan_iv(forward, strikes, 1.0, 0.20, 0.5, -0.3, 0.4)
+    svi = rnd.fit_svi_smile(strikes, ivs, forward, 1.0)
+    dens = rnd.extract_breeden_litzenberger_rnd(100, 1.0, 0.05, svi, 0.20)
+    assert dens["integral"] == pytest.approx(1.0, abs=0.01)
+    assert dens["mean"] == pytest.approx(forward, abs=0.5)
+    assert dens["min_pdf"] >= 0
+    repriced = rnd.reprice_options_from_rnd(strikes, dens, 1.0, 0.05)
+    calls = np.array([rnd.bs_call_price(100, k, 1.0, 0.05, iv) for k, iv in zip(strikes, ivs)])
+    rep = np.asarray(repriced["call_prices"] if isinstance(repriced, dict) else repriced)
+    if rep.ndim == 2:
+        rep = rep[0]
+    assert np.max(np.abs(rep - calls)) < 0.05
