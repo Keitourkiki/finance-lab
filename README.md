@@ -29,6 +29,7 @@ reference value, with the error shown on screen.
 | **Risk-Neutral Density** | SABR smile, SVI smoothing, Breeden–Litzenberger density, tail probabilities | Density integrates to 1 (0.9986 on the test grid); density mean ≈ forward; repricing reproduces input calls |
 | **Merton Jump-Diffusion** | Poisson-series and Monte Carlo pricing, IV smile | Series → Black–Scholes as λ → 0 (exact); series vs MC within standard error (13.358 vs 13.334 ± 0.068) |
 | **Gaussian Copula CDO** | One-factor copula tranche expected losses, implied correlation | Tranche ELs sum to portfolio EL (PD × LGD); MC vs semi-analytic agree; senior EL ↑ / equity EL ↓ with correlation |
+| **Variance Swaps** | Log-contract replication, BS/Heston Monte Carlo, vol-swap convexity adjustment | Flat-vol replication strike = σ² to ~1e-8; MC realized variance matches strike; smile convexity raises the strike |
 
 ## Run locally
 

@@ -61,6 +61,8 @@ Use the sidebar to open a lab:
     jump-diffusion, with the implied-volatility smile.
 21. **Gaussian Copula CDO** — tranche expected losses by Monte Carlo and
     semi-analytic integration, with implied correlation.
+22. **Variance Swaps** — log-contract replication pricing vs Monte Carlo
+    under Black–Scholes and Heston dynamics.
 
 All labs are bilingual (English / 中文), seed-fixed for reproducibility, and
 run with no API keys.

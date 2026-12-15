@@ -449,3 +449,19 @@ def test_copula_tranche_adding_up(copula):
     hi = copula.semi_analytic_tranches(100, 0.05, 0.4, 0.6, 0.03, 0.07)
     assert hi["el_sn"] > lo["el_sn"]
     assert hi["el_eq"] < lo["el_eq"]
+
+
+# --- Variance swap lab --------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def varswap():
+    return load("varswap_page", "22_Variance_Swaps.py")
+
+
+def test_variance_swap_flat_vol(varswap):
+    rep = varswap.replicate_variance_swap(100.0, 0.05, 0.0, 1.0, 0.20, 0.0, 0.0, 400, 6.0)
+    assert rep["k_var"] == pytest.approx(0.04, abs=1e-6)
+    smile = varswap.replicate_variance_swap(100.0, 0.05, 0.0, 1.0, 0.20, -0.1, 0.3, 400, 6.0)
+    assert smile["k_var"] > rep["k_var"]
+    mc = varswap.simulate_bs_mc(100.0, 0.05, 0.0, 0.20, 1.0, 50000, 252, 42)
+    assert abs(mc["mc_kvar"] - 0.04) < 3 * mc["mc_se"] + 0.002
