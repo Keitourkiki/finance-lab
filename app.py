@@ -63,6 +63,12 @@ Use the sidebar to open a lab:
     semi-analytic integration, with implied correlation.
 22. **Variance Swaps** — log-contract replication pricing vs Monte Carlo
     under Black–Scholes and Heston dynamics.
+23. **SABR Model** — Hagan implied-volatility approximation, smile
+    calibration, and Monte Carlo error check.
+24. **Kelly Criterion** — optimal bet sizing, growth-rate curves, and
+    wealth-path simulation.
+25. **Pairs Trading** — cointegration testing and a z-score backtest with
+    transaction costs.
 
 All labs are bilingual (English / 中文), seed-fixed for reproducibility, and
 run with no API keys.

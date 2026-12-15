@@ -465,3 +465,57 @@ def test_variance_swap_flat_vol(varswap):
     assert smile["k_var"] > rep["k_var"]
     mc = varswap.simulate_bs_mc(100.0, 0.05, 0.0, 0.20, 1.0, 50000, 252, 42)
     assert abs(mc["mc_kvar"] - 0.04) < 3 * mc["mc_se"] + 0.002
+
+
+# --- SABR lab -----------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def sabr():
+    return load("sabr_page", "23_SABR_Model.py")
+
+
+def test_sabr_calibration_recovery(sabr):
+    strikes = np.linspace(80, 120, 9)
+    ivs = sabr.hagan_implied_vol(strikes, 100.0, 1.0, 0.25, 0.5, -0.3, 0.4)
+    cal = sabr.calibrate_sabr_least_squares(tuple(strikes), tuple(ivs), 100.0, 1.0, 0.5)
+    assert cal["alpha"] == pytest.approx(0.25, abs=1e-6)
+    assert cal["rho"] == pytest.approx(-0.3, abs=1e-6)
+    assert cal["nu"] == pytest.approx(0.4, abs=1e-6)
+    atm = sabr.hagan_implied_vol(np.array([100.0]), 100.0, 1.0, 0.25, 0.5, -0.3, 0.4)[0]
+    assert atm == pytest.approx(sabr.hagan_atm_vol(100.0, 1.0, 0.25, 0.5, -0.3, 0.4), abs=1e-9)
+
+
+# --- Kelly lab ----------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def kelly():
+    return load("kelly_page", "24_Kelly_Criterion.py")
+
+
+def test_kelly_formulas(kelly):
+    f_star, _ = kelly.binary_kelly_analytic(0.55, 1.0)
+    assert f_star == pytest.approx(0.55 - 0.45 / 1.0, abs=1e-12)
+    assert kelly.binary_kelly_numeric(0.55, 1.0) == pytest.approx(f_star, abs=1e-6)
+    assert kelly.normal_kelly_analytic(0.08, 0.02, 0.20) == pytest.approx(1.5, abs=1e-12)
+    g_full = kelly.binary_growth_rate(np.array([f_star]), 0.55, 1.0)[0]
+    g_half = kelly.binary_growth_rate(np.array([f_star / 2]), 0.55, 1.0)[0]
+    assert g_full > g_half > 0
+
+
+# --- Pairs trading lab --------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def pairs():
+    return load("pairs_page", "25_Pairs_Trading.py")
+
+
+def test_pairs_cointegration(pairs):
+    sim = pairs.simulate_cointegrated_pair(750, 1.5, 5.0, 0.01, 0.0002, 10.0, 1.0, 42)
+    ols = pairs.ols_hedge_ratio(sim["p_a"], sim["p_b"])
+    assert abs(ols["beta_hat"] - 1.5) < 3 * ols["se_beta"]
+    spread = sim["p_a"] - ols["beta_hat"] * sim["p_b"] - ols["alpha_hat"]
+    adf = pairs.adf_test_numpy(spread, 1)
+    assert adf["t_stat"] < -3.4
+    bt = pairs.backtest_pairs_zscore(sim["p_a"], sim["p_b"], ols["alpha_hat"], ols["beta_hat"], 60, 2.0, 0.5, 4.0, 5.0)
+    assert bt["max_bs_err"] < 1e-6
+    assert bt["max_flow_err"] < 1e-6

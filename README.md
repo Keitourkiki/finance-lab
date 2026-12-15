@@ -30,6 +30,9 @@ reference value, with the error shown on screen.
 | **Merton Jump-Diffusion** | Poisson-series and Monte Carlo pricing, IV smile | Series → Black–Scholes as λ → 0 (exact); series vs MC within standard error (13.358 vs 13.334 ± 0.068) |
 | **Gaussian Copula CDO** | One-factor copula tranche expected losses, implied correlation | Tranche ELs sum to portfolio EL (PD × LGD); MC vs semi-analytic agree; senior EL ↑ / equity EL ↓ with correlation |
 | **Variance Swaps** | Log-contract replication, BS/Heston Monte Carlo, vol-swap convexity adjustment | Flat-vol replication strike = σ² to ~1e-8; MC realized variance matches strike; smile convexity raises the strike |
+| **SABR Model** | Hagan approximation, least-squares smile calibration, SABR Monte Carlo | Calibration recovers true (α, ρ, ν) to ~1e-17 RMSE on synthetic smile; Hagan ATM matches analytic ATM vol |
+| **Kelly Criterion** | Binary/normal/multi-asset Kelly, growth curves, wealth simulation | f\* = p − q/b exactly (analytic = numeric); normal Kelly = (μ−rf)/σ²; g(full) > g(half) > 0 |
+| **Pairs Trading** | Cointegrated-pair simulation, OLS hedge ratio, ADF test, z-score backtest | Hedge ratio within 3 SE of truth; ADF t = −5.21 rejects unit root; balance-sheet & flow accounting errors < 1e-6 |
 
 ## Run locally
 
