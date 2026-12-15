@@ -1,6 +1,6 @@
 """Monte Carlo Lab — core package for option pricing, tutoring, and charts."""
 
-__version__ = "0.2.2"
+__version__ = "0.3.0"
 
 from mc_lab.pricing import (
     black_scholes_call,

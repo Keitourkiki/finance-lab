@@ -92,7 +92,10 @@ def test_bond_ytm_round_trip(bond):
 
 def test_bond_duration(bond):
     metrics = bond.bond_risk_metrics(1000, 0.05, 10, 0.06, 2)
-    independent = float(sum(t * pv for t, pv in zip(metrics["times"], metrics["pvs"])) / metrics["price"])
+    independent = float(
+        sum(t * pv for t, pv in zip(metrics["times"], metrics["pvs"], strict=True))
+        / metrics["price"]
+    )
     assert metrics["mac_dur"] == pytest.approx(independent, abs=1e-9)
     zero = bond.bond_risk_metrics(1000, 0.0, 10, 0.05, 2)
     assert zero["mac_dur"] == pytest.approx(10.0, abs=1e-9)
