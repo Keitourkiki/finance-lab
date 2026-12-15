@@ -567,3 +567,53 @@ def test_cppi_floor(cppi):
     w_term = np.asarray(res["w_term"])
     assert w_term.min() >= 90.0 - 0.5
     assert res["max_mult_err"] < 1e-9
+
+
+# --- Convertible bonds lab ----------------------------------------------------
+
+@pytest.fixture(scope="module")
+def convbond():
+    return load("convbond_page", "29_Convertible_Bonds.py")
+
+
+def test_convertible_limits(convbond):
+    floor = convbond.analytic_straight_bond_floor(100.0, 0.03, 2, 5.0, 0.03, 0.01)
+    low = convbond.price_convertible_tf(1.0, 100.0, 0.03, 2, 5.0, 1.0, 0.03, 0.0, 0.25, 0.01, 200)
+    assert low["price"] == pytest.approx(floor, abs=1e-6)
+    high = convbond.price_convertible_tf(500.0, 100.0, 0.03, 2, 5.0, 1.0, 0.03, 0.0, 0.25, 0.01, 200)
+    assert high["price"] > 500.0
+    mid = convbond.price_convertible_tf(50.0, 100.0, 0.03, 2, 5.0, 1.0, 0.03, 0.0, 0.25, 0.01, 200)
+    assert mid["price"] >= max(floor, 50.0) - 1e-9
+
+
+# --- CDS hazard rate lab ------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def cds():
+    return load("cds_page", "30_CDS_Hazard_Rate.py")
+
+
+def test_cds_bootstrap_reprice(cds):
+    tenors = (1.0, 3.0, 5.0, 7.0, 10.0)
+    spreads = (0.008, 0.010, 0.012, 0.013, 0.014)
+    boot = cds.bootstrap_hazard_curve(tenors, spreads, 0.03, 0.4)
+    assert boot["max_reprice_err"] < 1e-10
+    lams = tuple(boot["lambdas"]) if "lambdas" in boot else tuple(boot["hazards"])
+    surv = cds.survival_prob_array(np.linspace(0, 10, 21), tenors, lams)
+    assert np.all(np.diff(surv) <= 1e-12)
+
+
+# --- Caps & floors lab --------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def caps():
+    return load("caps_page", "31_Interest_Rate_Caps.py")
+
+
+def test_cap_floor_parity(caps):
+    sch = caps.build_cap_schedule(5.0, 4, 0.04, -0.01, 0.01, 1.5)
+    vols = np.full(len(sch["t_reset"]), 0.20)
+    out = caps.black_caplets_unit(sch["t_reset"], sch["annuities"], sch["forwards"], 0.04, vols)
+    assert out["parity_err_unit"] < 1e-12
+    cal = caps.calibrate_flat_cap_vol(sch["t_reset"], sch["annuities"], sch["forwards"], 0.04, out["cap_unit"])
+    assert cal["flat_vol"] == pytest.approx(0.20, abs=1e-6) if "flat_vol" in cal else cal["vol"] == pytest.approx(0.20, abs=1e-6)

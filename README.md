@@ -36,6 +36,8 @@ reference value, with the error shown on screen.
 | **Real Options** | Deferral/expansion/abandonment lattices, investment triggers | Perpetual trigger matches Dixit–Pindyck closed form exactly (385.08); finite-horizon trigger below it; option value ≥ NPV |
 | **Futures Hedging** | Min-variance hedge ratio, basis risk, causal rolling hedge, cross-hedge | ĥ = 0.629 vs true 0.640 (within SE); hedged-variance identity exact (~1e-19); effectiveness = R² |
 | **Portfolio Insurance** | Protective put vs CPPI, gap risk, insurance cost sweeps | CPPI terminal wealth ≥ floor on GBM paths (min 90.79 vs floor 90); multiplier identity exact |
+| **Convertible Bonds** | Tsiveriotis–Fernandes tree, bond floor/conversion value, call & put features | Price → bond floor as S → 0 (exact); price > conversion value deep ITM; price ≥ max(floor, conversion) |
+| **CDS Hazard Rate** | Piecewise hazard bootstrap, off-market CDS & upfronts, CS01 | Bootstrapped curve reprices all input par spreads (max err ~1e-16); survival curve monotone decreasing |
 
 ## Run locally
 

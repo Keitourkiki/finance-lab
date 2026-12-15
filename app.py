@@ -75,6 +75,10 @@ Use the sidebar to open a lab:
     rolling out-of-sample evaluation.
 28. **Portfolio Insurance** — protective puts vs CPPI, floor protection,
     and gap risk under jumps.
+29. **Convertible Bonds** — Tsiveriotis–Fernandes tree pricing with bond
+    floor, conversion value, and call/put features.
+30. **CDS Hazard Rate** — hazard-curve bootstrapping from par spreads,
+    off-market pricing, and CS01.
 
 All labs are bilingual (English / 中文), seed-fixed for reproducibility, and
 run with no API keys.
