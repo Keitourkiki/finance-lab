@@ -42,6 +42,9 @@ reference value, with the error shown on screen.
 | **Factor Attribution** | Synthetic FF3, OLS alpha/beta recovery, R² decomposition, attribution | Betas recover truth (1.149/0.508/−0.313 vs 1.1/0.5/−0.3); orthogonality error ~1e-18 |
 | **Regime Switching** | Two-state Markov-switching EM, smoothed probabilities, classification | Transition diagonals recover 0.95/0.98; state classification accuracy 95.5%; LL at estimates ≥ LL at truth |
 | **Extreme Value Theory** | Student-t simulation, POT-GPD MLE, EVT VaR/ES | ξ̂ within ~1.3 SE of 1/ν; EVT VaR within 3% of analytic t VaR; ES > VaR |
+| **VaR Backtesting** | Historical/parametric/filtered VaR, Kupiec & Christoffersen LR tests, Basel zones | Kupiec LR matches hand computation exactly (12.9555); Basel 250d boundaries (4, 10) |
+| **Optimal Execution** | Almgren–Chriss sinh trajectory, QP cross-check, efficient frontier, MC costs | Sinh vs QP holdings agree to 2e-9; optimal objective below TWAP; shares sold exact |
+| **Hull–White** | NS-curve calibration, closed-form bonds, Jamshidian swaptions, MC check | Curve repricing error 0; Jamshidian vs MC within 0.6 SE |
 
 ## Run locally
 

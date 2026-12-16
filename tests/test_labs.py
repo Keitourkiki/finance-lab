@@ -673,3 +673,57 @@ def test_evt_gpd_recovery(evt):
     av, ae = evt.analytic_t_var_es(0.99, 5.0, 0.0, 0.01)
     assert abs(var / av - 1) < 0.10
     assert es > var and abs(es / ae - 1) < 0.10
+
+
+# --- VaR backtesting lab ------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def varbt():
+    return load("varbt_page", "35_VaR_Backtesting.py")
+
+
+def test_kupiec_hand_value(varbt):
+    exc = np.zeros(250, dtype=int)
+    exc[:10] = 1
+    st = varbt.run_backtest_statistics(exc, 0.99)
+    assert st["lr_pof"] == pytest.approx(12.955491062356018, abs=1e-9)
+    assert st["lr_cc"] == pytest.approx(st["lr_pof"] + st["lr_ind"], abs=1e-9)
+    assert varbt.basel_boundaries(250, 0.99) == (4, 10)
+
+
+# --- Optimal execution lab ----------------------------------------------------
+
+@pytest.fixture(scope="module")
+def opexec():
+    return load("opexec_page", "36_Optimal_Execution.py")
+
+
+def test_almgren_chriss_optimum(opexec):
+    cf = opexec.closed_form_sinh_trajectory(1e6, 1.0, 20, 1e-6, 2.0, 1e-5)
+    qp = opexec.solve_qp_trajectory(1e6, 1.0, 20, 1e-6, 2.0, 1e-5)
+    assert np.max(np.abs(np.asarray(cf["holdings"]) - np.asarray(qp["holdings"]))) < 1e-6
+    ev = opexec.evaluate_strategy(np.asarray(cf["holdings"]), 1.0, 1e-6, 1e-5, 0.0, 2.0, 1e-6, 50.0)
+    twap, _ = opexec.build_benchmark_holdings(1e6, 20)
+    ev_t = opexec.evaluate_strategy(np.asarray(twap), 1.0, 1e-6, 1e-5, 0.0, 2.0, 1e-6, 50.0)
+    assert ev["objective"] <= ev_t["objective"]
+    assert ev["total_sold"] == pytest.approx(1e6, abs=1e-3)
+
+
+# --- Hull-White lab -----------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def hullwhite():
+    return load("hullwhite_page", "37_Hull_White.py")
+
+
+def test_hull_white_repricing_and_swaption(hullwhite):
+    b0, b1, b2, tau = 0.04, -0.01, 0.01, 1.5
+    ts = np.array([1.0, 2.0, 5.0, 10.0])
+    r0 = float(hullwhite.ns_forward(np.array([0.0]), b0, b1, b2, tau)[0])
+    model = hullwhite.hw_bond_price(0.0, ts, np.array([r0]), 0.1, 0.01, b0, b1, b2, tau)
+    assert np.max(np.abs(model - hullwhite.ns_bond_price(ts, b0, b1, b2, tau))) < 1e-10
+    pay, acc = hullwhite.swap_schedule(1.0, 5.0, 2)
+    k = float(hullwhite.par_swap_rate(1.0, pay, acc, b0, b1, b2, tau))
+    jam = hullwhite.hw_swaption_jamshidian(1.0, pay, acc, k, 1.0, "payer", 0.1, 0.01, b0, b1, b2, tau)
+    mc = hullwhite.hw_monte_carlo(1.0, pay, acc, k, 1.0, "payer", 0.1, 0.01, b0, b1, b2, tau, 200000, 40, 42)
+    assert abs(jam["price"] - mc["price"]) < 3 * mc["se"]

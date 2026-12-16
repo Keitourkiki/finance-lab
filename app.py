@@ -87,6 +87,12 @@ Use the sidebar to open a lab:
     by EM, with smoothed state probabilities.
 34. **Extreme Value Theory** — peaks-over-threshold GPD fitting and EVT
     VaR/ES vs analytic Student-t benchmarks.
+35. **VaR Backtesting** — Kupiec and Christoffersen tests, Basel
+    traffic-light zones, three VaR methods.
+36. **Optimal Execution** — Almgren–Chriss liquidation trajectories and
+    the execution efficient frontier.
+37. **Hull–White** — curve-calibrated short-rate model, Jamshidian
+    swaptions vs Monte Carlo.
 
 All labs are bilingual (English / 中文), seed-fixed for reproducibility, and
 run with no API keys.
