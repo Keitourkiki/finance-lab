@@ -39,6 +39,9 @@ reference value, with the error shown on screen.
 | **Convertible Bonds** | Tsiveriotis–Fernandes tree, bond floor/conversion value, call & put features | Price → bond floor as S → 0 (exact); price > conversion value deep ITM; price ≥ max(floor, conversion) |
 | **CDS Hazard Rate** | Piecewise hazard bootstrap, off-market CDS & upfronts, CS01 | Bootstrapped curve reprices all input par spreads (max err ~1e-16); survival curve monotone decreasing |
 | **Interest Rate Caps & Floors** | Nelson–Siegel forwards, Black caplets, flat-vol calibration, vol hump | Cap–floor parity error ~1e-18; calibrated flat vol recovers 20% target; MC cross-check |
+| **Factor Attribution** | Synthetic FF3, OLS alpha/beta recovery, R² decomposition, attribution | Betas recover truth (1.149/0.508/−0.313 vs 1.1/0.5/−0.3); orthogonality error ~1e-18 |
+| **Regime Switching** | Two-state Markov-switching EM, smoothed probabilities, classification | Transition diagonals recover 0.95/0.98; state classification accuracy 95.5%; LL at estimates ≥ LL at truth |
+| **Extreme Value Theory** | Student-t simulation, POT-GPD MLE, EVT VaR/ES | ξ̂ within ~1.3 SE of 1/ν; EVT VaR within 3% of analytic t VaR; ES > VaR |
 
 ## Run locally
 

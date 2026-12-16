@@ -81,6 +81,12 @@ Use the sidebar to open a lab:
     off-market pricing, and CS01.
 31. **Interest Rate Caps & Floors** — Black-model caplets, cap–floor
     parity, and flat-vol calibration.
+32. **Factor Attribution** — Fama–French three-factor OLS recovery and
+    per-period return attribution.
+33. **Regime Switching** — two-state Markov-switching returns estimated
+    by EM, with smoothed state probabilities.
+34. **Extreme Value Theory** — peaks-over-threshold GPD fitting and EVT
+    VaR/ES vs analytic Student-t benchmarks.
 
 All labs are bilingual (English / 中文), seed-fixed for reproducibility, and
 run with no API keys.

@@ -617,3 +617,59 @@ def test_cap_floor_parity(caps):
     assert out["parity_err_unit"] < 1e-12
     cal = caps.calibrate_flat_cap_vol(sch["t_reset"], sch["annuities"], sch["forwards"], 0.04, out["cap_unit"])
     assert cal["flat_vol"] == pytest.approx(0.20, abs=1e-6) if "flat_vol" in cal else cal["vol"] == pytest.approx(0.20, abs=1e-6)
+
+
+# --- Factor attribution lab ---------------------------------------------------
+
+@pytest.fixture(scope="module")
+def factor():
+    return load("factor_page", "32_Factor_Attribution.py")
+
+
+def test_factor_recovery(factor):
+    data = factor.generate_synthetic_ff3(1200, 2.0, (1.1, 0.5, -0.3), 20.0, (6.0, 2.0, 3.0), (16.0, 10.0, 12.0), (0.2, 0.1, 0.15), 2.0, 42)
+    fit = factor.fit_ols_ff3(data["factors"], data["r_excess"], np.asarray(data["true_theta"]))
+    est = np.asarray(fit["theta_hat"])
+    assert abs(est[1] - 1.1) < 0.15 and abs(est[2] - 0.5) < 0.15 and abs(est[3] + 0.3) < 0.15
+    assert fit["orthog_err"] < 1e-12
+    assert 0.0 < fit["r2"] < 1.0
+
+
+# --- Regime-switching lab -----------------------------------------------------
+
+@pytest.fixture(scope="module")
+def regime():
+    return load("regime_page", "33_Regime_Switching.py")
+
+
+def test_regime_em_recovery(regime):
+    sim = regime.simulate_markov_switching(2000, 0.001, 0.008, -0.002, 0.02, 0.98, 0.95, 42)
+    em = regime.fit_em_multistart(sim["returns"])
+    p = np.asarray(em["p_mat"])
+    diag = sorted([p[0, 0], p[1, 1]])
+    assert abs(diag[0] - 0.95) < 0.03 and abs(diag[1] - 0.98) < 0.03
+    pi, res_err, _ = regime.compute_stationary_distribution(p)
+    assert res_err < 1e-10
+    pi_t, _, _ = regime.compute_stationary_distribution(sim["p_true"])
+    fb_t = regime.forward_backward_2state(sim["returns"], sim["mus_true"], sim["sigmas_true"], sim["p_true"], pi_t)
+    assert em["log_likelihood"] >= fb_t["log_likelihood"] - 1e-6
+
+
+# --- Extreme value theory lab -------------------------------------------------
+
+@pytest.fixture(scope="module")
+def evt():
+    return load("evt_page", "34_Extreme_Value_Theory.py")
+
+
+def test_evt_gpd_recovery(evt):
+    d = evt.simulate_student_t_losses(5000, 5.0, 0.0, 1.0, 42)
+    losses = np.asarray(d["losses"])
+    u = np.quantile(losses, 0.95)
+    exc = losses[losses > u] - u
+    g = evt.fit_gpd_mle(exc)
+    assert abs(g["xi_hat"] - 0.2) < 3 * g["se_xi"]
+    var, es = evt.evt_var_es(0.99, u, len(losses), len(exc), g["xi_hat"], g["beta_hat"])
+    av, ae = evt.analytic_t_var_es(0.99, 5.0, 0.0, 0.01)
+    assert abs(var / av - 1) < 0.10
+    assert es > var and abs(es / ae - 1) < 0.10
