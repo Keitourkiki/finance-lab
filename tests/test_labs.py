@@ -730,3 +730,66 @@ def test_hull_white_repricing_and_swaption(hullwhite):
     jam = hullwhite.hw_swaption_jamshidian(1.0, pay, acc, k, 1.0, "payer", 0.1, 0.01, b0, b1, b2, tau)
     mc = hullwhite.hw_monte_carlo(1.0, pay, acc, k, 1.0, "payer", 0.1, 0.01, b0, b1, b2, tau, 200000, 40, 42)
     assert abs(jam["price"] - mc["price"]) < 3 * mc["se"]
+
+
+# ---------- Batch 13: PCA Yield Curve, Portfolio Credit Risk, Merton Portfolio Choice ----------
+def _load_page(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_pca_yield_curve():
+    pca = _load_page("pca_page", "pages/38_PCA_Yield_Curve.py")
+    sigmas = np.array([20.0, 8.0, 4.0])
+    sigma_id, n_days = 0.60, 2500
+    L = pca.build_true_factor_loadings(pca.TENORS, 2.5)
+    pop = pca.population_covariance_spectrum(L, sigmas, sigma_id)
+    sim = pca.simulate_yield_changes(L, sigmas, sigma_id, n_days=n_days, seed=42)
+    res = pca.run_pca_numpy(sim["dY"], L)
+    assert np.all(res["load_corrs"][:3] > 0.99)
+    # independent population spectrum
+    C = L @ np.diag(sigmas**2) @ L.T + sigma_id**2 * np.eye(len(pca.TENORS))
+    ev = np.sort(np.linalg.eigvalsh(C))[::-1]
+    assert np.allclose(pop["pop_shares"][:3], ev[:3] / ev.sum(), atol=1e-10)
+    assert abs(res["eig_sum"] - res["total_var"]) < 1e-10
+    d_p = pca.portfolio_key_rate_dv01(pca.PORTFOLIO_PRESETS["barbell"] * 1.0, pca.TENORS)
+    h = pca.compute_pc_hedging(d_p, [3, 7, 10], pca.TENORS, res, sigma_id)
+    assert not h.get("singular", False)
+    assert h["var_reduction"] > 0.95
+    checks = pca.run_verification_suite(n_days, sigma_id, pop, res, h)
+    assert all(c["passed"] for c in checks)
+
+
+def test_portfolio_credit_risk():
+    cr = _load_page("credit_page", "pages/39_Portfolio_Credit_Risk.py")
+    spreads = tuple(cr.DEFAULT_SPREADS_BPS[r] / 10000.0 for r in cr.NON_DEFAULT_RATINGS)
+    eng = cr.run_full_lab_engine(
+        tuple(cr.PORTFOLIO_PRESETS["balanced"]), 20000, 0.25, 0.99, 0.035, spreads, 0.40
+    )
+    v = eng["verification"]
+    assert v["chk1"]["pass"] and v["chk2"]["pass"] and v["chk3a"]["pass"]
+    assert v["chk3b"]["pass"] and v["chk4"]["pass"] and v["chk5"]["status"] == "PASS"
+    mom, ms = eng["moments"], eng["main_sim"]
+    assert abs(mom["port_el_exact"] - float(np.sum(mom["el_exact"]))) < 1e-9
+    assert abs(ms["el_sim"] - mom["port_el_exact"]) < 4 * ms["sd_sim"] / np.sqrt(20000)
+    assert np.allclose(mom["pd_exact"], cr.TRANSITION_MATRIX[eng["val_tables"]["init_idx"], 7])
+    assert abs(cr.price_bond(100, 0.05, 5, 0.06) - 95.78763621443429) < 1e-9
+    vars_ = [r["var_alpha"] for r in eng["sweep_rows"]]
+    assert vars_[-1] > vars_[0]
+
+
+def test_merton_portfolio_choice():
+    mc = _load_page("merton_page", "pages/40_Merton_Portfolio_Choice.py")
+    eng = mc.run_merton_lab_engine(0.08, 0.03, 0.20, 3.0, 0.04, 100.0, 20, 10000)
+    assert abs(eng["pi_star"] - (0.08 - 0.03) / (3.0 * 0.04)) < 1e-12
+    assert abs(eng["kappa_star"] - (0.04 / 3 + (1 - 1 / 3) * (0.03 + 0.05**2 / (2 * 3 * 0.04)))) < 1e-12
+    v = eng["verification"]
+    assert all(v[k]["pass"] for k in ("chk1", "chk2", "chk3", "chk4", "chk5"))
+    # CE growth is maximized at pi*: analytic dominance over naive policies
+    kap = eng["kappa_star"]
+    ce_opt = mc.analytic_ce_growth_rate(0.08, 0.03, 0.20, 3.0, eng["pi_star"], kap)
+    for pi_naive in (1.0, 0.6, 0.0):
+        assert ce_opt >= mc.analytic_ce_growth_rate(0.08, 0.03, 0.20, 3.0, pi_naive, kap)
+    assert abs(mc.merton_optimal_weight(0.08, 0.03, 0.2, 1.0) - mc.kelly_weight(0.08, 0.03, 0.2)) < 1e-12

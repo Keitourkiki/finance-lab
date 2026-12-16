@@ -45,6 +45,9 @@ reference value, with the error shown on screen.
 | **VaR Backtesting** | Historical/parametric/filtered VaR, Kupiec & Christoffersen LR tests, Basel zones | Kupiec LR matches hand computation exactly (12.9555); Basel 250d boundaries (4, 10) |
 | **Optimal Execution** | Almgren–Chriss sinh trajectory, QP cross-check, efficient frontier, MC costs | Sinh vs QP holdings agree to 2e-9; optimal objective below TWAP; shares sold exact |
 | **Hull–White** | NS-curve calibration, closed-form bonds, Jamshidian swaptions, MC check | Curve repricing error 0; Jamshidian vs MC within 0.6 SE |
+| **PCA Yield Curve** | Three-factor yield simulation, NumPy PCA, PC hedging | Loading correlations > 0.9998; eigenvalue sum = trace; hedge cuts variance 98.9% |
+| **Portfolio Credit Risk** | CreditMetrics migration, one-factor Gaussian copula, VaR/ES | EL additivity exact; rho=0 recovers independent sd; VaR monotone in rho |
+| **Merton Portfolio Choice** | CRRA optimal weight/consumption, CE growth vs naive policies | pi* and kappa* match closed forms; CE growth maximized at pi* |
 
 ## Run locally
 

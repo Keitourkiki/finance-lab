@@ -93,6 +93,12 @@ Use the sidebar to open a lab:
     the execution efficient frontier.
 37. **Hull–White** — curve-calibrated short-rate model, Jamshidian
     swaptions vs Monte Carlo.
+38. **PCA Yield Curve** — level/slope/curvature factor recovery and
+    PC hedging of a bond portfolio.
+39. **Portfolio Credit Risk** — CreditMetrics rating migration,
+    Gaussian-copula loss distribution, VaR/ES.
+40. **Merton Portfolio Choice** — CRRA optimal weight and consumption
+    vs naive policies.
 
 All labs are bilingual (English / 中文), seed-fixed for reproducibility, and
 run with no API keys.
