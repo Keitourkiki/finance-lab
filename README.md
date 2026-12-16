@@ -1,5 +1,14 @@
 # Finance Lab
 
+> **Status: no longer maintained.** This project was thrown together casually
+> as a learning exercise and has no practical value. It is not financial
+> advice, not a trading or valuation tool, and should not be used for any
+> real decision. The code stays up as-is; no fixes or updates are planned.
+>
+> **状态：已停止维护。** 这个项目只是随便做着玩的学习练习，没有任何实际
+> 价值：不是投资建议，不是交易或估值工具，不要用于任何真实决策。代码
+> 就这样留着，不再修复或更新。
+
 A collection of interactive, self-verifying finance learning labs built with
 Streamlit. Every number in every lab is checked against a closed-form or
 reference value, with the error shown on screen.
