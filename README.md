@@ -38,6 +38,7 @@ reference value, with the error shown on screen.
 | **Portfolio Insurance** | Protective put vs CPPI, gap risk, insurance cost sweeps | CPPI terminal wealth ≥ floor on GBM paths (min 90.79 vs floor 90); multiplier identity exact |
 | **Convertible Bonds** | Tsiveriotis–Fernandes tree, bond floor/conversion value, call & put features | Price → bond floor as S → 0 (exact); price > conversion value deep ITM; price ≥ max(floor, conversion) |
 | **CDS Hazard Rate** | Piecewise hazard bootstrap, off-market CDS & upfronts, CS01 | Bootstrapped curve reprices all input par spreads (max err ~1e-16); survival curve monotone decreasing |
+| **Interest Rate Caps & Floors** | Nelson–Siegel forwards, Black caplets, flat-vol calibration, vol hump | Cap–floor parity error ~1e-18; calibrated flat vol recovers 20% target; MC cross-check |
 
 ## Run locally
 

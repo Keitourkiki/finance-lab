@@ -79,6 +79,8 @@ Use the sidebar to open a lab:
     floor, conversion value, and call/put features.
 30. **CDS Hazard Rate** — hazard-curve bootstrapping from par spreads,
     off-market pricing, and CS01.
+31. **Interest Rate Caps & Floors** — Black-model caplets, cap–floor
+    parity, and flat-vol calibration.
 
 All labs are bilingual (English / 中文), seed-fixed for reproducibility, and
 run with no API keys.
