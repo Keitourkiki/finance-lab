@@ -27,6 +27,21 @@ def norm_pdf(x: float) -> float:
     return exp(-0.5 * x * x) / sqrt(2.0 * np.pi)
 
 
+def _as_int(value: Any, name: str, minimum: int) -> int:
+    """Validate an integer-valued argument (reject bools, fractions and strings)."""
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be an integer, got {value!r}")
+    if isinstance(value, (int, np.integer)):
+        out = int(value)
+    elif isinstance(value, float) and isfinite(value) and value.is_integer():
+        out = int(value)
+    else:
+        raise ValueError(f"{name} must be an integer, got {value!r}")
+    if out < minimum:
+        raise ValueError(f"{name} must be >= {minimum}, got {out}")
+    return out
+
+
 def _validate_inputs(
     S0: float,
     K: float,
@@ -44,8 +59,8 @@ def _validate_inputs(
             raise ValueError(f"{name} must be finite and > 0, got {val}")
     if not isfinite(r):
         raise ValueError(f"r must be finite, got {r}")
-    if n_paths is not None and (int(n_paths) < 2):
-        raise ValueError(f"n_paths must be >= 2, got {n_paths}")
+    if n_paths is not None:
+        _as_int(n_paths, "n_paths", 2)
     return opt
 
 
@@ -105,13 +120,14 @@ def black_scholes_greeks(
 def black_scholes_call(
     S0: float, K: float, T: float, r: float, sigma: float
 ) -> tuple[float, float, float]:
-    """Return (price, delta, vega) for a European call. Vega is per +1.00 vol."""
-    d1 = (log(S0 / K) + (r + 0.5 * sigma**2) * T) / (sigma * sqrt(T))
-    d2 = d1 - sigma * sqrt(T)
-    price = S0 * norm_cdf(d1) - K * exp(-r * T) * norm_cdf(d2)
-    delta = norm_cdf(d1)
-    vega = S0 * norm_pdf(d1) * sqrt(T)
-    return price, delta, vega
+    """Return (price, delta, vega) for a European call. Vega is per +1.00 vol.
+
+    Delegates to :func:`black_scholes_greeks` so the call goes through the same
+    input validation (finite, positive S0/K/T/sigma) as every other pricer,
+    instead of dividing by zero or raising a bare math-domain error.
+    """
+    g = black_scholes_greeks(S0, K, T, r, sigma, option_type="call")
+    return g["price"], g["delta"], g["vega"]
 
 
 def black_scholes_put(
@@ -147,6 +163,7 @@ def simulate_terminal(
     day — and ~250x faster. Preserves the exact random stream for seed 42.
     """
     opt = _validate_inputs(S0, K, T, r, sigma, option_type, n_paths)
+    n_paths = int(n_paths)
     rng = np.random.default_rng(seed)
     z = rng.standard_normal(n_paths)
     s_terminal = S0 * np.exp((r - 0.5 * sigma**2) * T + sigma * sqrt(T) * z)
@@ -170,9 +187,17 @@ def simulate_terminal_antithetic(
     evaluations). Returns (s_terminal, raw_payoffs, pair_payoffs) where
     pair_payoffs[i] = 0.5 * (payoff(Z_i) + payoff(-Z_i)) must be used to
     compute the true paired standard error.
+
+    Requires at least 4 paths (2 pairs): a single pair has no sample variance,
+    so any standard error computed from it would silently be zero.
     """
     opt = _validate_inputs(S0, K, T, r, sigma, option_type, n_paths)
-    n_pairs = max(int(n_paths) // 2, 1)
+    n_paths = int(n_paths)
+    if n_paths < 4:
+        raise ValueError(
+            f"antithetic sampling needs at least 4 paths (2 pairs), got {n_paths}"
+        )
+    n_pairs = max(n_paths // 2, 1)
     rng = np.random.default_rng(seed)
     z_half = rng.standard_normal(n_pairs)
     drift = (r - 0.5 * sigma**2) * T
@@ -202,8 +227,8 @@ def simulate_paths_full(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Full day-by-day GBM paths. Used by verify.py as an independent cross-check."""
     opt = _validate_inputs(S0, K, T, r, sigma, option_type, n_paths)
-    if n_steps < 1:
-        raise ValueError(f"n_steps must be >= 1, got {n_steps}")
+    n_paths = int(n_paths)
+    n_steps = _as_int(n_steps, "n_steps", 1)
     rng = np.random.default_rng(seed)
     dt = T / n_steps
     z = rng.standard_normal((n_paths, n_steps))
@@ -346,6 +371,10 @@ def implied_volatility(
     opt = _validate_inputs(S0, K, T, r, 0.20, option_type)
     if not isfinite(market_price) or market_price <= 0.0:
         raise ValueError("market_price must be finite and > 0")
+    if not isfinite(tol) or tol <= 0.0:
+        raise ValueError(f"tol must be finite and > 0, got {tol}")
+    if isinstance(max_iter, bool) or not isinstance(max_iter, (int, np.integer)) or max_iter < 1:
+        raise ValueError(f"max_iter must be an integer >= 1, got {max_iter!r}")
 
     discount = exp(-r * T)
     if opt == "call":
@@ -395,7 +424,10 @@ def implied_volatility(
         if high - low < tol:
             return 0.5 * (low + high)
 
-    return sigma
+    raise ValueError(
+        f"implied volatility did not converge within {max_iter} iterations "
+        f"(bracket [{low:.6f}, {high:.6f}], tol={tol}); raise max_iter or widen tol"
+    )
 
 
 def build_pricing_handoff(
