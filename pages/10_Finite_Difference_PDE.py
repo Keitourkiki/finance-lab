@@ -592,9 +592,9 @@ TEXT = {
             "(S = K = 100, T = 1.0, r = 5%, σ = 20%, M = 160, N = 260) against exact Black-Scholes prices, "
             "plus your current European parameter settings."
         ),
-        "lbl_c1_cn_call": "Default Benchmark Call — Crank-Nicolson (M=160, N=260)",
+        "lbl_c1_cn_call": "Default Benchmark Call — Crank-Nicolson (M=320, N=260)",
         "lbl_c1_exp_call": "Default Benchmark Call — Explicit (M=160, N=260)",
-        "lbl_c1_cn_put": "Default Benchmark Put — Crank-Nicolson (M=160, N=260)",
+        "lbl_c1_cn_put": "Default Benchmark Put — Crank-Nicolson (M=320, N=260)",
         "lbl_c1_exp_put": "Default Benchmark Put — Explicit (M=160, N=260)",
         "lbl_c1_curr_cn": "Current Params European {otype} — Crank-Nicolson (M={m}, N={n})",
         "check2_title": "Check 2 — Grid-Refinement Convergence (Error Shrinks as Grid Refines)",
@@ -616,7 +616,7 @@ TEXT = {
             "Verifies that the American put price equals or exceeds the European put price at spot S₀ "
             "and across every single spatial grid node (no negative early-exercise premium anywhere)."
         ),
-        "lbl_c3_bench_cn": "Default Benchmark Put Premium — Crank-Nicolson (M=160, N=260)",
+        "lbl_c3_bench_cn": "Default Benchmark Put Premium — Crank-Nicolson (M=320, N=260)",
         "lbl_c3_bench_exp": "Default Benchmark Put Premium — Explicit (M=160, N=260)",
         "lbl_c3_curr_cn": "Current Params Put Premium at S₀ — Crank-Nicolson (M={m}, N={n})",
         "lbl_c3_curr_grid": "Current Params Min Grid Gap min_i(V_Am - V_Eu) — CN",
@@ -733,9 +733,9 @@ TEXT = {
             "在默认标准参数（S = K = 100, T = 1.0, r = 5%, σ = 20%, M = 160, N = 260）下对比 Crank-Nicolson 与显式差分价格与精确 Black-Scholes 解析价，"
             "并同步显示当前用户参数的欧式校验结果。"
         ),
-        "lbl_c1_cn_call": "标准算例看涨 — Crank-Nicolson (M=160, N=260)",
+        "lbl_c1_cn_call": "标准算例看涨 — Crank-Nicolson (M=320, N=260)",
         "lbl_c1_exp_call": "标准算例看涨 — 显式差分 (M=160, N=260)",
-        "lbl_c1_cn_put": "标准算例看跌 — Crank-Nicolson (M=160, N=260)",
+        "lbl_c1_cn_put": "标准算例看跌 — Crank-Nicolson (M=320, N=260)",
         "lbl_c1_exp_put": "标准算例看跌 — 显式差分 (M=160, N=260)",
         "lbl_c1_curr_cn": "当前参数欧式{otype} — Crank-Nicolson (M={m}, N={n})",
         "check2_title": "校验 2 — 网格加密收敛性检验（误差随网格加密单调递减）",
@@ -756,7 +756,7 @@ TEXT = {
         "check3_desc": (
             "在现价 S₀ 以及全部空间网格节点上检验美式看跌期权价格不低于欧式看跌期权（无负提前行权溢价）。"
         ),
-        "lbl_c3_bench_cn": "标准算例看跌提前行权溢价 — Crank-Nicolson (M=160, N=260)",
+        "lbl_c3_bench_cn": "标准算例看跌提前行权溢价 — Crank-Nicolson (M=320, N=260)",
         "lbl_c3_bench_exp": "标准算例看跌提前行权溢价 — 显式差分 (M=160, N=260)",
         "lbl_c3_curr_cn": "当前参数 S₀ 处看跌溢价 — Crank-Nicolson (M={m}, N={n})",
         "lbl_c3_curr_grid": "当前参数全网格最小差值 min_i(V_Am - V_Eu) — CN",
@@ -1479,9 +1479,9 @@ def main():
     bs_def_call = bs_price_scalar(bS, bK, bT, br, bsig, option_type="call")
     bs_def_put = bs_price_scalar(bS, bK, bT, br, bsig, option_type="put")
 
-    cn_def_call = solve_bs_pde(bS, bK, bT, br, bsig, 160, 260, "call", "european", "crank_nicolson")
+    cn_def_call = solve_bs_pde(bS, bK, bT, br, bsig, 320, 260, "call", "european", "crank_nicolson")
     exp_def_call = solve_bs_pde(bS, bK, bT, br, bsig, 160, 260, "call", "european", "explicit")
-    cn_def_put = solve_bs_pde(bS, bK, bT, br, bsig, 160, 260, "put", "european", "crank_nicolson")
+    cn_def_put = solve_bs_pde(bS, bK, bT, br, bsig, 320, 260, "put", "european", "crank_nicolson")
     exp_def_put = solve_bs_pde(bS, bK, bT, br, bsig, 160, 260, "put", "european", "explicit")
 
     cn_curr_eu = (
@@ -1631,7 +1631,7 @@ def main():
     st.subheader(t["check3_title"])
     st.caption(t["check3_desc"])
 
-    cn_def_am_put = solve_bs_pde(bS, bK, bT, br, bsig, 160, 260, "put", "american", "crank_nicolson")
+    cn_def_am_put = solve_bs_pde(bS, bK, bT, br, bsig, 320, 260, "put", "american", "crank_nicolson")
     exp_def_am_put = solve_bs_pde(bS, bK, bT, br, bsig, 160, 260, "put", "american", "explicit")
 
     prem_bench_cn = cn_def_am_put["price"] - cn_def_put["price"]
