@@ -1,7 +1,15 @@
-"""Canonical standard-normal and Black-Scholes reference helpers (stdlib only).
+"""Canonical standard-normal and Black-Scholes reference helpers (stdlib-first).
 
-Designed as a shared, zero-dependency replacement for duplicated scalar
-normal CDF/PDF and Black-Scholes helpers across Finance Lab pages.
+Designed as a shared replacement for duplicated scalar and array normal
+CDF/PDF and Black-Scholes helpers across Finance Lab pages.
+
+- All scalar functions (``norm_pdf``, ``norm_cdf``, ``bs_d1_d2``, ``bs_price``,
+  ``bs_call_price``, ``bs_put_price``, ``bs_greeks``) rely strictly on the
+  Python standard library (``math.erf`` / ``math.exp``) with zero required
+  third-party dependencies.
+- Array variants (``norm_pdf_array``, ``norm_cdf_array``) use NumPy when
+  available (returning shape-preserving ``np.ndarray`` of ``float64``) and
+  degrade cleanly to nested Python ``list[float]`` when NumPy is absent.
 
 Reference benchmark (``S=100, K=100, T=1.0, r=0.05, sigma=0.20, q=0.0``):
 - European Call price: ``10.4506`` (``10.450583572185565``)
@@ -12,7 +20,14 @@ Reference benchmark (``S=100, K=100, T=1.0, r=0.05, sigma=0.20, q=0.0``):
 from __future__ import annotations
 
 import math
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from typing import Any
+
+try:
+    import numpy as np
+except ModuleNotFoundError:  # Keeps mc_lab.stats_helpers stdlib-only at import time
+    np = None  # type: ignore[assignment]
 
 _SQRT_2 = math.sqrt(2.0)
 _INV_SQRT_2PI = 1.0 / math.sqrt(2.0 * math.pi)
@@ -39,7 +54,7 @@ class BSGreeks:
 
 
 def norm_pdf(x: float) -> float:
-    """Standard normal probability density function ``phi(x)``."""
+    """Standard normal probability density function ``phi(x)`` (scalar float)."""
     xf = float(x)
     return _INV_SQRT_2PI * math.exp(-0.5 * xf * xf)
 
@@ -47,6 +62,51 @@ def norm_pdf(x: float) -> float:
 def norm_cdf(x: float) -> float:
     """Standard normal cumulative distribution function ``Phi(x)`` via ``math.erf``."""
     return 0.5 * (1.0 + math.erf(float(x) / _SQRT_2))
+
+
+def _map_nested_stdlib(fn: Callable[[float], float], x: Any) -> Any:
+    """Apply scalar ``fn`` over nested sequences when NumPy is unavailable."""
+    if isinstance(x, (list, tuple)):
+        return [_map_nested_stdlib(fn, item) for item in x]
+    if isinstance(x, Iterable) and not isinstance(x, (str, bytes)):
+        return [fn(float(item)) for item in x]
+    return fn(float(x))
+
+
+def norm_pdf_array(x: Any) -> Any:
+    """Element-wise standard normal PDF preserving input shape.
+
+    Returns a ``float64`` :class:`numpy.ndarray` when NumPy is installed, or a
+    nested Python ``list[float]`` in a pure-stdlib environment.
+    """
+    if np is None:
+        return _map_nested_stdlib(norm_pdf, x)
+    arr = np.asarray(x, dtype=float)
+    return _INV_SQRT_2PI * np.exp(-0.5 * arr * arr)
+
+
+def norm_cdf_array(x: Any) -> Any:
+    """Element-wise standard normal CDF via ``math.erf``, preserving input shape.
+
+    Uses the exact same ``0.5 * (1.0 + math.erf(v / sqrt(2)))`` formula as
+    :func:`norm_cdf` so scalar and array values agree bit-for-bit without
+    requiring SciPy. Returns a ``float64`` :class:`numpy.ndarray` when NumPy
+    is installed, or a nested Python ``list[float]`` in a pure-stdlib
+    environment.
+    """
+    if np is None:
+        return _map_nested_stdlib(norm_cdf, x)
+    arr = np.asarray(x, dtype=float)
+    if arr.size == 0:
+        return np.empty(arr.shape, dtype=float)
+    erf = math.erf
+    sqrt2 = _SQRT_2
+    out = np.fromiter(
+        (0.5 * (1.0 + erf(v / sqrt2)) for v in arr.ravel().tolist()),
+        dtype=float,
+        count=arr.size,
+    )
+    return out.reshape(arr.shape)
 
 
 def _check_option_type(option_type: str) -> str:

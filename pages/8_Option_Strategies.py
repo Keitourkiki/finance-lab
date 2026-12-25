@@ -11,6 +11,10 @@ _REPO_ROOT = str(Path(__file__).resolve().parent.parent)
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
+from mc_lab.stats_helpers import (  # noqa: E402
+    norm_cdf_array,
+    norm_pdf_array,
+)
 
 
 # =============================================================================
@@ -22,31 +26,6 @@ SQRT_2PI = math.sqrt(2.0 * math.pi)
 MC_SEED = 42
 MC_PATHS = 20000
 MAX_LEGS = 6
-
-
-def norm_cdf_scalar(x):
-    """Standard normal CDF for a scalar float using stdlib math.erf."""
-    return 0.5 * (1.0 + math.erf(float(x) / SQRT_2))
-
-
-def norm_cdf_array(x):
-    """Vectorized standard normal CDF using stdlib math.erf (no SciPy)."""
-    arr = np.asarray(x, dtype=np.float64)
-    if arr.ndim == 0:
-        return norm_cdf_scalar(float(arr))
-    flat = arr.ravel()
-    out = np.fromiter(
-        (0.5 * (1.0 + math.erf(float(v) / SQRT_2)) for v in flat),
-        dtype=np.float64,
-        count=flat.size,
-    )
-    return out.reshape(arr.shape)
-
-
-def norm_pdf_array(x):
-    """Standard normal PDF for scalar or NumPy array inputs."""
-    arr = np.asarray(x, dtype=np.float64)
-    return np.exp(-0.5 * arr * arr) / SQRT_2PI
 
 
 def bs_price(S, K, T, r, sigma, option_type="call"):

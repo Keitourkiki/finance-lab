@@ -12,6 +12,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
+from mc_lab.stats_helpers import norm_cdf, norm_pdf  # noqa: E402
 
 
 # =============================================================================
@@ -20,16 +21,6 @@ from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # no
 
 SQRT_2 = math.sqrt(2.0)
 SQRT_2PI = math.sqrt(2.0 * math.pi)
-
-
-def norm_cdf(x):
-    """Standard normal cumulative distribution function using stdlib math.erf."""
-    return 0.5 * (1.0 + math.erf(x / SQRT_2))
-
-
-def norm_pdf(x):
-    """Standard normal probability density function."""
-    return math.exp(-0.5 * x * x) / SQRT_2PI
 
 
 def no_arbitrage_bounds(S, K, T, r, option_type="call"):

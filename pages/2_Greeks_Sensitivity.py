@@ -12,6 +12,9 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
+from mc_lab.stats_helpers import norm_cdf as _norm_cdf_scalar  # noqa: E402
+from mc_lab.stats_helpers import norm_cdf_array, norm_pdf_array  # noqa: E402
+from mc_lab.stats_helpers import norm_pdf as _norm_pdf_scalar  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Page Configuration (must be the first Streamlit call)
@@ -35,25 +38,9 @@ MC_NUM_PATHS = 50_000  # Even number for antithetic variates
 GREEK_KEYS = ["delta", "gamma", "vega", "theta", "rho"]
 
 
-def norm_pdf(x):
-    """Standard normal probability density function."""
-    x_arr = np.asarray(x, dtype=np.float64)
-    res = INV_SQRT_2PI * np.exp(-0.5 * x_arr * x_arr)
-    return float(res) if np.ndim(x) == 0 else res
-
-
 def norm_cdf(x):
-    """Exact standard normal CDF via math.erf (float64 machine precision)."""
-    x_arr = np.asarray(x, dtype=np.float64)
-    if x_arr.ndim == 0:
-        return 0.5 * (1.0 + math.erf(float(x_arr) / SQRT_2))
-    flat = x_arr.ravel()
-    out = np.fromiter(
-        (0.5 * (1.0 + math.erf(v / SQRT_2)) for v in flat),
-        dtype=np.float64,
-        count=flat.size,
-    )
-    return out.reshape(x_arr.shape)
+    """Polymorphic delegator: scalar -> stats_helpers, array -> array variant."""
+    return norm_cdf_array(x) if isinstance(x, np.ndarray) else _norm_cdf_scalar(x)
 
 
 # ---------------------------------------------------------------------------
@@ -89,7 +76,7 @@ def bs_greeks_raw(S, K, T, r, sigma, opt_type="call"):
     """
     d1, d2 = bs_d1_d2(S, K, T, r, sigma)
     sqrt_T = np.sqrt(T)
-    pdf_d1 = norm_pdf(d1)
+    pdf_d1 = norm_pdf_array(d1) if isinstance(d1, np.ndarray) else _norm_pdf_scalar(d1)
     disc_K = K * np.exp(-r * T)
 
     gamma = pdf_d1 / (S * sigma * sqrt_T)
