@@ -1,5 +1,7 @@
 # Finance Lab · 金融实验室
 
+**Live demo / 在线演示**：[keitour-finance-lab.streamlit.app](https://keitour-finance-lab.streamlit.app/)
+
 > **Project Status / 项目状态**：Actively maintained open-source **learning project** featuring **40 interactive bilingual (English / 中文) Streamlit finance labs** plus a headless `mc_lab` CLI. Every simulation uses fixed random seeds for reproducibility and runs completely locally with **no API keys** required.
 >
 > **Educational Notice / 免责声明**：This repository is intended strictly for quantitative finance education, interactive intuition-building, and reproducible numerical verification. It is **not financial advice**, investment advice, or production trading software.
@@ -13,7 +15,7 @@
 * **Headless CLI (`mc_lab` / `mc-lab`) / 命令行接口**：Run European option pricing, implied volatility inversion, and preset listings directly from the terminal with JSON output support.
 * **Deterministic & Seed-Fixed / 固定种子可复现**：Monte Carlo and stochastic experiments use fixed seeds so every benchmark can be independently verified.
 * **Zero API Keys / 零外部密钥**：No external LLM keys, paid market-data tokens, or cloud accounts are needed to run the app, CLI, or test suite.
-* **Automated Verification / 自动化测试校验**：Backed by 104 existing tests verifying core financial math and benchmarks, plus home-catalog and README consistency checks.
+* **Automated Verification / 自动化测试校验**：Backed by 189 tests verifying core financial math and benchmarks, plus home-catalog and README consistency checks.
 
 ## 40-Lab Catalog · 40 个实验总览
 
