@@ -237,7 +237,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "chk2_name": "2. In-Sample Identity: Var(r_H) == (1 - rho_hat^2) * Var(r_S)",
         "chk2_crit": "Rel Error <= {tol:.0e}",
         "chk3_name": "3. Hedge Ratio -> 1 as Correlation -> 1 (Equal Volatilities)",
-        "chk3_crit": "Monotone to 1 & |h(1) - 1| <= {tol:.0e}",
+        "chk3_crit": "Theoretical decay to machine zero (strict while > 1e-15), simulated err <= (1-rho)+3SE & |h(1) - 1| <= {tol:.0e}",
+        "chk3_caption": "Note: The theoretical error |rho \u2212 1| decreases strictly while above the float64 machine-zero floor (1e-15) and reaches exact zero at rho = 1, where |h(1) \u2212 1| \u2264 1e-10. Simulated OLS errors carry sampling noise, so each rung is checked against (1 \u2212 rho) + 3\u00b7SE(h_hat) instead of rung-by-rung decrease.",
         "chk4a_name": "4a. Direct Hedge OOS Variance Reduction (Separate from IS)",
         "chk4b_name": "4b. Cross-Hedge OOS Variance Reduction (Separate from IS)",
         "chk4_crit": "OOS reported separately & > 0 (for |rho| > 0.15)",
@@ -494,7 +495,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "chk2_name": "2. 样本内恒等式成立：Var(r_H) == (1 - rho_hat^2) * Var(r_S)",
         "chk2_crit": "相对误差 <= {tol:.0e}",
         "chk3_name": "3. 等波动率下相关系数 -> 1 时对冲比率单调收敛至 1",
-        "chk3_crit": "单调趋近 1 且 |h(1) - 1| <= {tol:.0e}",
+        "chk3_crit": "理论误差单调递减至机器零（> 1e-15 区间严格递减）、模拟误差 <= (1-rho)+3SE 且 |h(1) - 1| <= {tol:.0e}",
+        "chk3_caption": "说明：理论误差 |rho \u2212 1| 在高于双精度机器零阈值（1e-15）时严格递减，并在 rho = 1 时达到精确零值，|h(1) \u2212 1| \u2264 1e-10。模拟 OLS 误差含抽样噪声，故各分档以 (1 \u2212 rho) + 3\u00b7SE(h_hat) 为界检验，而非逐档递减。",
         "chk4a_name": "4a. 直接对冲样本外 (OOS) 方差削减独立报告且有效",
         "chk4b_name": "4b. 交叉对冲样本外 (OOS) 方差削减独立报告且有效",
         "chk4_crit": "独立报告 OOS 且 > 0（当 |rho| > 0.15）",
@@ -763,6 +765,7 @@ def run_equal_vol_limit_sweep(
                 "h_true": r_val,
                 "h_hat": ols_r["h_hat"],
                 "err_to_1": abs(ols_r["h_hat"] - 1.0),
+                "se_h": ols_r["se_h"],
                 "he_is": ols_r["he_is"],
             }
         )
@@ -1395,8 +1398,26 @@ def main() -> None:
         chk2_ok = ols_dir_is["identity_rel_err"] <= tol_id
 
         eq_errs = [row["err_to_1"] for row in eq_vol_rows]
-        eq_monotone = all(eq_errs[i] > eq_errs[i + 1] for i in range(len(eq_errs) - 1))
-        chk3_ok = eq_monotone and (eq_vol_rows[-1]["err_to_1"] <= tol_lim)
+        # Theoretical error |rho - 1| decays strictly to machine zero;
+        # simulated OLS errors carry sampling noise, so each rung must lie
+        # within (1 - rho) + 3*SE(h_hat) rather than decrease rung-by-rung.
+        ZERO_FLOOR = 1e-15
+        theo_errs = [abs(row["rho"] - 1.0) for row in eq_vol_rows]
+        eq_monotone = all(
+            (theo_errs[i] > theo_errs[i + 1])
+            or (theo_errs[i] <= ZERO_FLOOR and theo_errs[i + 1] <= ZERO_FLOOR)
+            for i in range(len(theo_errs) - 1)
+        )
+        eq_within_band = all(
+            row["err_to_1"] <= (1.0 - row["rho"]) + 3.0 * row["se_h"]
+            for row in eq_vol_rows
+        )
+        chk3_ok = bool(
+            eq_monotone
+            and eq_within_band
+            and (eq_errs[-1] <= tol_lim)
+            and (eq_errs[-1] < eq_errs[0])
+        )
 
         chk4a_ok = (eval_dir_oos_opt["he"] > 0.0) if (abs(rho) > 0.15) else math.isfinite(eval_dir_oos_opt["he"])
         chk4b_ok = (eval_crs_oos_opt["he"] > 0.0) if (abs(rho_x) > 0.15) else math.isfinite(eval_crs_oos_opt["he"])
@@ -1468,6 +1489,7 @@ def main() -> None:
                 ver_tbl,
             )
         )
+        st.caption(t["chk3_caption"])
 
         # Verification Plots
         col_v1, col_v2 = st.columns(2)

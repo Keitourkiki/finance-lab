@@ -263,9 +263,10 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "chk2_crit": "|Opt - NPV| <= {tol:.0e} & Exercise Now = True",
         "chk3_name": "3. Investment Trigger V*(0) Exceeds Break-Even NPV = 0 Level (I)",
         "chk3_crit": "V*(0) > I (Trigger multiple > 1.0)",
-        "chk4a_name": "4a. Deferral Lattice Converges as Steps N Increase (vs N=1000)",
+        "chk4a_name": "4a. Deferral lattice envelope decay: max(Err(400,401)) < max(Err(25,26)) & < tol",
         "chk4b_name": "4b. Expand/Abandon Lattice Converges as Steps N Increase (vs N=1000)",
-        "chk4_crit": "Err(400) < Err(25) & Err(400) <= {tol:.2f}",
+        "chk4_crit": "max(Err(400,401)) < max(Err(25,26)) & < {tol:.2f}",
+        "chk4_caption": "Note: CRR binomial lattices exhibit O(1/N) even\u2013odd sawtooth oscillation depending on how nodes align with the investment strike. Convergence is therefore verified on the adjacent even\u2013odd envelope max(|V(N)\u2212V_ref|, |V(N+1)\u2212V_ref|) at N=25,26 vs N=400,401 against the unchanged tolerance.",
         "plt_ver_sig_title": "Verification: Deferral Option Value -> Static NPV as sigma -> 0",
         "plt_ver_sig_x": "Volatility sigma (%, log scale)",
         "plt_ver_sig_y": "|Deferral Value - Static NPV| ($M, log scale)",
@@ -545,9 +546,10 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "chk2_crit": "|期权 - NPV| <= {tol:.0e} 且立即投资为真",
         "chk3_name": "3. 最优投资触发值 V*(0) 严格高于静态盈亏平衡点 (NPV = 0)",
         "chk3_crit": "V*(0) > I（触发倍数 > 1.0）",
-        "chk4a_name": "4a. 延迟期权二叉树随步数 N 增加收敛（对照 N=1000）",
+        "chk4a_name": "4a. 延迟期权网格包络收敛：max(Err(400,401)) < max(Err(25,26)) 且 < 容差",
         "chk4b_name": "4b. 扩张/放弃二叉树随步数 N 增加收敛（对照 N=1000）",
-        "chk4_crit": "Err(400) < Err(25) 且 Err(400) <= {tol:.2f}",
+        "chk4_crit": "max(Err(400,401)) < max(Err(25,26)) 且 < {tol:.2f}",
+        "chk4_caption": "说明：CRR 二叉树网格因节点与投资行权价相对位置变化会产生 O(1/N) 阶奇偶锯齿振荡。因此延迟期权收敛性采用相邻奇偶步数包络误差 max(|V(N)\u2212V_ref|, |V(N+1)\u2212V_ref|) 在 N=25,26 与 N=400,401 之间比较，并保持原有容差不变。",
         "plt_ver_sig_title": "验证：波动率趋近 0 时延迟期权收敛于静态 NPV",
         "plt_ver_sig_x": "项目波动率 sigma（%，对数坐标）",
         "plt_ver_sig_y": "|延迟期权 - 静态 NPV|（百万美元，对数坐标）",
@@ -1041,7 +1043,7 @@ def run_verification_suite(
         v0, r, delta, sigma, maturity, n_ref, exp_mult, exp_cost, salvage, True, True
     )["flex_value"]
 
-    n_ladder = [25, 50, 100, 200, 400]
+    n_ladder = [25, 26, 50, 100, 200, 400, 401]
     conv_rows: List[Dict[str, float]] = []
     for nk in n_ladder:
         dv = value_deferral_lattice(v0, capex, r, delta, sigma, maturity, nk)["option_value"]
@@ -1667,8 +1669,11 @@ def main() -> None:
         chk2_ok = (last_sig["abs_err"] <= tol_sig) and bool(last_sig["exercise_now"])
         chk3_ok = (verif["trig_0"] > capex) if (sigma > 1e-6) else (verif["trig_0"] >= capex)
         c_rows = verif["conv_rows"]
-        chk4a_ok = (c_rows[-1]["def_err"] <= c_rows[0]["def_err"] + 1e-12) and (c_rows[-1]["def_err"] <= tol_conv)
-        chk4b_ok = (c_rows[-1]["flx_err"] <= c_rows[0]["flx_err"] + 1e-12) and (c_rows[-1]["flx_err"] <= tol_conv)
+        rows_by_n = {int(row["n"]): row for row in c_rows}
+        err_coarse_env = max(rows_by_n[25]["def_err"], rows_by_n[26]["def_err"])
+        err_fine_env = max(rows_by_n[400]["def_err"], rows_by_n[401]["def_err"])
+        chk4a_ok = bool(err_fine_env < err_coarse_env and err_fine_env < tol_conv)
+        chk4b_ok = (rows_by_n[400]["flx_err"] <= rows_by_n[25]["flx_err"] + 1e-12) and (rows_by_n[400]["flx_err"] <= tol_conv)
 
         checks_all = [chk1a_ok, chk1b_ok, chk2_ok, chk3_ok, chk4a_ok, chk4b_ok]
         n_pass = sum(checks_all)
@@ -1722,16 +1727,16 @@ def main() -> None:
             [
                 t["chk4a_name"],
                 f"${verif['ref_def']:.5f}M (N=1000)",
-                f"${c_rows[-1]['def_val']:.5f}M (N=400)",
-                f"N25={c_rows[0]['def_err']:.2e} -> N400={c_rows[-1]['def_err']:.2e}",
+                f"${rows_by_n[400]['def_val']:.5f}M (N=400)",
+                f"env(25,26)={err_coarse_env:.2e} -> env(400,401)={err_fine_env:.2e}",
                 t["chk4_crit"].format(tol=tol_conv),
                 badge(chk4a_ok),
             ],
             [
                 t["chk4b_name"],
                 f"${verif['ref_flx']:.5f}M (N=1000)",
-                f"${c_rows[-1]['flx_val']:.5f}M (N=400)",
-                f"N25={c_rows[0]['flx_err']:.2e} -> N400={c_rows[-1]['flx_err']:.2e}",
+                f"${rows_by_n[400]['flx_val']:.5f}M (N=400)",
+                f"N25={rows_by_n[25]['flx_err']:.2e} -> N400={rows_by_n[400]['flx_err']:.2e}",
                 t["chk4_crit"].format(tol=tol_conv),
                 badge(chk4b_ok),
             ],
@@ -1742,6 +1747,7 @@ def main() -> None:
                 ver_tbl,
             )
         )
+        st.caption(t["chk4_caption"])
 
         # Verification Plots
         col_v1, col_v2 = st.columns(2)
@@ -1873,14 +1879,14 @@ def main() -> None:
                         name_en="Binomial lattice convergence as steps N increase",
                         name_zh="\u4e8c\u53c9\u6811\u6b65\u6570 N \u589e\u52a0\u65f6\u4f30\u503c\u6536\u655b",
                         passed=bool(chk4a_ok and chk4b_ok),
-                        expected=float(verif["ref_def"]),
-                        actual=float(c_rows[-1]["def_val"]),
+                        expected=f"< {tol_conv:.3f} (env decay)",
+                        actual=f"{err_fine_env:.2e} (from {err_coarse_env:.2e})",
                         tolerance=tol_conv,
                         detail_en=(
-                            f"deferral err N25 {c_rows[0]['def_err']:.2e} \u2192 "
-                            f"N400 {c_rows[-1]['def_err']:.2e}; expand/abandon err "
-                            f"N25 {c_rows[0]['flx_err']:.2e} \u2192 "
-                            f"N400 {c_rows[-1]['flx_err']:.2e} (vs N=1000)"
+                            f"deferral envelope err(25,26) {err_coarse_env:.2e} \u2192 "
+                            f"err(400,401) {err_fine_env:.2e}; expand/abandon err "
+                            f"N25 {rows_by_n[25]['flx_err']:.2e} \u2192 "
+                            f"N400 {rows_by_n[400]['flx_err']:.2e} (vs N=1000)"
                         ),
                         detail_zh=(
                             f"\u5ef6\u8fdf\u8bef\u5dee N25 {c_rows[0]['def_err']:.2e} \u2192 "
