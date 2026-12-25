@@ -12,6 +12,7 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 from mc_lab.stats_helpers import norm_cdf  # noqa: E402
 
 SEED = 42
@@ -1872,6 +1873,11 @@ def main() -> None:
     # ==================================================================
     with tab5:
         st.markdown(t["verify_intro"])
+
+        # Round 4 uniform summary panel: slot reserved at the top of this tab,
+        # filled at the end once every detailed check below has been computed.
+        verification_panel_slot = st.empty()
+
         if n_pass == n_total:
             st.success(f"{t['verify_status_pass']} ({n_pass}/{n_total})")
         else:
@@ -1906,6 +1912,86 @@ def main() -> None:
         st.markdown("---")
         st.subheader(t["verify_notes_header"])
         st.markdown(t["verify_notes_body"])
+
+        # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+        with verification_panel_slot.container():
+            render_verification_panel(
+                [
+                    VerificationCheck(
+                        name_en="Initial yield-curve repricing exact",
+                        name_zh="初始收益率曲线精确重定价",
+                        passed=bool(checks[0]["passed"] and checks[1]["passed"]),
+                        expected=0.0,
+                        actual=f"{checks[0]['error']} / {checks[1]['error']}",
+                        tolerance="< 1.0e-10 each",
+                        detail_en=(
+                            "max errors: closed-form P_HW / θ(t) Riccati integral "
+                            "vs market curve"
+                        ),
+                        detail_zh="最大误差：HW 闭式解 / θ(t) Riccati 积分对比市场曲线",
+                    ),
+                    VerificationCheck(
+                        name_en="Jamshidian swaption vs Monte Carlo within SE",
+                        name_zh="Jamshidian 互换期权解析解与蒙特卡洛误差在标准误内",
+                        passed=bool(checks[2]["passed"]),
+                        expected=str(checks[2]["reference"]),
+                        actual=str(checks[2]["computed"]),
+                        tolerance=str(checks[2]["tol"]),
+                        detail_en=f"abs diff {checks[2]['error']} (seed 42)",
+                        detail_zh=f"绝对差 {checks[2]['error']}（种子 42）",
+                    ),
+                    VerificationCheck(
+                        name_en=(
+                            "Volatility → 0 limit recovers deterministic "
+                            "forward discounting"
+                        ),
+                        name_zh="波动率 → 0 极限还原确定性远期贴现",
+                        passed=bool(checks[3]["passed"] and checks[4]["passed"]),
+                        expected=0.0,
+                        actual=f"{checks[3]['error']} / {checks[4]['error']}",
+                        tolerance="< 1.0e-10 each",
+                        detail_en=(
+                            "errors: P(T₀,Tₙ) vs exp(−∫f) / P_θ(0,Tₙ) vs exp(−∫f)"
+                        ),
+                        detail_zh="误差：P(T₀,Tₙ) 对比 exp(−∫f) / P_θ(0,Tₙ) 对比 exp(−∫f)",
+                    ),
+                    VerificationCheck(
+                        name_en=(
+                            "Large mean reversion (a = 100) approaches "
+                            "deterministic rates"
+                        ),
+                        name_zh="大均值回归（a = 100）趋近确定性利率",
+                        passed=bool(checks[5]["passed"] and checks[6]["passed"]),
+                        expected="Std[r(T₀)] → 0, time value / N → 0",
+                        actual=f"{checks[5]['computed']} / {checks[6]['error']}",
+                        tolerance=f"{checks[5]['tol']} / {checks[6]['tol']}",
+                        detail_en=(
+                            f"rate dispersion {checks[5]['computed']} "
+                            f"({checks[5]['reference']}); swaption "
+                            f"{checks[6]['computed']} vs {checks[6]['reference']}"
+                        ),
+                        detail_zh=(
+                            f"利率离散度 {checks[5]['computed']}"
+                            f"（{checks[5]['reference']}）；互换期权 "
+                            f"{checks[6]['computed']} 对比 {checks[6]['reference']}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Put–call parity on ZCB and swaption options",
+                        name_zh="零息债券期权与互换期权看涨–看跌平价",
+                        passed=bool(checks[7]["passed"] and checks[8]["passed"]),
+                        expected=0.0,
+                        actual=f"{checks[7]['error']} / {checks[8]['error']}",
+                        tolerance="< 1.0e-12 each",
+                        detail_en=(
+                            "max residuals: ZCB options / swaption payer − receiver"
+                        ),
+                        detail_zh="最大残差：零息债券期权 / 互换期权支付者 − 接收者",
+                    ),
+                ],
+                lang=lang_choice,
+                show_heading=False,
+            )
 
 
 if __name__ == "__main__":

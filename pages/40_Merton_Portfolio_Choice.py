@@ -1,9 +1,18 @@
 from __future__ import annotations
 
 import math
+import sys
+from pathlib import Path
+
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1472,6 +1481,10 @@ def main() -> None:
         st.subheader(t["verify_header"])
         st.markdown(t["verify_intro"])
 
+        # Round 4 uniform summary panel: slot reserved at the top of this tab,
+        # filled at the end once every detailed check below has been computed.
+        verification_panel_slot = st.empty()
+
         c1 = ver["chk1"]
         c2 = ver["chk2"]
         c3 = ver["chk3"]
@@ -1607,6 +1620,102 @@ def main() -> None:
 
             with st.expander(t["verify_notes_title"], expanded=True):
                 st.markdown(t["verify_notes_body"])
+
+        # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+        with verification_panel_slot.container():
+            render_verification_panel(
+                [
+                    VerificationCheck(
+                        name_en="Mean log-wealth growth matches analytic rate",
+                        name_zh="模拟平均对数财富增长与解析增长率一致",
+                        passed=bool(c1["pass"]),
+                        expected=f"{c1['ref']:.5%}",
+                        actual=f"{c1['sim']:.5%}",
+                        tolerance=f"<= {c1['tol']:.5%} (4 SE)",
+                        detail_en=(
+                            f"abs err {c1['err']:.5%}, SE = {c1['se']:.4%}"
+                        ),
+                        detail_zh=f"绝对误差 {c1['err']:.5%}，标准误 SE = {c1['se']:.4%}",
+                    ),
+                    VerificationCheck(
+                        name_en="Optimal weight π* matches closed form",
+                        name_zh="最优风险权重 π* 匹配闭式解",
+                        passed=bool(c2["pass"]),
+                        expected=float(c2["ref"]),
+                        actual=float(c2["sim"]),
+                        tolerance=float(c2["tol"]),
+                        detail_en=(
+                            f"π* = (μ − r)/(γσ²); abs err {c2['err']:.2e}, "
+                            f"FOC residual {c2['foc']:.2e}"
+                        ),
+                        detail_zh=(
+                            f"π* = (μ − r)/(γσ²)；绝对误差 {c2['err']:.2e}，"
+                            f"一阶条件残差 {c2['foc']:.2e}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en=(
+                            "Optimal-policy CE growth at least every "
+                            "naive policy"
+                        ),
+                        name_zh="最优策略 CE 增长不低于全部朴素基准策略",
+                        passed=bool(
+                            c3["pass"]
+                            and all(
+                                bool(x)
+                                for x in c3["per_policy_pass"].values()
+                            )
+                        ),
+                        expected=f">= {c3['best_naive_ce']:.4%} (best naive)",
+                        actual=f"{c3['opt_ce']:.4%}",
+                        tolerance=">= each naive CE − 1e-12 (page badge)",
+                        detail_en=(
+                            f"advantage {c3['advantage']:+.4%} vs strongest "
+                            f"naive benchmark ({best_naive_label}); simulated CE"
+                        ),
+                        detail_zh=(
+                            f"相对最强朴素基准（{best_naive_label}）优势 "
+                            f"{c3['advantage']:+.4%}；模拟 CE"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Wealth strictly positive on all simulated paths",
+                        name_zh="所有模拟路径财富严格为正",
+                        passed=bool(c4["pass"]),
+                        expected="> $0.00k, 0 bad points",
+                        actual=(
+                            f"min ${c4['min_wealth']:.4f}k, "
+                            f"{c4['bad_points']} bad"
+                        ),
+                        tolerance="min W_t > 0",
+                        detail_en=(
+                            f"{c4['total_points']:,} simulated points across "
+                            f"all 4 policies"
+                        ),
+                        detail_zh=f"4 种策略共 {c4['total_points']:,} 个模拟时间节点",
+                    ),
+                    VerificationCheck(
+                        name_en="γ → 1 recovers myopic Kelly-like weight",
+                        name_zh="γ → 1 还原近视凯利权重",
+                        passed=bool(c5["pass"]),
+                        expected=float(c5["ref_kelly"]),
+                        actual=float(c5["pi_near_one"]),
+                        tolerance=float(c5["tol"]),
+                        detail_en=(
+                            f"π*(1 + 1e-6) vs (μ − r)/σ², abs err "
+                            f"{c5['err_near']:.2e}; κ*(1 + 1e-6) vs ρ err "
+                            f"{c5['kappa_err_near']:.2e} (detail row)"
+                        ),
+                        detail_zh=(
+                            f"π*(1 + 1e-6) 对比 (μ − r)/σ²，绝对误差 "
+                            f"{c5['err_near']:.2e}；κ*(1 + 1e-6) 对比 ρ 误差 "
+                            f"{c5['kappa_err_near']:.2e}（明细行）"
+                        ),
+                    ),
+                ],
+                lang=lang_choice,
+                show_heading=False,
+            )
 
 
 if __name__ == "__main__":

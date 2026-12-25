@@ -17,6 +17,15 @@ import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
 
+import sys
+from pathlib import Path
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
+
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
@@ -1922,6 +1931,10 @@ def main() -> None:
     with tab4:
         st.markdown(t["verify_intro"])
 
+        # Round 4 uniform summary panel: slot reserved at the top of this tab,
+        # filled at the end once every detailed check below has been computed.
+        verification_panel_slot = st.empty()
+
         # Evaluate all 4 verification checks
         v1_flags = [abs(float(val)) <= T_STAT_TRUTH_TOL for val in ols["t_vs_truth"]]
         v1_pass = all(v1_flags)
@@ -2125,6 +2138,118 @@ def main() -> None:
         fig_conv = plot_zero_alpha_convergence(conv, ct)
         st.pyplot(fig_conv)
         plt.close(fig_conv)
+
+
+        # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+        with verification_panel_slot.container():
+            render_verification_panel(
+                [
+                    VerificationCheck(
+                        name_en="OLS betas recover true FF3 loadings",
+                        name_zh="OLS 回归贝塔还原真实三因子载荷",
+                        passed=bool(v1_pass),
+                        expected=(
+                            f"{sim['true_theta'][1]:+.3f} / "
+                            f"{sim['true_theta'][2]:+.3f} / "
+                            f"{sim['true_theta'][3]:+.3f}"
+                        ),
+                        actual=(
+                            f"{ols['theta_hat'][1]:+.3f} / "
+                            f"{ols['theta_hat'][2]:+.3f} / "
+                            f"{ols['theta_hat'][3]:+.3f}"
+                        ),
+                        tolerance=(
+                            f"|t vs truth| <= {T_STAT_TRUTH_TOL:.1f} "
+                            "(alpha + MKT/SMB/HML)"
+                        ),
+                        detail_en=(
+                            f"max |t vs truth| = "
+                            f"{max(abs(float(v)) for v in ols['t_vs_truth']):.3f}; "
+                            f"alpha ann. true "
+                            f"{sim['true_theta'][0] * PERIODS_PER_YEAR * 100.0:+.3f}% "
+                            f"vs est. "
+                            f"{ols['theta_hat'][0] * PERIODS_PER_YEAR * 100.0:+.3f}%"
+                        ),
+                        detail_zh=(
+                            f"max |t（相对真实值）| = "
+                            f"{max(abs(float(v)) for v in ols['t_vs_truth']):.3f}；"
+                            f"年化 Alpha 真实值 "
+                            f"{sim['true_theta'][0] * PERIODS_PER_YEAR * 100.0:+.3f}%"
+                            f"，估计值 "
+                            f"{ols['theta_hat'][0] * PERIODS_PER_YEAR * 100.0:+.3f}%"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Residual orthogonality & attribution identity exact",
+                        name_zh="残差正交性与逐期归因恒等式精确成立",
+                        passed=bool(
+                            attr["max_abs_err"] < ATTRIBUTION_TOL
+                            and attr["mean_abs_err"] < ATTRIBUTION_TOL
+                            and attr["cum_sum_err"] < ATTRIBUTION_TOL
+                            and ols["orthog_err"] < ATTRIBUTION_TOL
+                        ),
+                        expected=0.0,
+                        actual=float(
+                            max(
+                                attr["max_abs_err"],
+                                attr["mean_abs_err"],
+                                attr["cum_sum_err"],
+                                ols["orthog_err"],
+                            )
+                        ),
+                        tolerance=f"< {ATTRIBUTION_TOL:.0e} (all 4 rows)",
+                        detail_en=(
+                            f"max of the 4 errors shown; orthogonality "
+                            f"max|X'e|/T = {ols['orthog_err']:.2e}"
+                        ),
+                        detail_zh=(
+                            f"显示 4 项误差最大值；正交性 "
+                            f"max|X'e|/T = {ols['orthog_err']:.2e}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="R-squared equals explained variance share",
+                        name_zh="R 方等于解释方差占比恒等式",
+                        passed=bool(v3_pass),
+                        expected=float(ols["r2"]),
+                        actual=float(r2_dec["r2_var_ratio"]),
+                        tolerance=f"< {R2_IDENTITY_TOL:.0e} (all 3 identities)",
+                        detail_en=(
+                            f"max identity error "
+                            f"{max(r2_dec['err_r2_vs_var'], r2_dec['err_sum_vs_r2'], r2_dec['err_ss_identity']):.2e}"
+                        ),
+                        detail_zh=(
+                            f"恒等式最大误差 "
+                            f"{max(r2_dec['err_r2_vs_var'], r2_dec['err_sum_vs_r2'], r2_dec['err_ss_identity']):.2e}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Alpha estimate converges to 0 when true alpha = 0",
+                        name_zh="真实 Alpha = 0 时估计 Alpha 收敛于 0",
+                        passed=bool(conv["all_pass"]),
+                        expected="0.000%",
+                        actual=f"{conv['path_alphas_ann'][-1] * 100.0:+.4f}%",
+                        tolerance=(
+                            f"|t| <= {T_STAT_TRUTH_TOL:.1f} at T=6000, monotone "
+                            "MC RMSE, SE-ratio err < 0.03"
+                        ),
+                        detail_en=(
+                            f"MC RMSE {conv['mc_rmse_ann'][0] * 100.0:.2f}% -> "
+                            f"{conv['mc_rmse_ann'][-1] * 100.0:.3f}%; SE ratio "
+                            f"{conv['se_ratio_measured']:.4f} vs theory "
+                            f"{conv['se_ratio_theory']:.4f}"
+                        ),
+                        detail_zh=(
+                            f"蒙特卡洛 RMSE {conv['mc_rmse_ann'][0] * 100.0:.2f}% -> "
+                            f"{conv['mc_rmse_ann'][-1] * 100.0:.3f}%；标准误比 "
+                            f"{conv['se_ratio_measured']:.4f}，理论值 "
+                            f"{conv['se_ratio_theory']:.4f}"
+                        ),
+                    ),
+                ],
+                lang=lang_choice,
+                show_heading=False,
+            )
 
 
 if __name__ == "__main__":

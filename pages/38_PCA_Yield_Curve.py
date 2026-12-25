@@ -1,9 +1,17 @@
 import math
+import sys
+from pathlib import Path
 from typing import Dict, List
 
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 SEED = 42
 
@@ -1514,6 +1522,11 @@ def main() -> None:
     # ==================================================================
     with tab5:
         st.markdown(t["verify_intro"])
+
+        # Round 4 uniform summary panel: slot reserved at the top of this tab,
+        # filled at the end once every detailed check below has been computed.
+        verification_panel_slot = st.empty()
+
         if n_pass == n_total:
             st.success(f"{t['verify_status_pass']} ({n_pass}/{n_total})")
         else:
@@ -1548,6 +1561,91 @@ def main() -> None:
         st.markdown("---")
         st.subheader(t["verify_notes_header"])
         st.markdown(t["verify_notes_body"])
+
+        # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+        with verification_panel_slot.container():
+            render_verification_panel(
+                [
+                    VerificationCheck(
+                        name_en="PC loading correlations recover true factors",
+                        name_zh="主成分载荷相关性还原真实三因子",
+                        passed=bool(
+                            checks[0]["passed"]
+                            and checks[1]["passed"]
+                            and checks[2]["passed"]
+                        ),
+                        expected="> 0.99 each (page badge)",
+                        actual=(
+                            f"{checks[0]['computed']} / {checks[1]['computed']} / "
+                            f"{checks[2]['computed']}"
+                        ),
+                        tolerance="> 0.99",
+                        detail_en="cosine similarities φ(v₁,l₁) / φ(v₂,l₂) / φ(v₃,l₃)",
+                        detail_zh="余弦相似度 φ(v₁,l₁) / φ(v₂,l₂) / φ(v₃,l₃)",
+                    ),
+                    VerificationCheck(
+                        name_en="PC variance shares match population shares",
+                        name_zh="主成分方差占比与总体理论占比一致",
+                        passed=bool(checks[3]["passed"] and checks[4]["passed"]),
+                        expected=(
+                            f"{checks[3]['reference']}; cum. {checks[4]['reference']}"
+                        ),
+                        actual=(
+                            f"{checks[3]['computed']}; cum. {checks[4]['computed']}"
+                        ),
+                        tolerance=f"{checks[3]['tol']} / {checks[4]['tol']}",
+                        detail_en=(
+                            f"max indiv. diff {checks[3]['error']}; cumulative "
+                            f"3-PC diff {checks[4]['error']}"
+                        ),
+                        detail_zh=(
+                            f"单项最大差 {checks[3]['error']}；前 3 主成分累计差 "
+                            f"{checks[4]['error']}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Eigenvalue sum equals covariance trace",
+                        name_zh="特征值之和等于协方差矩阵迹",
+                        passed=bool(checks[5]["passed"]),
+                        expected=str(checks[5]["reference"]),
+                        actual=str(checks[5]["computed"]),
+                        tolerance=str(checks[5]["tol"]),
+                        detail_en=f"abs err {checks[5]['error']} (Σλₖ vs tr(S))",
+                        detail_zh=f"绝对误差 {checks[5]['error']}（Σλₖ 对比 tr(S)）",
+                    ),
+                    VerificationCheck(
+                        name_en="PC hedge variance reduction",
+                        name_zh="主成分对冲显著降低组合方差",
+                        passed=bool(
+                            checks[6]["passed"]
+                            and checks[7]["passed"]
+                            and checks[8]["passed"]
+                        ),
+                        expected=f"< {checks[6]['reference']}",
+                        actual=str(checks[6]["computed"]),
+                        tolerance=(
+                            f"{checks[6]['tol']}; residual {checks[7]['tol']}; "
+                            f"minor eigs {checks[8]['tol']}"
+                        ),
+                        detail_en=(
+                            f"variance change {checks[6]['error']}; residual "
+                            f"{checks[7]['computed']} vs {checks[7]['reference']} "
+                            f"({checks[7]['error']}); minor eigs "
+                            f"{checks[8]['computed']} vs {checks[8]['reference']} "
+                            f"({checks[8]['error']})"
+                        ),
+                        detail_zh=(
+                            f"方差变化 {checks[6]['error']}；残余风险 "
+                            f"{checks[7]['computed']} 对比 {checks[7]['reference']}"
+                            f"（{checks[7]['error']}）；次要特征值 "
+                            f"{checks[8]['computed']} 对比 {checks[8]['reference']}"
+                            f"（{checks[8]['error']}）"
+                        ),
+                    ),
+                ],
+                lang=lang_choice,
+                show_heading=False,
+            )
 
 
 if __name__ == "__main__":

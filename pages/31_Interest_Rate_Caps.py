@@ -22,6 +22,7 @@ if str(_REPO_ROOT) not in sys.path:
 
 from mc_lab.stats_helpers import norm_cdf_array as norm_cdf  # noqa: E402
 from mc_lab.stats_helpers import norm_pdf_array as norm_pdf  # noqa: E402
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1592,6 +1593,10 @@ def main() -> None:
         st.subheader(t["t4_hdr"])
         st.write(t["t4_plain"])
 
+        # Round 4 uniform summary panel: slot reserved at the top of this tab,
+        # filled at the end once every detailed check below has been computed.
+        verification_panel_slot = st.empty()
+
         tol_par_u = 1e-10
         tol_par_d = 1e-6
         tol_zero_u = 1e-6
@@ -1747,6 +1752,94 @@ def main() -> None:
                 z_tbl,
             )
         )
+
+
+        # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+        with verification_panel_slot.container():
+            render_verification_panel(
+                [
+                    VerificationCheck(
+                        name_en="Cap–floor parity exact",
+                        name_zh="利率上限–下限平价精确成立",
+                        passed=bool(chk1a_ok and chk1b_ok),
+                        expected=0.0,
+                        actual=float(
+                            max(v_flat["parity_err_unit"], v_hump["parity_err_unit"])
+                        ),
+                        tolerance=(
+                            f"<= {tol_par_u:.0e} (unit) & <= {tol_par_d:.0e} ($), "
+                            "flat & humped vol"
+                        ),
+                        detail_en=(
+                            f"max parity error shown; flat "
+                            f"{v_flat['parity_err_unit']:.2e}, humped "
+                            f"{v_hump['parity_err_unit']:.2e} (unit notional)"
+                        ),
+                        detail_zh=(
+                            f"显示最大平价误差；平坦波动率 "
+                            f"{v_flat['parity_err_unit']:.2e}，驼峰波动率 "
+                            f"{v_hump['parity_err_unit']:.2e}（单位本金）"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Cap price strictly increases with volatility",
+                        name_zh="上限价格随波动率严格递增",
+                        passed=bool(chk2_ok),
+                        expected="strictly increasing (10% -> 50%)",
+                        actual=f"min step +${min(verif['vol_deltas']):,.2f}",
+                        tolerance="every delta Cap > 0",
+                        detail_en=(
+                            f"${verif['vol_cap_dlr'][0]:,.0f} -> "
+                            f"${verif['vol_cap_dlr'][-1]:,.0f} over "
+                            f"{len(verif['vol_deltas'])} steps"
+                        ),
+                        detail_zh=(
+                            f"{len(verif['vol_deltas'])} 步内由 "
+                            f"${verif['vol_cap_dlr'][0]:,.0f} 增至 "
+                            f"${verif['vol_cap_dlr'][-1]:,.0f}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Caplet & cap converge to intrinsic value as vol -> 0",
+                        name_zh="波动率 -> 0 时 Caplet 与 Cap 收敛于内在价值",
+                        passed=bool(chk3a_ok and chk3b_ok),
+                        expected=0.0,
+                        actual=float(max(z_rows[-1]["cplt_err"], z_rows[-1]["cap_err"])),
+                        tolerance=f"<= {tol_zero_u:.0e} (unit), caplet & full cap",
+                        detail_en=(
+                            f"max error at sigma=1e-6 shown; caplet "
+                            f"{z_rows[-1]['cplt_err']:.2e}, cap "
+                            f"{z_rows[-1]['cap_err']:.2e}"
+                        ),
+                        detail_zh=(
+                            f"显示 sigma=1e-6 时最大误差；Caplet "
+                            f"{z_rows[-1]['cplt_err']:.2e}，Cap "
+                            f"{z_rows[-1]['cap_err']:.2e}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Calibrated flat vol reprices target cap price",
+                        name_zh="校准平波动率精确回代目标 Cap 价格",
+                        passed=bool(chk4_ok),
+                        expected=f"${target_cap_unit * notional:,.4f}",
+                        actual=f"${v_cal['repriced_unit'] * notional:,.4f}",
+                        tolerance=(
+                            f"unit err <= {tol_cal_u:.0e} & dollar err "
+                            f"<= {tol_cal_d:.0e}"
+                        ),
+                        detail_en=(
+                            f"calibrated flat vol {v_cal['flat_vol'] * 100.0:.3f}%; "
+                            f"unit err {v_cal['abs_err_unit']:.2e}"
+                        ),
+                        detail_zh=(
+                            f"校准平波动率 {v_cal['flat_vol'] * 100.0:.3f}%；"
+                            f"单位误差 {v_cal['abs_err_unit']:.2e}"
+                        ),
+                    ),
+                ],
+                lang=lang,
+                show_heading=False,
+            )
 
     # -------------------------------------------------------------------------
     # TAB 5: Plain-Language Guide & Core Equations

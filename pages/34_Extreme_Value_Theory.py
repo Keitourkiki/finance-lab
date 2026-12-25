@@ -18,6 +18,15 @@ import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
 
+import sys
+from pathlib import Path
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
+
 # ---------------------------------------------------------------------------
 # Constants & Presets
 # ---------------------------------------------------------------------------
@@ -1859,6 +1868,10 @@ def main() -> None:
     with tab4:
         st.markdown(t["verify_intro"])
 
+        # Round 4 uniform summary panel: slot reserved at the top of this tab,
+        # filled at the end once every detailed check below has been computed.
+        verification_panel_slot = st.empty()
+
         # Check 1: GPD shape xi recovers 1/nu within tolerance + MLE score optimality
         xi_abs_err = abs(gpd["xi_hat"] - true_xi)
         v1_xi_ok = xi_abs_err <= xi_tol
@@ -2073,6 +2086,91 @@ def main() -> None:
             ],
         ]
         st.markdown(build_markdown_table(ver_headers, v4_rows, ["l", "r", "r", "r", "r", "c"]))
+
+
+        # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+        with verification_panel_slot.container():
+            render_verification_panel(
+                [
+                    VerificationCheck(
+                        name_en="GPD shape ξ̂ recovers 1/ν within tolerance",
+                        name_zh="GPD 形状参数 ξ̂ 在容差内还原理论值 1/ν",
+                        passed=bool(v1_xi_ok and v1_grad_ok),
+                        expected=float(true_xi),
+                        actual=float(gpd["xi_hat"]),
+                        tolerance=(
+                            f"abs err <= {xi_tol:.3f} & MLE grad "
+                            f"< {MLE_GRAD_TOL:.0e}"
+                        ),
+                        detail_en=(
+                            f"abs err {xi_abs_err:.4f} = {xi_t_val:.2f} SE "
+                            f"(SE {gpd['se_xi']:.4f}); grad norm "
+                            f"{gpd['grad_norm']:.2e}"
+                        ),
+                        detail_zh=(
+                            f"绝对误差 {xi_abs_err:.4f} = {xi_t_val:.2f} 倍标准误"
+                            f"（SE {gpd['se_xi']:.4f}）；梯度范数 "
+                            f"{gpd['grad_norm']:.2e}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="EVT VaR & ES match analytic Student-t",
+                        name_zh="EVT 在险价值与期望亏空与解析 t 分布一致",
+                        passed=bool(v2_pass),
+                        expected="0% rel. err (VaR & ES, 99% / 99.5%)",
+                        actual=(
+                            f"max |rel. err| "
+                            f"{max(max(abs(r[3]), abs(r[6])) for r in v2_rows_data):.2f}%"
+                        ),
+                        tolerance=f"<= {rel_tol_pct:.1f}% each (4 rows)",
+                        detail_en=(
+                            "rel. errs VaR/ES: "
+                            + "; ".join(
+                                f"{r[0] * 100.0:.1f}%: {r[3]:+.2f}%/{r[6]:+.2f}%"
+                                for r in v2_rows_data
+                            )
+                        ),
+                        detail_zh=(
+                            "VaR/ES 相对误差："
+                            + "；".join(
+                                f"{r[0] * 100.0:.1f}%: {r[3]:+.2f}%/{r[6]:+.2f}%"
+                                for r in v2_rows_data
+                            )
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Mean-excess slope sign matches ξ sign",
+                        name_zh="平均超额斜率符号与 ξ 符号一致",
+                        passed=bool(v3_est_ok and v3_true_ok),
+                        expected=(
+                            f"sign(ξ̂) = {sign_xi_hat:+d}, "
+                            f"sign(1/ν) = {sign_xi_true:+d}"
+                        ),
+                        actual=f"sign(slope) = {sign_emp:+d}",
+                        tolerance="same sign (estimated & true)",
+                        detail_en=f"mean-excess WLS slope {emp_slope:+.4f}",
+                        detail_zh=f"平均超额 WLS 斜率 {emp_slope:+.4f}",
+                    ),
+                    VerificationCheck(
+                        name_en="Expected Shortfall exceeds VaR (ES > VaR)",
+                        name_zh="期望亏空严格大于在险价值（ES > VaR）",
+                        passed=bool(v4_evt_ok and v4_true_ok),
+                        expected="ES - VaR > 0 at every level",
+                        actual=f"min EVT gap {min_evt_gap * 100.0:+.4f}%",
+                        tolerance="strictly > 0 (EVT & analytic t)",
+                        detail_en=(
+                            f"{len(check_ps)} levels checked; min analytic gap "
+                            f"{min_true_gap * 100.0:+.4f}%"
+                        ),
+                        detail_zh=(
+                            f"共检查 {len(check_ps)} 个置信水平；解析 t 最小差值 "
+                            f"{min_true_gap * 100.0:+.4f}%"
+                        ),
+                    ),
+                ],
+                lang=lang_choice,
+                show_heading=False,
+            )
 
 
 if __name__ == "__main__":

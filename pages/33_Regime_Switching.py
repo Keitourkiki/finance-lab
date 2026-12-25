@@ -17,6 +17,15 @@ import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
 
+import sys
+from pathlib import Path
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
+
 # ---------------------------------------------------------------------------
 # Constants & Presets
 # ---------------------------------------------------------------------------
@@ -1782,6 +1791,10 @@ def main() -> None:
     with tab4:
         st.markdown(t["verify_intro"])
 
+        # Round 4 uniform summary panel: slot reserved at the top of this tab,
+        # filled at the end once every detailed check below has been computed.
+        verification_panel_slot = st.empty()
+
         err_p00 = abs(p00_est - p00)
         err_p11 = abs(p11_est - p11)
         err_p01 = abs(float(em["p_mat"][0, 1]) - (1.0 - p00))
@@ -1975,6 +1988,87 @@ def main() -> None:
             ],
         ]
         st.markdown(build_markdown_table(ver_headers, v4_rows, ["l", "r", "r", "r", "r", "c"]))
+
+
+        # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+        with verification_panel_slot.container():
+            render_verification_panel(
+                [
+                    VerificationCheck(
+                        name_en="Transition matrix diagonals recover truth",
+                        name_zh="状态转移矩阵对角线还原真实值",
+                        passed=bool(v1_pass),
+                        expected=f"{p00:.4f} / {p11:.4f}",
+                        actual=f"{p00_est:.4f} / {p11_est:.4f}",
+                        tolerance=f"<= {trans_tol:.3f} (all 4 entries)",
+                        detail_en=(
+                            f"max entry error "
+                            f"{max(err_p00, err_p01, err_p10, err_p11):.4f}"
+                        ),
+                        detail_zh=(
+                            f"转移矩阵元素最大误差 "
+                            f"{max(err_p00, err_p01, err_p10, err_p11):.4f}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Stationary distribution identity exact (π = πP)",
+                        name_zh="平稳分布恒等式精确成立（π = πP）",
+                        passed=bool(v2_pass),
+                        expected=0.0,
+                        actual=float(
+                            max(
+                                em["pi_res_err"],
+                                em["pi_sum_err"],
+                                sim["pi_true_res_err"],
+                                sim["pi_true_sum_err"],
+                            )
+                        ),
+                        tolerance=f"< {STATIONARY_TOL:.0e} (est. & true, residual & sum)",
+                        detail_en="max of the 4 stationary-distribution errors shown",
+                        detail_zh="显示平稳分布 4 项误差的最大值",
+                    ),
+                    VerificationCheck(
+                        name_en="State classification accuracy",
+                        name_zh="隐含状态识别准确率",
+                        passed=bool(v3_pass),
+                        expected=f"> {ACC_TARGET_PCT:.1f}%",
+                        actual=f"{acc_pct:.2f}%",
+                        tolerance=f"> {ACC_TARGET_PCT:.0f}% (smoothed)",
+                        detail_en=(
+                            f"filtered accuracy "
+                            f"{cls_filt['accuracy'] * 100.0:.2f}%; Brier "
+                            f"{cls_smooth['brier']:.4f} (info rows)"
+                        ),
+                        detail_zh=(
+                            f"滤波准确率 {cls_filt['accuracy'] * 100.0:.2f}%；"
+                            f"Brier 分数 {cls_smooth['brier']:.4f}（信息行）"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en=(
+                            "Log-likelihood optimality (LL(θ̂) ≥ LL(θ_true)) "
+                            "& EM monotonicity"
+                        ),
+                        name_zh="对数似然最优性（估计点 ≥ 真实参数点）与 EM 单调性",
+                        passed=bool(v4_ll_ok and v4_mono_ok),
+                        expected=f">= {ll_true:.4f}",
+                        actual=float(em["log_likelihood"]),
+                        tolerance=(
+                            f"LL diff >= -1e-9 & EM min step >= -{MONO_TOL:.0e}"
+                        ),
+                        detail_en=(
+                            f"LL diff {ll_diff_free:+.4f}; EM min step "
+                            f"{em['min_step']:.2e}"
+                        ),
+                        detail_zh=(
+                            f"对数似然差 {ll_diff_free:+.4f}；EM 最小步长增量 "
+                            f"{em['min_step']:.2e}"
+                        ),
+                    ),
+                ],
+                lang=lang_choice,
+                show_heading=False,
+            )
 
 
 if __name__ == "__main__":

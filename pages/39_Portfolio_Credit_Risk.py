@@ -12,6 +12,7 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 from mc_lab.stats_helpers import norm_cdf, norm_pdf  # noqa: E402
 
 
@@ -1919,6 +1920,10 @@ def main() -> None:
         st.subheader(t["verify_header"])
         st.markdown(t["verify_intro"])
 
+        # Round 4 uniform summary panel: slot reserved at the top of this tab,
+        # filled at the end once every detailed check below has been computed.
+        verification_panel_slot = st.empty()
+
         c1 = ver["chk1"]
         c2 = ver["chk2"]
         c3a = ver["chk3a"]
@@ -2079,6 +2084,117 @@ def main() -> None:
 
             with st.expander(t["verify_notes_title"], expanded=True):
                 st.markdown(t["verify_notes_body"])
+
+        # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+        with verification_panel_slot.container():
+            render_verification_panel(
+                [
+                    VerificationCheck(
+                        name_en=(
+                            "Migration frequencies match transition matrix "
+                            "(56 cells)"
+                        ),
+                        name_zh="模拟迁移频率与转移矩阵一致（全部 56 格）",
+                        passed=bool(c1["pass"]),
+                        expected=f"{c1['ref']:.4%} (worst cell)",
+                        actual=f"{c1['sim']:.4%}",
+                        tolerance=f"<= {c1['tol']:.4%} (worst cell)",
+                        detail_en=(
+                            f"worst cell {RATINGS[c1['worst_r']]}->"
+                            f"{RATINGS[c1['worst_c']]}, abs err {c1['err']:.4%}; "
+                            f"all 56 cells within their 4-SE tolerances"
+                        ),
+                        detail_zh=(
+                            f"最大误差单元格 {RATINGS[c1['worst_r']]}->"
+                            f"{RATINGS[c1['worst_c']]}，绝对误差 {c1['err']:.4%}；"
+                            f"全部 56 格均在各自 4 倍标准误容差内"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en=(
+                            "Single-name default probabilities match "
+                            "transition matrix"
+                        ),
+                        name_zh="单券违约概率与转移矩阵一致",
+                        passed=bool(
+                            c2["pass"]
+                            and all(bool(x) for x in c2["pd_pass"])
+                        ),
+                        expected=f"{c2['ref']:.4%} (max-err bond)",
+                        actual=f"{c2['sim']:.4%}",
+                        tolerance=f"<= {c2['tol']:.4%} (max-err bond)",
+                        detail_en=(
+                            f"max PD err {c2['err']:.4%} "
+                            f"({worst_bond_name}, {worst_bond_rating}); every "
+                            f"bond row in the PD table within its tolerance"
+                        ),
+                        detail_zh=(
+                            f"最大违约率误差 {c2['err']:.4%}"
+                            f"（{worst_bond_name}，{worst_bond_rating}）；"
+                            f"违约率表中每只债券均在各自容差内"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Expected loss additivity exact",
+                        name_zh="预期损失可加性精确成立",
+                        passed=bool(c3a["pass"] and c3b["pass"]),
+                        expected=(
+                            f"${c3a['ref']:.4f}M exact sum / "
+                            f"${c3b['ref']:.6f}M simulated sum"
+                        ),
+                        actual=f"${c3a['sim']:.4f}M",
+                        tolerance=(
+                            f"MC <= ${c3a['tol']:.4f}M; "
+                            f"additivity <= {c3b['tol']:.2e}"
+                        ),
+                        detail_en=(
+                            f"MC err vs exact sum ${c3a['err']:.4f}M; sample "
+                            f"additivity err {c3b['err']:.2e}"
+                        ),
+                        detail_zh=(
+                            f"相对解析之和的 MC 误差 ${c3a['err']:.4f}M；"
+                            f"样本可加性误差 {c3b['err']:.2e}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en=(
+                            "Zero-correlation limit (ρ = 0) recovers "
+                            "independent variance"
+                        ),
+                        name_zh="零相关极限（ρ = 0）还原独立方差",
+                        passed=bool(c4["pass"]),
+                        expected=f"{c4['ref']:.4f} ($M^2)",
+                        actual=f"{c4['sim']:.4f} ($M^2)",
+                        tolerance=f"<= {c4['tol']:.4f} ($M^2)",
+                        detail_en=(
+                            f"sample Var(L_p) at ρ=0 vs analytical independent "
+                            f"variance; rel err {c4['rel_err']:.2%}"
+                        ),
+                        detail_zh=(
+                            f"ρ=0 样本方差 Var(L_p) 对比解析独立方差；"
+                            f"相对误差 {c4['rel_err']:.2%}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Portfolio VaR monotone increasing in ρ",
+                        name_zh="组合 VaR 随资产相关性 ρ 单调递增",
+                        passed=bool(c5["status"] in ("PASS", "NA")),
+                        expected=c5_ref_str,
+                        actual=c5_sim_str,
+                        tolerance=c5_tol_str,
+                        detail_en=(
+                            f"status {c5['status']}; VaR grid ρ ∈ "
+                            f"{{0.00, 0.15, 0.30, 0.50}}, change {c5_err_str}"
+                        ),
+                        detail_zh=(
+                            f"状态 {c5['status']}；VaR 网格 ρ ∈ "
+                            f"{{0.00, 0.15, 0.30, 0.50}}，变化 {c5_err_str}"
+                        ),
+                    ),
+                ],
+                lang=lang_choice,
+                show_heading=False,
+            )
 
 
 if __name__ == "__main__":

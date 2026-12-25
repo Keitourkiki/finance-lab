@@ -19,6 +19,15 @@ import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
 
+import sys
+from pathlib import Path
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
+
 # ---------------------------------------------------------------------------
 # Constants & Presets
 # ---------------------------------------------------------------------------
@@ -1776,6 +1785,10 @@ def main() -> None:
     # -----------------------------------------------------------------------
     with tab4:
         st.markdown(t["verify_intro"])
+
+        # Round 4 uniform summary panel: slot reserved at the top of this tab,
+        # filled at the end once every detailed check below has been computed.
+        verification_panel_slot = st.empty()
         ver = run_verification_suite()
 
         if ver["overall_pass"]:
@@ -1962,6 +1975,104 @@ def main() -> None:
             ],
         ]
         st.markdown(build_markdown_table(ver_headers, v4_rows, ["l", "r", "r", "r", "r", "c"]))
+
+
+        # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+        with verification_panel_slot.container():
+            render_verification_panel(
+                [
+                    VerificationCheck(
+                        name_en="Normal VaR exception rate & Kupiec test pass",
+                        name_zh="正态 VaR 例外率与 Kupiec 检验通过",
+                        passed=bool(v1["rate_ok"] and v1["kupiec_ok"]),
+                        expected="1.00% exceptions, Kupiec p >= 0.05",
+                        actual=(
+                            f"{v1['bt_norm']['p_hat'] * 100.0:.2f}% "
+                            f"({v1['bt_norm']['x']}/1000), "
+                            f"p = {v1['bt_norm']['p_pof']:.4f}"
+                        ),
+                        tolerance=(
+                            f"rate within ±{v1['binom_tol'] * 100.0:.2f}% & "
+                            "do not reject at 5%"
+                        ),
+                        detail_en=(
+                            f"correctly specified Normal, seed 42; LR = "
+                            f"{v1['bt_norm']['lr_pof']:.3f}"
+                        ),
+                        detail_zh=(
+                            f"正确设定的正态收益，种子 42；LR = "
+                            f"{v1['bt_norm']['lr_pof']:.3f}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en=(
+                            "Fat-tailed t: Normal VaR rejected, "
+                            "Historical VaR passes"
+                        ),
+                        name_zh="厚尾 t 情景：正态 VaR 被拒绝、历史 VaR 通过",
+                        passed=bool(v2["norm_fails"] and v2["hist_passes"]),
+                        expected="p_norm < 0.05 <= p_hist",
+                        actual=(
+                            f"p_norm = {v2['bt_norm']['p_pof']:.2e}, "
+                            f"p_hist = {v2['bt_hist']['p_pof']:.4f}"
+                        ),
+                        tolerance="Kupiec 5% level (ν = 2.5, T = 1500)",
+                        detail_en=(
+                            f"exceptions norm {v2['bt_norm']['x']}/1500, "
+                            f"hist {v2['bt_hist']['x']}/1500"
+                        ),
+                        detail_zh=(
+                            f"例外数：正态 {v2['bt_norm']['x']}/1500，"
+                            f"历史 {v2['bt_hist']['x']}/1500"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en=(
+                            "Kupiec LR statistic & LR/p-values match "
+                            "hand computation"
+                        ),
+                        name_zh="Kupiec 似然比统计量及 LR/p 值与解析手算精确一致",
+                        passed=bool(
+                            all(err < LR_MATCH_TOL for err in v3["errs"].values())
+                        ),
+                        expected=float(v3["ref_lr_pof"]),
+                        actual=float(v3["bt"]["lr_pof"]),
+                        tolerance=(
+                            f"< {LR_MATCH_TOL:.0e} (all 6 LR & p-value errors)"
+                        ),
+                        detail_en=(
+                            f"Kupiec LR_POF shown; max of 6 errors "
+                            f"{max(v3['errs'].values()):.2e}"
+                        ),
+                        detail_zh=(
+                            f"显示 Kupiec LR_POF；6 项误差最大值 "
+                            f"{max(v3['errs'].values()):.2e}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Basel traffic-light 250-day boundaries (4, 10)",
+                        name_zh="巴塞尔 250 日交通灯分区边界（4, 10）",
+                        passed=bool(
+                            v4["g_ok"] and v4["y_ok"] and v4["r_ok"] and v4["all_ok"]
+                        ),
+                        expected="(4, 10)",
+                        actual=f"({v4['max_green']}, {v4['min_red']})",
+                        tolerance="exact; 0 mismatches over k = 0..15",
+                        detail_en=(
+                            f"green <= {v4['max_green']}, yellow "
+                            f"{v4['max_green'] + 1}–{v4['min_red'] - 1}, red "
+                            f">= {v4['min_red']}; mismatches {v4['mismatches']}"
+                        ),
+                        detail_zh=(
+                            f"绿区 <= {v4['max_green']}，黄区 "
+                            f"{v4['max_green'] + 1}–{v4['min_red'] - 1}，红区 "
+                            f">= {v4['min_red']}；不一致数 {v4['mismatches']}"
+                        ),
+                    ),
+                ],
+                lang=lang_choice,
+                show_heading=False,
+            )
 
 
 if __name__ == "__main__":

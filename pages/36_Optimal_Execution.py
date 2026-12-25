@@ -9,6 +9,8 @@ All randomness uses fixed seed 42 for reproducibility.
 """
 
 import math
+import sys
+from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 import matplotlib
@@ -16,6 +18,12 @@ import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Constants & Presets
@@ -1666,6 +1674,11 @@ def main() -> None:
     # -----------------------------------------------------------------------
     with tab4:
         st.markdown(t["verify_intro"])
+
+        # Round 4 uniform summary panel: slot reserved at the top of this tab,
+        # filled at the end once every detailed check below has been computed.
+        verification_panel_slot = st.empty()
+
         ver = run_verification_suite(
             x_shares=x_shares,
             s0=s0,
@@ -1859,6 +1872,127 @@ def main() -> None:
             ],
         ]
         st.markdown(build_markdown_table(ver_headers, v5_rows, ["l", "r", "r", "r", "r", "c"]))
+
+        # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+        with verification_panel_slot.container():
+            render_verification_panel(
+                [
+                    VerificationCheck(
+                        name_en="Analytic sinh trajectory matches QP holdings",
+                        name_zh="解析双曲正弦轨迹与二次规划持仓一致",
+                        passed=bool(
+                            v1["err_x_qp"] < CLOSED_FORM_TOL
+                            and v1["err_n_qp"] < CLOSED_FORM_TOL
+                            and v1["foc_res"] < CLOSED_FORM_TOL
+                        ),
+                        expected=0.0,
+                        actual=float(
+                            max(v1["err_x_qp"], v1["err_n_qp"], v1["foc_res"])
+                        ),
+                        tolerance=CLOSED_FORM_TOL,
+                        detail_en=(
+                            f"max rel. holdings err {v1['err_x_qp']:.2e}, trades err "
+                            f"{v1['err_n_qp']:.2e}, FOC residual {v1['foc_res']:.2e}"
+                        ),
+                        detail_zh=(
+                            f"持仓最大相对误差 {v1['err_x_qp']:.2e}，交易量误差 "
+                            f"{v1['err_n_qp']:.2e}，一阶条件残差 {v1['foc_res']:.2e}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Risk-neutral limit λ → 0 recovers TWAP trajectory",
+                        name_zh="风险中性极限 λ → 0 还原 TWAP 轨迹",
+                        passed=bool(
+                            v2["err_twap_x"] < TWAP_LIMIT_TOL
+                            and v2["err_twap_n"] < TWAP_LIMIT_TOL
+                        ),
+                        expected=0.0,
+                        actual=float(max(v2["err_twap_x"], v2["err_twap_n"])),
+                        tolerance=TWAP_LIMIT_TOL,
+                        detail_en=(
+                            f"holdings err {v2['err_twap_x']:.2e}, trades err "
+                            f"{v2['err_twap_n']:.2e} at λ={v2['lam_tiny']:.2e}"
+                        ),
+                        detail_zh=(
+                            f"λ={v2['lam_tiny']:.2e} 时持仓误差 {v2['err_twap_x']:.2e}，"
+                            f"交易量误差 {v2['err_twap_n']:.2e}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en=(
+                            "High risk-aversion limit λ → large approaches "
+                            "immediate liquidation"
+                        ),
+                        name_zh="高风险厌恶极限 λ → 极大值趋近立即清仓",
+                        passed=bool(
+                            v3["max_rem_large"] < IMM_LIMIT_TOL
+                            and v3["n1_frac_large"] > 1.0 - IMM_LIMIT_TOL
+                        ),
+                        expected="remaining → 0, first trade → X",
+                        actual=(
+                            f"rem {v3['max_rem_large']:.2e}, "
+                            f"n1/X {v3['n1_frac_large']:.6f}"
+                        ),
+                        tolerance=(
+                            f"< {IMM_LIMIT_TOL:.0e} / > {1.0 - IMM_LIMIT_TOL:.4f}"
+                        ),
+                        detail_en=f"at λ={v3['lam_large']:.2e}",
+                        detail_zh=f"λ={v3['lam_large']:.2e} 时",
+                    ),
+                    VerificationCheck(
+                        name_en="Optimal objective strictly below TWAP",
+                        name_zh="最优执行目标函数严格优于 TWAP",
+                        passed=bool(
+                            v4["twap_ok"] and v4["imm_ok"] and v4["rand_ok"]
+                        ),
+                        expected=f"< ${ev_twap['objective']:,.2f} (TWAP)",
+                        actual=float(ev_opt["objective"]),
+                        tolerance="page badges: margins >= -1e-10·max(1, |U*|)",
+                        detail_en=(
+                            f"margins vs TWAP ${v4['margin_twap']:,.2f}, vs immediate "
+                            f"${v4['margin_imm']:,.2f}, vs best of 200 random "
+                            f"${v4['margin_rand']:,.2f}"
+                        ),
+                        detail_zh=(
+                            f"相对 TWAP 优势 ${v4['margin_twap']:,.2f}，相对立即清仓 "
+                            f"${v4['margin_imm']:,.2f}，相对 200 条随机路径最优 "
+                            f"${v4['margin_rand']:,.2f}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Total shares liquidated exact",
+                        name_zh="总卖出股数精确守恒",
+                        passed=bool(
+                            v5["sum_err_opt"] < SUM_SHARES_TOL
+                            and v5["sum_err_twap"] < SUM_SHARES_TOL
+                            and v5["sum_err_imm"] < SUM_SHARES_TOL
+                            and v5["mc_path_err"] < PATHWISE_TOL
+                        ),
+                        expected=float(x_shares),
+                        actual=float(ev_opt["total_sold"]),
+                        tolerance=(
+                            f"rel. err < {SUM_SHARES_TOL:.0e}; "
+                            f"MC path err < {PATHWISE_TOL:.0e}"
+                        ),
+                        detail_en=(
+                            f"rel. sum errs opt {v5['sum_err_opt']:.2e} / TWAP "
+                            f"{v5['sum_err_twap']:.2e} / immediate "
+                            f"{v5['sum_err_imm']:.2e}; MC path err "
+                            f"{v5['mc_path_err']:.2e} (MC mean z = {v5['mc_z']:.2f}, "
+                            f"info row)"
+                        ),
+                        detail_zh=(
+                            f"相对股数误差：最优 {v5['sum_err_opt']:.2e} / TWAP "
+                            f"{v5['sum_err_twap']:.2e} / 立即清仓 "
+                            f"{v5['sum_err_imm']:.2e}；MC 路径误差 "
+                            f"{v5['mc_path_err']:.2e}（MC 均值 z = {v5['mc_z']:.2f}，"
+                            f"信息行）"
+                        ),
+                    ),
+                ],
+                lang=lang_choice,
+                show_heading=False,
+            )
 
 
 if __name__ == "__main__":
