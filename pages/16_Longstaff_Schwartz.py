@@ -12,6 +12,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
+from mc_lab.stats_helpers import norm_cdf  # noqa: E402
 
 
 # =============================================================================
@@ -78,10 +79,6 @@ PRESETS = {
     },
 }
 
-
-def norm_cdf(x):
-    """Standard normal CDF via stdlib math.erfc (no SciPy)."""
-    return 0.5 * math.erfc(-float(x) / SQRT_2)
 
 
 def bs_put_price(S, K, T, r, sigma):

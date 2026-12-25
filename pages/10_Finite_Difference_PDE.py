@@ -11,6 +11,7 @@ _REPO_ROOT = str(Path(__file__).resolve().parent.parent)
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
+from mc_lab.stats_helpers import norm_cdf, norm_pdf  # noqa: E402
 
 
 # =============================================================================
@@ -29,14 +30,6 @@ DEFAULT_BENCH = {
 }
 
 
-def norm_cdf(x):
-    """Standard normal CDF via stdlib math.erf (no SciPy)."""
-    return 0.5 * (1.0 + math.erf(float(x) / SQRT_2))
-
-
-def norm_pdf(x):
-    """Standard normal PDF."""
-    return math.exp(-0.5 * float(x) * float(x)) / SQRT_2PI
 
 
 def bs_price_scalar(S, K, T, r, sigma, option_type="call"):

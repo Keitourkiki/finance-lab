@@ -12,6 +12,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
+from mc_lab.stats_helpers import norm_cdf  # noqa: E402
 
 
 # =============================================================================
@@ -34,10 +35,6 @@ BENCH_PARAMS = {
     "seed": DEFAULT_SEED,
 }
 
-
-def norm_cdf(x):
-    """Standard normal CDF via stdlib math.erf (no SciPy)."""
-    return 0.5 * (1.0 + math.erf(float(x) / SQRT_2))
 
 
 def mills_ratio(a):
