@@ -10,16 +10,15 @@ All randomness uses fixed seed 42 for reproducibility.
 """
 
 import math
-from typing import Any, Dict, List, Tuple
+import sys
+from pathlib import Path
+from typing import Any
 
 import matplotlib
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
-
-import sys
-from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
@@ -40,7 +39,7 @@ BENCH_EVT_Q_U = 0.990
 BENCH_EVT_NU = 4.0
 BENCH_EVT_SEED = 42
 
-PRESETS: Dict[str, Dict[str, float]] = {
+PRESETS: dict[str, dict[str, float]] = {
     "fat_equity": {
         "n_obs": 30000,
         "nu": 4.0,
@@ -75,7 +74,7 @@ PRESETS: Dict[str, Dict[str, float]] = {
     },
 }
 
-DEFAULT_VERIFY: Dict[str, float] = {
+DEFAULT_VERIFY: dict[str, float] = {
     "xi_tol": 0.08,
     "rel_tol_pct": 6.0,
     "notional": 1000000.0,
@@ -84,7 +83,7 @@ DEFAULT_VERIFY: Dict[str, float] = {
 # ---------------------------------------------------------------------------
 # Bilingual Translation Dictionaries (Strict 1-to-1 Key Parity)
 # ---------------------------------------------------------------------------
-TRANSLATIONS: Dict[str, Dict[str, str]] = {
+TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
         "page_title": "#34 · Extreme Value Theory",
         "app_title": "#34 · Extreme Value Theory",
@@ -646,7 +645,7 @@ def student_t_quantile(p: float, nu: float) -> float:
     return 0.5 * (lo + hi)
 
 
-def analytic_t_var_es(p: float, nu: float, mu: float, sigma: float) -> Tuple[float, float]:
+def analytic_t_var_es(p: float, nu: float, mu: float, sigma: float) -> tuple[float, float]:
     """
     Exact analytic VaR and Expected Shortfall for Student-t losses L = -R,
     where R = mu + s * t_nu with s = sigma * sqrt((nu - 2) / nu).
@@ -698,7 +697,7 @@ def normal_quantile(p: float) -> float:
     return 0.5 * (lo + hi)
 
 
-def normal_var_es(p: float, mu: float, sigma: float) -> Tuple[float, float]:
+def normal_var_es(p: float, mu: float, sigma: float) -> tuple[float, float]:
     """Exact Gaussian VaR and ES for losses L ~ N(-mu, sigma^2)."""
     z_p = normal_quantile(p)
     phi_z = math.exp(-0.5 * z_p * z_p) / math.sqrt(2.0 * math.pi)
@@ -725,7 +724,7 @@ def _gpd_loglik(y: np.ndarray, xi: float, beta: float) -> float:
 
 def _gpd_score_and_hessian(
     y: np.ndarray, xi: float, beta: float
-) -> Tuple[np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray]:
     """Analytical score vector and observed Hessian (with Smith fallback near xi=0)."""
     n = len(y)
     if abs(xi) < 1e-3:
@@ -767,7 +766,7 @@ def _gpd_score_and_hessian(
     return grad, hess
 
 
-def fit_gpd_mle(exceedances: np.ndarray) -> Dict[str, Any]:
+def fit_gpd_mle(exceedances: np.ndarray) -> dict[str, Any]:
     """
     Pure-NumPy Maximum Likelihood Estimation for GPD(xi, beta) using Grimshaw's (1993)
     exact 1D profile-likelihood reduction in theta = xi / beta.
@@ -778,7 +777,7 @@ def fit_gpd_mle(exceedances: np.ndarray) -> Dict[str, Any]:
     y_mean = float(np.mean(y))
     y_max = float(np.max(y))
 
-    def eval_theta(theta: float) -> Tuple[float, float, float, float]:
+    def eval_theta(theta: float) -> tuple[float, float, float, float]:
         """Return (h_val, xi, beta, profile_ll) at theta = xi / beta."""
         if abs(theta) < 1e-12:
             return 0.0, 0.0, y_mean, -n * math.log(y_mean) - n
@@ -809,7 +808,7 @@ def fit_gpd_mle(exceedances: np.ndarray) -> Dict[str, Any]:
     theta_neg = -1.0 / y_max + neg_offsets
     theta_pos = np.geomspace(1e-10 / max(y_mean, 1e-12), theta_hi, 260)
 
-    candidates: List[Tuple[float, float, float, float]] = []
+    candidates: list[tuple[float, float, float, float]] = []
     # Exponential candidate (theta = 0)
     candidates.append((0.0, 0.0, y_mean, -n * math.log(y_mean) - n))
 
@@ -906,7 +905,7 @@ def evt_var_es(
     n_exceed: int,
     xi: float,
     beta: float,
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """Compute POT-GPD VaR and Expected Shortfall at confidence level p."""
     ratio = (n_total / n_exceed) * (1.0 - p)
     if abs(xi) < 1e-8:
@@ -933,7 +932,7 @@ def gpd_quantile(q: np.ndarray, xi: float, beta: float) -> np.ndarray:
     return (beta / xi) * (np.power(1.0 - q, -xi) - 1.0)
 
 
-def empirical_var_es(losses: np.ndarray, p: float) -> Tuple[float, float]:
+def empirical_var_es(losses: np.ndarray, p: float) -> tuple[float, float]:
     """Compute historical empirical VaR and ES from simulated losses."""
     var_val = float(np.quantile(losses, p))
     tail = losses[losses > var_val]
@@ -950,18 +949,18 @@ def compute_mean_excess_diagnostics(
     nu: float,
     mu: float,
     sigma: float,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Compute empirical MEF, WLS upper-tail slope, and analytic Student-t MEF curve."""
     n_obs = len(losses)
     q_max = min(0.992, 1.0 - 45.0 / n_obs)
     q_min = min(0.80, thresh_q - 0.08)
     q_grid = np.linspace(max(0.75, q_min), max(q_max, q_min + 0.04), 34)
 
-    u_grid: List[float] = []
-    me_vals: List[float] = []
-    me_ses: List[float] = []
-    counts: List[int] = []
-    true_me_vals: List[float] = []
+    u_grid: list[float] = []
+    me_vals: list[float] = []
+    me_ses: list[float] = []
+    counts: list[int] = []
+    true_me_vals: list[float] = []
 
     for qv in q_grid:
         u_k = float(np.quantile(losses, qv))
@@ -1009,15 +1008,15 @@ def compute_mean_excess_diagnostics(
     }
 
 
-def compute_threshold_stability(losses: np.ndarray) -> Dict[str, Any]:
+def compute_threshold_stability(losses: np.ndarray) -> dict[str, Any]:
     """Fit GPD across a sequence of threshold quantiles to inspect parameter stability."""
     n_obs = len(losses)
     q_hi = min(0.985, 1.0 - 80.0 / n_obs)
     q_grid = np.linspace(0.90, max(0.92, q_hi), 15)
 
-    qs: List[float] = []
-    xis: List[float] = []
-    se_xis: List[float] = []
+    qs: list[float] = []
+    xis: list[float] = []
+    se_xis: list[float] = []
     for qv in q_grid:
         u_k = float(np.quantile(losses, qv))
         exc = losses[losses > u_k] - u_k
@@ -1044,10 +1043,10 @@ def validate_inputs(
     sigma_pct: float,
     thresh_q_pct: float,
     focus_p_pct: float,
-    t: Dict[str, str],
-) -> Tuple[bool, List[str]]:
+    t: dict[str, str],
+) -> tuple[bool, list[str]]:
     """Validate user inputs and return (is_valid, error_messages)."""
-    errors: List[str] = []
+    errors: list[str] = []
     if n_obs < 2000:
         errors.append(t["val_err_n"].format(n=n_obs))
     if nu < 2.5:
@@ -1067,7 +1066,7 @@ def simulate_student_t_losses(
     mu_pct: float,
     sigma_pct: float,
     seed: int = SEED,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Simulate Student-t daily returns and losses (L = -R) with fixed seed 42."""
     rng = np.random.default_rng(seed)
     mu = mu_pct / 100.0
@@ -1092,7 +1091,7 @@ def simulate_student_t_losses(
 # ---------------------------------------------------------------------------
 # UI & Matplotlib Formatting Helpers
 # ---------------------------------------------------------------------------
-def configure_matplotlib_fonts(lang: str) -> Dict[str, str]:
+def configure_matplotlib_fonts(lang: str) -> dict[str, str]:
     """Configure matplotlib fonts cleanly with CJK detection and safe fallback."""
     matplotlib.rcParams["axes.unicode_minus"] = False
     if lang != "zh":
@@ -1121,9 +1120,9 @@ def configure_matplotlib_fonts(lang: str) -> Dict[str, str]:
 
 
 def build_markdown_table(
-    headers: List[str],
-    rows: List[List[str]],
-    alignments: List[str],
+    headers: list[str],
+    rows: list[list[str]],
+    alignments: list[str],
 ) -> str:
     """Render a clean Markdown table without pandas."""
     align_map = {"l": ":---", "r": "---:", "c": ":---:"}
@@ -1140,9 +1139,9 @@ def build_markdown_table(
 def plot_loss_and_tail_survival(
     losses: np.ndarray,
     u: float,
-    gpd: Dict[str, Any],
-    sim: Dict[str, Any],
-    ct: Dict[str, str],
+    gpd: dict[str, Any],
+    sim: dict[str, Any],
+    ct: dict[str, str],
 ) -> plt.Figure:
     """Left: loss histogram with POT threshold. Right: log-scale survival tail comparison."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.6, 4.1))
@@ -1231,13 +1230,13 @@ def plot_loss_and_tail_survival(
 
 
 def plot_mean_excess_and_stability(
-    me_diag: Dict[str, Any],
-    stab: Dict[str, Any],
+    me_diag: dict[str, Any],
+    stab: dict[str, Any],
     u: float,
     thresh_q_pct: float,
-    gpd: Dict[str, Any],
+    gpd: dict[str, Any],
     true_xi: float,
-    ct: Dict[str, str],
+    ct: dict[str, str],
 ) -> plt.Figure:
     """Left: Mean-Excess plot with WLS, GPD, and Analytic t lines. Right: Threshold stability."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.6, 4.2))
@@ -1321,8 +1320,8 @@ def plot_mean_excess_and_stability(
 
 def plot_gpd_diagnostics(
     exceedances: np.ndarray,
-    gpd: Dict[str, Any],
-    ct: Dict[str, str],
+    gpd: dict[str, Any],
+    ct: dict[str, str],
 ) -> plt.Figure:
     """Three-panel GPD MLE diagnostic: Grimshaw profile LL, Q-Q plot, and P-P plot."""
     fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(11.2, 3.8))
@@ -1372,11 +1371,11 @@ def plot_gpd_diagnostics(
 def plot_var_es_comparison(
     losses: np.ndarray,
     u: float,
-    gpd: Dict[str, Any],
-    sim: Dict[str, Any],
+    gpd: dict[str, Any],
+    sim: dict[str, Any],
     thresh_q: float,
     focus_p: float,
-    ct: Dict[str, str],
+    ct: dict[str, str],
 ) -> plt.Figure:
     """Curves of VaR and ES across extreme quantiles plus grouped bar comparison at focus p."""
     fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(11.4, 4.0))
@@ -1779,7 +1778,7 @@ def main() -> None:
             (t["mod_emp"], var_emp_f, es_emp_f, False),
             (t["mod_norm"], var_norm_f, es_norm_f, False),
         ]
-        focus_rows: List[List[str]] = []
+        focus_rows: list[list[str]] = []
         for lbl, v_m, e_m, is_ref in focus_models:
             vr = "—" if is_ref else f"{(v_m - var_t_f) / var_t_f * 100.0:+.2f}%"
             er = "—" if is_ref else f"{(e_m - es_t_f) / es_t_f * 100.0:+.2f}%"
@@ -1824,7 +1823,7 @@ def main() -> None:
             t["col_es_rel"],
             t["col_es_gap"],
         ]
-        multi_rows: List[List[str]] = []
+        multi_rows: list[list[str]] = []
         for pv in grid_levels:
             vt, et = analytic_t_var_es(pv, nu, sim["mu"], sim["sigma"])
             ve, ee = evt_var_es(pv, u_thresh, n_obs, n_exceed, gpd["xi_hat"], gpd["beta_hat"])
@@ -1910,8 +1909,8 @@ def main() -> None:
 
         # Check 2: EVT VaR / ES relative errors vs analytic t at 99.0% and 99.5%
         core_levels = [0.990, 0.995]
-        v2_rows_data: List[Tuple[float, float, float, float, float, float, float]] = []
-        v2_flags: List[bool] = []
+        v2_rows_data: list[tuple[float, float, float, float, float, float, float]] = []
+        v2_flags: list[bool] = []
         for pv in core_levels:
             vt, et = analytic_t_var_es(pv, BENCH_EVT_NU, bench_sim["mu"], bench_sim["sigma"])
             ve, ee = evt_var_es(pv, bench_u, BENCH_EVT_N, bench_n_exceed, bench_gpd["xi_hat"], bench_gpd["beta_hat"])
@@ -1939,9 +1938,9 @@ def main() -> None:
         # Check 4: ES > VaR strictly across full tail grid
         check_ps = [0.990, 0.995, 0.999]
         check_ps = [pv for pv in check_ps if pv >= BENCH_EVT_Q_U]
-        evt_gaps: List[float] = []
-        true_gaps: List[float] = []
-        emp_gaps: List[float] = []
+        evt_gaps: list[float] = []
+        true_gaps: list[float] = []
+        emp_gaps: list[float] = []
         for pv in check_ps:
             vt, et = analytic_t_var_es(pv, BENCH_EVT_NU, bench_sim["mu"], bench_sim["sigma"])
             ve, ee = evt_var_es(pv, bench_u, BENCH_EVT_N, bench_n_exceed, bench_gpd["xi_hat"], bench_gpd["beta_hat"])
@@ -2010,7 +2009,7 @@ def main() -> None:
         # Section 2
         st.subheader(t["v2_title"])
         st.markdown(t["v2_desc"].format(tol=rel_tol_pct))
-        v2_rows: List[List[str]] = []
+        v2_rows: list[list[str]] = []
         for pv, vt, ve, rv, et, ee, re in v2_rows_data:
             v2_rows.append(
                 [

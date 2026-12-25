@@ -9,16 +9,15 @@ All randomness uses fixed seed 42 for reproducibility.
 """
 
 import math
-from typing import Any, Dict, List, Tuple
+import sys
+from pathlib import Path
+from typing import Any
 
 import matplotlib
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
-
-import sys
-from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
@@ -35,7 +34,7 @@ STATIONARY_TOL = 1e-10
 MONO_TOL = 1e-8
 ACC_TARGET_PCT = 90.0
 
-PRESETS: Dict[str, Dict[str, float]] = {
+PRESETS: dict[str, dict[str, float]] = {
     "classic": {
         "n_periods": 800,
         "mu_bull": 1.50,
@@ -74,7 +73,7 @@ PRESETS: Dict[str, Dict[str, float]] = {
     },
 }
 
-DEFAULT_SOLVER: Dict[str, float] = {
+DEFAULT_SOLVER: dict[str, float] = {
     "max_iter": 250,
     "tol_exp": 7,
     "trans_tol": 0.06,
@@ -83,7 +82,7 @@ DEFAULT_SOLVER: Dict[str, float] = {
 # ---------------------------------------------------------------------------
 # Bilingual Translation Dictionaries (Strict 1-to-1 Key Parity)
 # ---------------------------------------------------------------------------
-TRANSLATIONS: Dict[str, Dict[str, str]] = {
+TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
         "page_title": "#33 · Regime Switching",
         "app_title": "#33 · Regime Switching",
@@ -567,7 +566,7 @@ def build_transition_matrix(p00: float, p11: float) -> np.ndarray:
     return np.array([[p00, 1.0 - p00], [1.0 - p11, p11]], dtype=float)
 
 
-def compute_stationary_distribution(p_mat: np.ndarray) -> Tuple[np.ndarray, float, float]:
+def compute_stationary_distribution(p_mat: np.ndarray) -> tuple[np.ndarray, float, float]:
     """
     Compute the analytical stationary distribution pi satisfying pi = pi @ P
     and return (pi, max_identity_error, sum_error).
@@ -605,10 +604,10 @@ def validate_inputs(
     sigma_bear_pct: float,
     p00: float,
     p11: float,
-    t: Dict[str, str],
-) -> Tuple[bool, List[str]]:
+    t: dict[str, str],
+) -> tuple[bool, list[str]]:
     """Validate user inputs and return (is_valid, error_messages)."""
-    errors: List[str] = []
+    errors: list[str] = []
     if n_periods < 60:
         errors.append(t["val_err_periods"].format(t=n_periods))
     if sigma_bull_pct < 0.2 or sigma_bear_pct < 0.2:
@@ -629,7 +628,7 @@ def simulate_markov_switching(
     p00: float,
     p11: float,
     seed: int = SEED,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Simulate two-state Bull (0) / Bear (1) Markov chain and Gaussian emissions."""
     rng = np.random.default_rng(seed)
     p_mat = build_transition_matrix(p00, p11)
@@ -668,7 +667,7 @@ def forward_backward_2state(
     sigmas: np.ndarray,
     p_mat: np.ndarray,
     pi_init: np.ndarray,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Numerically stable scaled forward-backward (Hamilton filter + Kim smoother)
     for a two-state Gaussian HMM in pure NumPy + Python math.
@@ -830,14 +829,14 @@ def _run_single_em(
     init_pi: np.ndarray,
     max_iter: int,
     tol: float,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Run Baum-Welch EM from a single starting parameter set."""
     mus = init_mus.astype(float).copy()
     sigmas = np.maximum(init_sigmas.astype(float).copy(), 1e-4)
     p_mat = init_p.astype(float).copy()
     pi_init = init_pi.astype(float).copy()
 
-    ll_history: List[float] = []
+    ll_history: list[float] = []
     converged = False
     fb = forward_backward_2state(returns, mus, sigmas, p_mat, pi_init)
     ll_history.append(fb["log_likelihood"])
@@ -911,7 +910,7 @@ def fit_em_multistart(
     max_iter: int = 250,
     tol: float = 1e-7,
     seed: int = SEED,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Fit two-state Markov-switching model using deterministic multi-start EM (seed 42).
     Uses data-driven heuristics plus deterministic random perturbations; never peeks at true labels.
@@ -921,7 +920,7 @@ def fit_em_multistart(
     r_std = max(float(np.std(returns)), 1e-4)
     r_mean = float(np.mean(returns))
 
-    candidates: List[Tuple[str, np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = []
+    candidates: list[tuple[str, np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = []
 
     # Start 1: Median / Quantile split
     med = float(np.median(returns))
@@ -997,8 +996,8 @@ def fit_em_multistart(
             )
         )
 
-    all_runs: List[Dict[str, Any]] = []
-    best_run: Dict[str, Any] = {}
+    all_runs: list[dict[str, Any]] = []
+    best_run: dict[str, Any] = {}
     best_idx = 0
     best_ll = -float("inf")
 
@@ -1023,7 +1022,7 @@ def evaluate_classification(
     true_states: np.ndarray,
     pred_states: np.ndarray,
     prob_bear: np.ndarray,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Compute confusion matrix, accuracy, recall, precision, F1, and Brier score."""
     tp = int(np.sum((true_states == 1) & (pred_states == 1)))
     tn = int(np.sum((true_states == 0) & (pred_states == 0)))
@@ -1059,7 +1058,7 @@ def evaluate_classification(
 # ---------------------------------------------------------------------------
 # UI & Matplotlib Formatting Helpers
 # ---------------------------------------------------------------------------
-def configure_matplotlib_fonts(lang: str) -> Dict[str, str]:
+def configure_matplotlib_fonts(lang: str) -> dict[str, str]:
     """Configure clean matplotlib fonts with automatic CJK detection and fallback."""
     matplotlib.rcParams["axes.unicode_minus"] = False
     if lang != "zh":
@@ -1088,9 +1087,9 @@ def configure_matplotlib_fonts(lang: str) -> Dict[str, str]:
 
 
 def build_markdown_table(
-    headers: List[str],
-    rows: List[List[str]],
-    alignments: List[str],
+    headers: list[str],
+    rows: list[list[str]],
+    alignments: list[str],
 ) -> str:
     """Render a Markdown table without pandas."""
     align_map = {"l": ":---", "r": "---:", "c": ":---:"}
@@ -1146,7 +1145,7 @@ def plot_regimes_and_probs(
     true_states: np.ndarray,
     smoothed_bear: np.ndarray,
     filtered_bear: np.ndarray,
-    ct: Dict[str, str],
+    ct: dict[str, str],
     ret_title: str,
     prob_title: str,
 ) -> plt.Figure:
@@ -1192,10 +1191,10 @@ def plot_regimes_and_probs(
 
 def plot_mixture_and_convergence(
     returns: np.ndarray,
-    sim: Dict[str, Any],
-    em: Dict[str, Any],
+    sim: dict[str, Any],
+    em: dict[str, Any],
     ll_true: float,
-    ct: Dict[str, str],
+    ct: dict[str, str],
 ) -> plt.Figure:
     """Side-by-side return mixture fit and EM log-likelihood convergence curve."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.6, 4.1))
@@ -1246,9 +1245,9 @@ def plot_mixture_and_convergence(
 
 
 def plot_markov_dynamics(
-    sim: Dict[str, Any],
-    em: Dict[str, Any],
-    ct: Dict[str, str],
+    sim: dict[str, Any],
+    em: dict[str, Any],
+    ct: dict[str, str],
 ) -> plt.Figure:
     """Transition probability comparison and multi-step convergence P^k to stationary pi_0."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.6, 4.1))
@@ -1349,7 +1348,7 @@ def reset_solver_defaults() -> None:
         st.session_state[k] = v
 
 
-def format_start_label(raw_name: str, t: Dict[str, str]) -> str:
+def format_start_label(raw_name: str, t: dict[str, str]) -> str:
     """Translate internal multi-start candidate name into localized label."""
     if raw_name == "quantile":
         return t["start_quantile"]
@@ -1671,7 +1670,7 @@ def main() -> None:
             (t["p_dur0"], dur0_true, dur0_est, "{:.2f}"),
             (t["p_dur1"], dur1_true, dur1_est, "{:.2f}"),
         ]
-        em_rows: List[List[str]] = []
+        em_rows: list[list[str]] = []
         for lbl, tv, ev, fmt_s in param_specs:
             err = ev - tv
             is_pct = fmt_s.endswith("%")
@@ -1698,7 +1697,7 @@ def main() -> None:
 
         st.subheader(t["em_starts_title"])
         st_headers = [t["col_start"], t["col_iters"], t["col_final_ll"], t["col_selected"]]
-        st_rows: List[List[str]] = []
+        st_rows: list[list[str]] = []
         for idx_r, run_r in enumerate(em["all_runs"]):
             selected = idx_r == em["best_idx"]
             st_rows.append(

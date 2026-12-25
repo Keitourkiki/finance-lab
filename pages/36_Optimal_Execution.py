@@ -11,7 +11,7 @@ All randomness uses fixed seed 42 for reproducibility.
 import math
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any
 
 import matplotlib
 import matplotlib.font_manager as fm
@@ -35,7 +35,7 @@ IMM_LIMIT_TOL = 1e-4
 SUM_SHARES_TOL = 1e-10
 PATHWISE_TOL = 1e-10
 
-PRESETS: Dict[str, Dict[str, float]] = {
+PRESETS: dict[str, dict[str, float]] = {
     "institutional": {
         "x_shares": 1000000,
         "s0": 50.0,
@@ -87,7 +87,7 @@ DEFAULT_MC_PATHS = 2000
 # ---------------------------------------------------------------------------
 # Bilingual Translation Dictionaries (Strict 1-to-1 Key Parity)
 # ---------------------------------------------------------------------------
-TRANSLATIONS: Dict[str, Dict[str, str]] = {
+TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
         "page_title": "#36 · Optimal Execution",
         "app_title": "#36 · Optimal Execution",
@@ -557,10 +557,10 @@ def validate_inputs(
     eta: float,
     eps_spread: float,
     mc_paths: int,
-    t: Dict[str, str],
-) -> Tuple[bool, List[str]]:
+    t: dict[str, str],
+) -> tuple[bool, list[str]]:
     """Validate execution parameters and Almgren-Chriss strict convexity condition."""
-    errors: List[str] = []
+    errors: list[str] = []
     if x_shares < 1000:
         errors.append(t["val_err_x"].format(x=int(x_shares)))
     if s0 <= 0.0:
@@ -594,7 +594,7 @@ def compute_kappa(
     sigma_dollar: float,
     eta_tilde: float,
     tau: float,
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """
     Compute continuous kappa_tilde = sqrt(lambda * sigma^2 / eta_tilde) and
     exact discrete decay rate kappa = (2 / tau) * asinh(0.5 * kappa_tilde * tau).
@@ -613,7 +613,7 @@ def closed_form_sinh_trajectory(
     lam: float,
     sigma_dollar: float,
     eta_tilde: float,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Compute overflow-safe exact discrete-time Almgren-Chriss sinh trajectory x_0..x_N
     and analytical cosh trade list n_1..n_N.
@@ -671,7 +671,7 @@ def solve_qp_trajectory(
     lam: float,
     sigma_dollar: float,
     eta_tilde: float,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Independently solve the discrete quadratic program min E[x] + lambda * V[x]
     via the exact (N-1)x(N-1) symmetric positive-definite tridiagonal linear system M u = b.
@@ -713,7 +713,7 @@ def evaluate_strategy(
     sigma_dollar: float,
     lam: float,
     s0: float,
-) -> Dict[str, float]:
+) -> dict[str, float]:
     """
     Evaluate exact discrete-time Almgren-Chriss Expected Shortfall, Variance,
     Std Dev, Objective U = E + lambda * V, and bps-of-notional metrics.
@@ -751,7 +751,7 @@ def evaluate_strategy(
     }
 
 
-def build_benchmark_holdings(x_shares: float, n_slices: int) -> Tuple[np.ndarray, np.ndarray]:
+def build_benchmark_holdings(x_shares: float, n_slices: int) -> tuple[np.ndarray, np.ndarray]:
     """Construct exact TWAP and Immediate Liquidation remaining-inventory vectors."""
     twap = x_shares * (1.0 - np.arange(n_slices + 1, dtype=float) / float(n_slices))
     twap[-1] = 0.0
@@ -769,7 +769,7 @@ def compute_efficient_frontier(
     gamma: float,
     eta: float,
     eps_spread: float,
-) -> Dict[str, np.ndarray]:
+) -> dict[str, np.ndarray]:
     """Sweep lambda from 0 (TWAP) to extreme urgency to trace the efficient frontier."""
     tau = horizon_t / float(n_slices)
     eta_tilde = eta - 0.5 * gamma * tau
@@ -805,7 +805,7 @@ def compute_efficient_frontier(
 
 
 def simulate_realized_shortfall(
-    holdings_map: Dict[str, np.ndarray],
+    holdings_map: dict[str, np.ndarray],
     s0: float,
     horizon_t: float,
     sigma_dollar: float,
@@ -814,7 +814,7 @@ def simulate_realized_shortfall(
     eps_spread: float,
     n_paths: int,
     seed: int = SEED,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Simulate M common-random-number price paths under Brownian volatility + linear impact
     (seed 42), recording realized implementation shortfall and Path #1 price trajectories.
@@ -834,8 +834,8 @@ def simulate_realized_shortfall(
     unaff_path[0] = s0
     unaff_path[1:] = s0 + np.cumsum(vol_step * xi[0])
 
-    is_results: Dict[str, np.ndarray] = {}
-    exec_paths_1: Dict[str, np.ndarray] = {}
+    is_results: dict[str, np.ndarray] = {}
+    exec_paths_1: dict[str, np.ndarray] = {}
     pathwise_max_err = 0.0
 
     for key, holdings in holdings_map.items():
@@ -882,12 +882,12 @@ def run_verification_suite(
     eta: float,
     eps_spread: float,
     lam: float,
-    sol_opt: Dict[str, Any],
-    ev_opt: Dict[str, float],
-    ev_twap: Dict[str, float],
-    ev_imm: Dict[str, float],
-    mc_res: Dict[str, Any],
-) -> Dict[str, Any]:
+    sol_opt: dict[str, Any],
+    ev_opt: dict[str, float],
+    ev_twap: dict[str, float],
+    ev_imm: dict[str, float],
+    mc_res: dict[str, Any],
+) -> dict[str, Any]:
     """Run all five Lab AF quantitative verification checks deterministically (seed 42)."""
     tau = horizon_t / float(n_slices)
     eta_tilde = eta - 0.5 * gamma * tau
@@ -1004,7 +1004,7 @@ def run_verification_suite(
 # ---------------------------------------------------------------------------
 # UI & Matplotlib Formatting Helpers
 # ---------------------------------------------------------------------------
-def configure_matplotlib_fonts(lang: str) -> Dict[str, str]:
+def configure_matplotlib_fonts(lang: str) -> dict[str, str]:
     """Configure matplotlib fonts cleanly with CJK detection and safe fallback."""
     matplotlib.rcParams["axes.unicode_minus"] = False
     if lang != "zh":
@@ -1033,9 +1033,9 @@ def configure_matplotlib_fonts(lang: str) -> Dict[str, str]:
 
 
 def build_markdown_table(
-    headers: List[str],
-    rows: List[List[str]],
-    alignments: List[str],
+    headers: list[str],
+    rows: list[list[str]],
+    alignments: list[str],
 ) -> str:
     """Render a clean Markdown table without pandas."""
     align_map = {"l": ":---", "r": "---:", "c": ":---:"}
@@ -1050,13 +1050,13 @@ def build_markdown_table(
 # Matplotlib Charts
 # ---------------------------------------------------------------------------
 def plot_trajectories_and_trades(
-    sol_opt: Dict[str, Any],
+    sol_opt: dict[str, Any],
     twap_h: np.ndarray,
     imm_h: np.ndarray,
-    sol_low: Dict[str, Any],
-    sol_high: Dict[str, Any],
+    sol_low: dict[str, Any],
+    sol_high: dict[str, Any],
     x_shares: float,
-    ct: Dict[str, str],
+    ct: dict[str, str],
 ) -> plt.Figure:
     """Left: remaining inventory trajectories. Right: per-slice trade schedule bars."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.8, 4.2))
@@ -1120,13 +1120,13 @@ def plot_trajectories_and_trades(
 
 
 def plot_efficient_frontier_and_sensitivity(
-    ef: Dict[str, np.ndarray],
-    ev_opt: Dict[str, float],
-    ev_twap: Dict[str, float],
-    ev_imm: Dict[str, float],
+    ef: dict[str, np.ndarray],
+    ev_opt: dict[str, float],
+    ev_twap: dict[str, float],
+    ev_imm: dict[str, float],
     lam: float,
     notional: float,
-    ct: Dict[str, str],
+    ct: dict[str, str],
 ) -> plt.Figure:
     """Left: Efficient Frontier with iso-utility tangent parabola. Right: log10(lambda) sensitivity."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.8, 4.3))
@@ -1201,12 +1201,12 @@ def plot_efficient_frontier_and_sensitivity(
 
 
 def plot_mc_simulation(
-    sol_opt: Dict[str, Any],
-    mc_res: Dict[str, Any],
-    ev_opt: Dict[str, float],
-    ev_twap: Dict[str, float],
-    ev_imm: Dict[str, float],
-    ct: Dict[str, str],
+    sol_opt: dict[str, Any],
+    mc_res: dict[str, Any],
+    ev_opt: dict[str, float],
+    ev_twap: dict[str, float],
+    ev_imm: dict[str, float],
+    ct: dict[str, str],
 ) -> plt.Figure:
     """Left: single path midpoint vs execution prices. Right: realized shortfall distribution."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.8, 4.2))
@@ -1469,7 +1469,7 @@ def main() -> None:
             t["col_obj"],
             t["col_n1_pct"],
         ]
-        comp_rows: List[List[str]] = []
+        comp_rows: list[list[str]] = []
         for lbl, ev, bold in [
             (t["strat_opt"], ev_opt, True),
             (t["strat_twap"], ev_twap, False),
@@ -1518,7 +1518,7 @@ def main() -> None:
                 t["col_twap_hold"],
                 t["col_twap_trade"],
             ]
-            sched_rows: List[List[str]] = []
+            sched_rows: list[list[str]] = []
             twap_trade = x_shares / float(n_slices)
             for k in range(1, n_slices + 1):
                 sched_rows.append(
@@ -1564,7 +1564,7 @@ def main() -> None:
             t["col_n1_pct"],
             t["col_obj"],
         ]
-        milestones: List[Tuple[str, float, Dict[str, Any], Dict[str, float], bool]] = [
+        milestones: list[tuple[str, float, dict[str, Any], dict[str, float], bool]] = [
             (t["strat_twap"], 0.0, {"kappa_t": 0.0, "kappa": 0.0}, ev_twap, False),
             (
                 "0.1 × λ",
@@ -1583,7 +1583,7 @@ def main() -> None:
             ),
             (t["strat_imm"], float("inf"), {"kappa_t": float("inf"), "kappa": float("inf")}, ev_imm, False),
         ]
-        ef_rows: List[List[str]] = []
+        ef_rows: list[list[str]] = []
         for lbl, lv, sol_m, ev_m, bold in milestones:
             lam_str = "0" if lv == 0.0 else ("∞" if math.isinf(lv) else f"{lv:.2e}")
             kt_str = "0.00" if sol_m["kappa_t"] == 0.0 else ("∞" if math.isinf(sol_m["kappa_t"]) else f"{sol_m['kappa_t']:.2f}")
@@ -1635,8 +1635,8 @@ def main() -> None:
             ("twap", t["strat_twap"], ev_twap, False),
             ("imm", t["strat_imm"], ev_imm, False),
         ]
-        mc_rows: List[List[str]] = []
-        v95_store: Dict[str, float] = {}
+        mc_rows: list[list[str]] = []
+        v95_store: dict[str, float] = {}
         for key, lbl, ev_m, bold in mc_specs:
             arr = mc_res["is_bps"][key]
             s_mean = float(np.mean(arr))

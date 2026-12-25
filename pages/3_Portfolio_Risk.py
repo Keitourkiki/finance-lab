@@ -13,9 +13,11 @@ if str(_REPO_ROOT) not in sys.path:
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 from mc_lab.stats_helpers import norm_cdf as _norm_cdf_scalar  # noqa: E402
-from mc_lab.stats_helpers import norm_cdf_array  # noqa: E402
+from mc_lab.stats_helpers import (  # noqa: E402
+    norm_cdf_array,
+    norm_pdf_array,
+)
 from mc_lab.stats_helpers import norm_pdf as _norm_pdf_scalar  # noqa: E402
-from mc_lab.stats_helpers import norm_pdf_array  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Page Configuration (must be the first Streamlit call)
@@ -910,7 +912,7 @@ def plot_terminal_and_loss_distributions(sim, ana, W0, lang, cjk_ready):
         edgecolor="#ffffff",
         linewidth=0.4,
     )
-    for left_edge, patch in zip(edges[:-1], patches):
+    for left_edge, patch in zip(edges[:-1], patches, strict=True):
         if left_edge >= sim["sim_var_99"]:
             patch.set_facecolor("#922b21")
             patch.set_alpha(0.85)

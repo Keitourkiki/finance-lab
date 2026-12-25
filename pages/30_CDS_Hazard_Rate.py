@@ -8,7 +8,7 @@ Run with: streamlit run app.py
 import math
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any
 
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
@@ -21,13 +21,12 @@ if str(_REPO_ROOT) not in sys.path:
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
-
 # =============================================================================
 # 1. Bilingual Translation Dictionary (English & Chinese)
 #    Every key accessed via t[...] or pt[...] is defined identically in BOTH.
 # =============================================================================
 
-TRANSLATIONS: Dict[str, Dict[str, str]] = {
+TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
         "app_title": "#30 · CDS Hazard Rate",
         "app_subtitle": (
@@ -561,13 +560,13 @@ def _int_s_exp(theta: float, delta: float) -> float:
     return (1.0 - (1.0 + x) * math.exp(-x)) / (theta * theta)
 
 
-def cumulative_hazard(t: float, tenors: Tuple[float, ...], lambdas: Tuple[float, ...]) -> float:
+def cumulative_hazard(t: float, tenors: tuple[float, ...], lambdas: tuple[float, ...]) -> float:
     """Evaluate cumulative hazard Lambda(t) = int_0^t lambda(u) du for piecewise-constant curve."""
     if t <= 0.0:
         return 0.0
     cum = 0.0
     prev = 0.0
-    for tk, lam in zip(tenors, lambdas):
+    for tk, lam in zip(tenors, lambdas, strict=True):
         if t <= tk:
             cum += lam * (t - prev)
             return cum
@@ -578,25 +577,25 @@ def cumulative_hazard(t: float, tenors: Tuple[float, ...], lambdas: Tuple[float,
     return cum
 
 
-def survival_prob_scalar(t: float, tenors: Tuple[float, ...], lambdas: Tuple[float, ...]) -> float:
+def survival_prob_scalar(t: float, tenors: tuple[float, ...], lambdas: tuple[float, ...]) -> float:
     """Survival probability Q(t) = exp(-Lambda(t))."""
     return math.exp(-cumulative_hazard(t, tenors, lambdas))
 
 
-def survival_prob_array(t_arr: np.ndarray, tenors: Tuple[float, ...], lambdas: Tuple[float, ...]) -> np.ndarray:
+def survival_prob_array(t_arr: np.ndarray, tenors: tuple[float, ...], lambdas: tuple[float, ...]) -> np.ndarray:
     """Vectorized survival probability evaluation over a 1D array of times."""
     return np.array([survival_prob_scalar(float(tv), tenors, lambdas) for tv in t_arr], dtype=float)
 
 
-def hazard_rate_at(t: float, tenors: Tuple[float, ...], lambdas: Tuple[float, ...]) -> float:
+def hazard_rate_at(t: float, tenors: tuple[float, ...], lambdas: tuple[float, ...]) -> float:
     """Instantaneous hazard rate lambda(t) on a piecewise-constant curve."""
-    for tk, lam in zip(tenors, lambdas):
+    for tk, lam in zip(tenors, lambdas, strict=True):
         if t <= tk + 1e-12:
             return lam
     return lambdas[-1]
 
 
-def build_payment_schedule(maturity: float, freq: int = 4) -> List[float]:
+def build_payment_schedule(maturity: float, freq: int = 4) -> list[float]:
     """Build strictly positive payment dates ending at maturity T (default quarterly)."""
     dt = 1.0 / float(freq)
     n_full = int(math.floor(maturity * freq + 1e-9))
@@ -610,12 +609,12 @@ def build_payment_schedule(maturity: float, freq: int = 4) -> List[float]:
 
 def cds_legs_unit(
     maturity: float,
-    tenors: Tuple[float, ...],
-    lambdas: Tuple[float, ...],
+    tenors: tuple[float, ...],
+    lambdas: tuple[float, ...],
     r: float,
     recovery: float,
     freq: int = 4,
-) -> Dict[str, float]:
+) -> dict[str, float]:
     """Compute exact unit Protection Leg PV, unit RPV01 (scheduled + accrued), and par spread."""
     pay_dates = build_payment_schedule(maturity, freq)
     lgd = 1.0 - recovery
@@ -672,16 +671,16 @@ def cds_legs_unit(
 
 
 def bootstrap_hazard_curve(
-    tenors: Tuple[float, ...],
-    par_spreads: Tuple[float, ...],
+    tenors: tuple[float, ...],
+    par_spreads: tuple[float, ...],
     r: float,
     recovery: float,
     freq: int = 4,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Sequentially bootstrap piecewise-constant hazard rates from market par CDS spreads."""
-    solved_tenors: List[float] = []
-    solved_lambdas: List[float] = []
-    repricing_rows: List[Dict[str, float]] = []
+    solved_tenors: list[float] = []
+    solved_lambdas: list[float] = []
+    repricing_rows: list[dict[str, float]] = []
 
     prev_t = 0.0
     for _idx, (tk, s_mkt) in enumerate(zip(tenors, par_spreads, strict=True)):
@@ -763,12 +762,12 @@ def price_off_market_cds(
     coupon: float,
     notional: float,
     is_buyer: bool,
-    tenors: Tuple[float, ...],
-    lambdas: Tuple[float, ...],
+    tenors: tuple[float, ...],
+    lambdas: tuple[float, ...],
     r: float,
     recovery: float,
     freq: int = 4,
-) -> Dict[str, float]:
+) -> dict[str, float]:
     """Price an off-market CDS and return legs, par spread, buyer upfront, and signed MtM."""
     legs = cds_legs_unit(maturity, tenors, lambdas, r, recovery, freq)
     prot_dlr = notional * legs["prot_pv"]
@@ -791,15 +790,15 @@ def price_off_market_cds(
 
 @st.cache_data(show_spinner=False)
 def compute_cs01_and_ir01(
-    tenors: Tuple[float, ...],
-    par_spreads: Tuple[float, ...],
+    tenors: tuple[float, ...],
+    par_spreads: tuple[float, ...],
     r: float,
     recovery: float,
     maturity: float,
     coupon: float,
     notional: float,
     is_buyer: bool,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Compute exact re-bootstrapped Parallel CS01, Bucketed CS01s, and IR01."""
     bump = 0.00005  # +/- 0.5 bp central bump -> exact 1 bp slope
     # Parallel CS01
@@ -815,7 +814,7 @@ def compute_cs01_and_ir01(
         parallel_cs01 = float("nan")
 
     # Bucketed CS01 for each input tenor
-    bucket_cs01: List[float] = []
+    bucket_cs01: list[float] = []
     for k in range(len(tenors)):
         su_k = list(par_spreads)
         sd_k = list(par_spreads)
@@ -880,8 +879,8 @@ def compute_cs01_and_ir01(
 
 @st.cache_data(show_spinner=False)
 def simulate_default_times_mc(
-    tenors: Tuple[float, ...],
-    lambdas: Tuple[float, ...],
+    tenors: tuple[float, ...],
+    lambdas: tuple[float, ...],
     r: float,
     recovery: float,
     maturity: float,
@@ -889,7 +888,7 @@ def simulate_default_times_mc(
     notional: float,
     n_paths: int,
     seed: int,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Exact inverse-CDF default-time simulation from piecewise-constant hazard curve."""
     rng = np.random.default_rng(int(seed))
     u = rng.uniform(1e-15, 1.0, size=n_paths)
@@ -961,13 +960,13 @@ def simulate_default_times_mc(
 
 @st.cache_data(show_spinner=False)
 def run_verification_suite(
-    tenors: Tuple[float, ...],
-    lambdas: Tuple[float, ...],
+    tenors: tuple[float, ...],
+    lambdas: tuple[float, ...],
     r: float,
     recovery: float,
     maturity: float,
     max_reprice_err: float,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Run all four required Lab Z verification audits independently."""
     # Check 2: Survival monotonicity on fine grid [0, T_max]
     t_fine = np.linspace(0.0, tenors[-1], 201)
@@ -983,7 +982,7 @@ def run_verification_suite(
     lam_flat = float(np.mean(lambdas))
     ref_flat_spread = lam_flat * (1.0 - recovery)
     freq_ladder = [1, 4, 12, 52, 365, 2000]
-    flat_rows: List[Dict[str, float]] = []
+    flat_rows: list[dict[str, float]] = []
     for m_freq in freq_ladder:
         legs_m = cds_legs_unit(5.0, (5.0,), (lam_flat,), r, recovery, freq=m_freq)
         s_m = legs_m["par_spread"]
@@ -1027,16 +1026,16 @@ def run_verification_suite(
 # =============================================================================
 
 def validate_inputs(
-    spreads_bps: Tuple[float, ...],
+    spreads_bps: tuple[float, ...],
     recovery_pct: float,
     r_pct: float,
     trade_t: float,
     coupon_bps: float,
     notional_m: float,
-    t: Dict[str, str],
-) -> List[str]:
+    t: dict[str, str],
+) -> list[str]:
     """Return localized input validation errors (empty list if all inputs are valid)."""
-    errs: List[str] = []
+    errs: list[str] = []
     if any((s < 1.0 or s > 5000.0) for s in spreads_bps):
         errs.append(t["val_spread_pos"])
     if recovery_pct < 0.0 or recovery_pct > 95.0:
@@ -1052,7 +1051,7 @@ def validate_inputs(
     return errs
 
 
-def markdown_table(headers: List[str], rows: List[List[str]]) -> str:
+def markdown_table(headers: list[str], rows: list[list[str]]) -> str:
     """Render a clean Markdown table without pandas."""
     h_line = "| " + " | ".join(headers) + " |"
     s_line = "| " + " | ".join(["---"] * len(headers)) + " |"
@@ -1358,7 +1357,7 @@ def main() -> None:
             b_cols = ["#1f77b4" if v >= 0.0 else "#d62728" for v in b_vals]
             bars = ax_b.bar(x_t, b_vals, width=0.55, color=b_cols, label=pt["plt_cs01_bar"])
             ax_b.axhline(0.0, color="#333333", lw=1.0)
-            for rect, val in zip(bars, b_vals):
+            for rect, val in zip(bars, b_vals, strict=True):
                 ax_b.text(
                     rect.get_x() + rect.get_width() / 2.0,
                     val,
@@ -1379,8 +1378,8 @@ def main() -> None:
 
         # Nonlinear MtM under Parallel Spread Shifts
         shifts_bps = np.linspace(-min(0.75 * min(spreads_bps), 100.0), 200.0, 17)
-        exact_mtms_k: List[float] = []
-        valid_shifts: List[float] = []
+        exact_mtms_k: list[float] = []
+        valid_shifts: list[float] = []
         for sh in shifts_bps:
             s_sh = tuple((sp + sh) / 10000.0 for sp in spreads_bps)
             b_sh = bootstrap_hazard_curve(tenors, s_sh, r, recovery, freq=4)

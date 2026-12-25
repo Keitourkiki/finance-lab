@@ -14,7 +14,6 @@ if str(_REPO_ROOT) not in sys.path:
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
-
 # =============================================================================
 # Configuration & Constants
 # =============================================================================
@@ -1107,7 +1106,7 @@ def plot_parameter_sensitivity(
     colors = ("#d97706", "#2563eb", "#0f766e", "#7c3aed")
 
     sigma_grid = np.linspace(0.08, 0.50, 120)
-    for g_val, col in zip(gammas, colors):
+    for g_val, col in zip(gammas, colors, strict=True):
         w_vals = np.array([merton_optimal_weight(mu, r, float(s), g_val) * 100.0 for s in sigma_grid])
         ax1.plot(sigma_grid * 100.0, w_vals, color=col, linewidth=2.0, label=f"gamma = {g_val:.0f}")
     ax1.axvline(sigma * 100.0, color="#111827", linestyle=":", linewidth=1.2, alpha=0.7)
@@ -1118,7 +1117,7 @@ def plot_parameter_sensitivity(
     ax1.legend(fontsize=8.5)
 
     mu_grid = np.linspace(max(r, 0.01), 0.20, 120)
-    for g_val, col in zip(gammas, colors):
+    for g_val, col in zip(gammas, colors, strict=True):
         k_vals = np.array(
             [merton_optimal_consumption_rate(float(m), r, sigma, g_val, rho) * 100.0 for m in mu_grid]
         )

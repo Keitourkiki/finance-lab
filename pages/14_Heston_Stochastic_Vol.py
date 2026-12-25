@@ -14,7 +14,6 @@ if str(_REPO_ROOT) not in sys.path:
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 from mc_lab.stats_helpers import norm_cdf, norm_pdf  # noqa: E402
 
-
 # =============================================================================
 # 1. Mathematical Core: Black-Scholes, Heston Semi-Analytic CF & Full-Truncation MC
 # =============================================================================
@@ -851,7 +850,7 @@ def plot_smile_and_prices(
 
     valid_mc = [
         i
-        for i, (iv, se) in enumerate(zip(mc_ivs, mc_iv_ses))
+        for i, (iv, se) in enumerate(zip(mc_ivs, mc_iv_ses, strict=True))
         if (iv is not None and se is not None and se * 100.0 < 8.0)
     ]
     if valid_mc:
@@ -1004,7 +1003,7 @@ def plot_xi_convergence(xi_vals, errs, use_zh_labels):
     """Log-log convergence of |C_Heston(xi) - C_BS| as xi -> 0 (with theta = v0)."""
     fig, ax = plt.subplots(figsize=(7.6, 3.6), dpi=120)
     pos_x = [x for x in xi_vals if x > 0.0]
-    pos_e = [max(e, 1e-16) for x, e in zip(xi_vals, errs) if x > 0.0]
+    pos_e = [max(e, 1e-16) for x, e in zip(xi_vals, errs, strict=True) if x > 0.0]
 
     ax.loglog(
         pos_x,
@@ -1455,7 +1454,7 @@ def main():
     xi_errs = [abs(p - bs_ref_v0) for p in xi_prices]
 
     c1_sweep_rows = []
-    for x_val, h_p, err_p in zip(xi_sweep, xi_prices, xi_errs):
+    for x_val, h_p, err_p in zip(xi_sweep, xi_prices, xi_errs, strict=True):
         x_str = f"{x_val:.4f}" if x_val >= 0.001 else (f"{x_val:.1e}" if x_val > 0.0 else "0.0")
         c1_sweep_rows.append([x_str, f"{h_p:.8f}", f"{bs_ref_v0:.8f}", f"{err_p:.2e}"])
 

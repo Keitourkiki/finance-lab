@@ -9,16 +9,15 @@ All randomness uses fixed seed 42 for reproducibility.
 """
 
 import math
-from typing import Any, Dict, List, Tuple
+import sys
+from pathlib import Path
+from typing import Any
 
 import matplotlib
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
-
-import sys
-from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
@@ -37,7 +36,7 @@ ATTRIBUTION_TOL = 1e-10
 R2_IDENTITY_TOL = 1e-10
 T_STAT_TRUTH_TOL = 3.0
 
-PRESETS: Dict[str, Dict[str, float]] = {
+PRESETS: dict[str, dict[str, float]] = {
     "default": {
         "n_periods": 120,
         "true_alpha_ann": 2.4,
@@ -72,7 +71,7 @@ PRESETS: Dict[str, Dict[str, float]] = {
     },
 }
 
-DEFAULT_FACTOR_ENV: Dict[str, float] = {
+DEFAULT_FACTOR_ENV: dict[str, float] = {
     "mu_mkt": 7.5,
     "mu_smb": 2.0,
     "mu_hml": 3.0,
@@ -88,7 +87,7 @@ DEFAULT_FACTOR_ENV: Dict[str, float] = {
 # ---------------------------------------------------------------------------
 # Bilingual Translation Dictionaries (Strict 1-to-1 Key Parity)
 # ---------------------------------------------------------------------------
-TRANSLATIONS: Dict[str, Dict[str, str]] = {
+TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
         "page_title": "#32 · Factor Attribution",
         "app_title": "#32 · Factor Attribution",
@@ -677,12 +676,12 @@ def build_corr_matrix(rho_ms: float, rho_mh: float, rho_sh: float) -> np.ndarray
 
 def validate_inputs(
     n_periods: int,
-    vols_pct: Tuple[float, float, float, float],
-    corrs: Tuple[float, float, float],
-    t: Dict[str, str],
-) -> Tuple[bool, List[str]]:
+    vols_pct: tuple[float, float, float, float],
+    corrs: tuple[float, float, float],
+    t: dict[str, str],
+) -> tuple[bool, list[str]]:
     """Validate user inputs and return (is_valid, list_of_error_messages)."""
-    errors: List[str] = []
+    errors: list[str] = []
     if n_periods < 12:
         errors.append(t["val_err_periods"].format(t=n_periods))
     if any(v < 0.5 for v in vols_pct):
@@ -701,14 +700,14 @@ def validate_inputs(
 def generate_synthetic_ff3(
     n_periods: int,
     true_alpha_ann_pct: float,
-    true_betas: Tuple[float, float, float],
+    true_betas: tuple[float, float, float],
     true_idio_vol_ann_pct: float,
-    factor_means_ann_pct: Tuple[float, float, float],
-    factor_vols_ann_pct: Tuple[float, float, float],
-    factor_corrs: Tuple[float, float, float],
+    factor_means_ann_pct: tuple[float, float, float],
+    factor_vols_ann_pct: tuple[float, float, float],
+    factor_corrs: tuple[float, float, float],
     rf_ann_pct: float,
     seed: int = SEED,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Generate synthetic Fama-French 3-factor returns and stock excess returns."""
     rng = np.random.default_rng(seed)
 
@@ -755,7 +754,7 @@ def fit_ols_ff3(
     factors: np.ndarray,
     r_excess: np.ndarray,
     true_theta: np.ndarray,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Fit OLS via QR decomposition and compute SEs, CIs, t-stats, p-values, and diagnostics."""
     n_obs = factors.shape[0]
     k_params = 4
@@ -824,8 +823,8 @@ def fit_ols_ff3(
 def compute_r2_decomposition(
     factors: np.ndarray,
     r_excess: np.ndarray,
-    ols: Dict[str, Any],
-) -> Dict[str, Any]:
+    ols: dict[str, Any],
+) -> dict[str, Any]:
     """Compute covariance-based (Euler/Pratt) R-squared and variance decomposition."""
     betas = ols["theta_hat"][1:]
     fitted = ols["fitted"]
@@ -877,8 +876,8 @@ def compute_r2_decomposition(
 def compute_attribution(
     factors: np.ndarray,
     r_excess: np.ndarray,
-    ols: Dict[str, Any],
-) -> Dict[str, Any]:
+    ols: dict[str, Any],
+) -> dict[str, Any]:
     """Compute per-period factor + idiosyncratic attribution and verify exact closure."""
     n_obs = factors.shape[0]
     alpha_hat = float(ols["theta_hat"][0])
@@ -926,13 +925,13 @@ def compute_attribution(
 
 
 def run_zero_alpha_convergence(
-    true_betas: Tuple[float, float, float],
+    true_betas: tuple[float, float, float],
     true_idio_vol_ann_pct: float,
-    factor_means_ann_pct: Tuple[float, float, float],
-    factor_vols_ann_pct: Tuple[float, float, float],
-    factor_corrs: Tuple[float, float, float],
+    factor_means_ann_pct: tuple[float, float, float],
+    factor_vols_ann_pct: tuple[float, float, float],
+    factor_corrs: tuple[float, float, float],
     seed: int = SEED,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Verify that OLS alpha -> 0 when true alpha = 0 as sample size grows.
     Uses fixed seed 42 for both a nested growing path and a 40-run Monte Carlo study.
@@ -969,11 +968,11 @@ def run_zero_alpha_convergence(
 
     true_theta_zero = np.array([0.0, betas_vec[0], betas_vec[1], betas_vec[2]], dtype=float)
 
-    path_alphas_ann: List[float] = []
-    path_ses_ann: List[float] = []
-    path_abs_t: List[float] = []
-    theo_ses_ann: List[float] = []
-    mc_rmse_ann: List[float] = []
+    path_alphas_ann: list[float] = []
+    path_ses_ann: list[float] = []
+    path_abs_t: list[float] = []
+    theo_ses_ann: list[float] = []
+    mc_rmse_ann: list[float] = []
 
     for t_len in sample_sizes:
         ols_t = fit_ols_ff3(f_path[:t_len], r_path[:t_len], true_theta_zero)
@@ -1028,7 +1027,7 @@ def run_zero_alpha_convergence(
 # ---------------------------------------------------------------------------
 # UI & Matplotlib Formatting Helpers
 # ---------------------------------------------------------------------------
-def configure_matplotlib_fonts(lang: str) -> Dict[str, str]:
+def configure_matplotlib_fonts(lang: str) -> dict[str, str]:
     """
     Configure matplotlib fonts cleanly. Uses a CJK font if available when lang=='zh';
     otherwise falls back gracefully to English chart labels so no tofu boxes appear.
@@ -1060,9 +1059,9 @@ def configure_matplotlib_fonts(lang: str) -> Dict[str, str]:
 
 
 def build_markdown_table(
-    headers: List[str],
-    rows: List[List[str]],
-    alignments: List[str],
+    headers: list[str],
+    rows: list[list[str]],
+    alignments: list[str],
 ) -> str:
     """Render a clean Markdown table without requiring pandas."""
     align_map = {"l": ":---", "r": "---:", "c": ":---:"}
@@ -1080,9 +1079,9 @@ def build_markdown_table(
 # Matplotlib Charts
 # ---------------------------------------------------------------------------
 def plot_parameter_recovery(
-    ols: Dict[str, Any],
+    ols: dict[str, Any],
     true_theta: np.ndarray,
-    ct: Dict[str, str],
+    ct: dict[str, str],
 ) -> plt.Figure:
     """Grouped comparison of true vs estimated betas and annualized alpha with 95% CIs."""
     fig, (ax1, ax2) = plt.subplots(
@@ -1144,8 +1143,8 @@ def plot_parameter_recovery(
 
 def plot_fit_and_residuals(
     r_excess: np.ndarray,
-    ols: Dict[str, Any],
-    ct: Dict[str, str],
+    ols: dict[str, Any],
+    ct: dict[str, str],
 ) -> plt.Figure:
     """Actual vs fitted scatter plot and residual histogram with Normal density overlay."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.5, 4.0))
@@ -1189,8 +1188,8 @@ def plot_fit_and_residuals(
 
 
 def plot_r2_decomposition(
-    r2_dec: Dict[str, Any],
-    ct: Dict[str, str],
+    r2_dec: dict[str, Any],
+    ct: dict[str, str],
 ) -> plt.Figure:
     """Stacked total variance bar and standalone vs covariance-adjusted factor shares."""
     fig, (ax1, ax2) = plt.subplots(
@@ -1209,7 +1208,7 @@ def plot_r2_decomposition(
 
     pos_left = 0.0
     neg_left = 0.0
-    for lbl, val, col in zip(labels, vals_pct, colors):
+    for lbl, val, col in zip(labels, vals_pct, colors, strict=True):
         if val >= 0.0:
             ax1.barh([0], [val], left=pos_left, height=0.45, color=col, label=f"{lbl}: {val:.1f}%")
             if val >= 6.0:
@@ -1258,8 +1257,8 @@ def plot_r2_decomposition(
 
 def plot_cumulative_attribution(
     periods: np.ndarray,
-    attr: Dict[str, Any],
-    ct: Dict[str, str],
+    attr: dict[str, Any],
+    ct: dict[str, str],
 ) -> plt.Figure:
     """Plot cumulative total excess return alongside cumulative factor and idiosyncratic paths."""
     fig, ax = plt.subplots(figsize=(10.5, 4.3))
@@ -1306,10 +1305,10 @@ def plot_cumulative_attribution(
 def plot_window_stacked_attribution(
     periods: np.ndarray,
     r_excess: np.ndarray,
-    attr: Dict[str, Any],
+    attr: dict[str, Any],
     start_idx: int,
     window_len: int,
-    ct: Dict[str, str],
+    ct: dict[str, str],
 ) -> plt.Figure:
     """Stacked bar chart of per-period attribution over a selected window."""
     end_idx = min(len(periods), start_idx + window_len)
@@ -1360,8 +1359,8 @@ def plot_window_stacked_attribution(
 def plot_period_waterfall(
     period_idx: int,
     r_excess: np.ndarray,
-    attr: Dict[str, Any],
-    ct: Dict[str, str],
+    attr: dict[str, Any],
+    ct: dict[str, str],
 ) -> plt.Figure:
     """Waterfall bridge for a single month showing exact closure to total excess return."""
     steps_labels = [
@@ -1381,13 +1380,13 @@ def plot_period_waterfall(
     ]
     total_val = float(r_excess[period_idx]) * 100.0
 
-    bottoms: List[float] = []
-    heights: List[float] = []
-    colors: List[str] = []
+    bottoms: list[float] = []
+    heights: list[float] = []
+    colors: list[str] = []
     running = 0.0
     step_colors = ["#4C78A8", "#F58518", "#54A24B", "#E45756", "#B279A2"]
 
-    for val, col in zip(step_vals, step_colors):
+    for val, col in zip(step_vals, step_colors, strict=True):
         bottoms.append(running)
         heights.append(val)
         colors.append(col)
@@ -1407,7 +1406,7 @@ def plot_period_waterfall(
         cum += val
         ax.plot([i + 0.28, i + 0.72], [cum, cum], color="#888888", lw=0.9, ls=":")
 
-    for i, (b, h) in enumerate(zip(bottoms, heights)):
+    for i, (b, h) in enumerate(zip(bottoms, heights, strict=True)):
         y_text = b + h + (0.12 if h >= 0 else -0.18)
         va = "bottom" if h >= 0 else "top"
         ax.text(i, y_text, f"{h:+.2f}%", ha="center", va=va, fontsize=8.8, fontweight="bold")
@@ -1424,8 +1423,8 @@ def plot_period_waterfall(
 
 
 def plot_zero_alpha_convergence(
-    conv: Dict[str, Any],
-    ct: Dict[str, str],
+    conv: dict[str, Any],
+    ct: dict[str, str],
 ) -> plt.Figure:
     """Visualize alpha -> 0 convergence (confidence funnel + log-log 1/sqrt(T) RMSE scaling)."""
     ts = np.array(conv["sample_sizes"], dtype=float)
@@ -1695,7 +1694,7 @@ def main() -> None:
             t["col_p0"],
             t["col_t_truth"],
         ]
-        ols_rows: List[List[str]] = []
+        ols_rows: list[list[str]] = []
 
         # Row 0a: Monthly Alpha (%)
         a_scale = 100.0
@@ -1785,7 +1784,7 @@ def main() -> None:
             t["col_share_exp"],
         ]
         comp_labels = [t["comp_mkt"], t["comp_smb"], t["comp_hml"]]
-        r2_rows: List[List[str]] = []
+        r2_rows: list[list[str]] = []
         for j, lbl in enumerate(comp_labels):
             exp_share = (r2_dec["cov_shares"][j] / r2_val * 100.0) if r2_val > 1e-12 else 0.0
             r2_rows.append(
@@ -1871,7 +1870,7 @@ def main() -> None:
             (t["row_idio_tot"], attr["c_idio"], True),
             (t["row_excess_tot"], sim["r_excess"], True),
         ]
-        attr_rows: List[List[str]] = []
+        attr_rows: list[list[str]] = []
         for lbl, arr, bold in summary_specs:
             cum_s = float(np.sum(arr)) * 100.0
             avg_s = float(np.mean(arr)) * 100.0
@@ -2120,7 +2119,7 @@ def main() -> None:
             t["col_mc_rmse"],
             t["col_theo_se"],
         ]
-        conv_rows: List[List[str]] = []
+        conv_rows: list[list[str]] = []
         for idx_s, t_len in enumerate(conv["sample_sizes"]):
             conv_rows.append(
                 [

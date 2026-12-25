@@ -830,7 +830,7 @@ def plot_yield_curve_and_discounts(tenors, knot_yields_pct, bond_T, bond_ytm_pct
     ax1.plot(t_dense, y_dense_pct, color="#1f4e79", linewidth=2.3, label=ch["yc_line"])
     ax1.scatter(tenors, knot_yields_pct, color="#1f4e79", s=64, zorder=5, edgecolors="white", linewidths=1.0, label=ch["yc_knots"])
 
-    for t_k, y_k in zip(tenors, knot_yields_pct):
+    for t_k, y_k in zip(tenors, knot_yields_pct, strict=True):
         ax1.annotate(
             f"{t_k:.0f}Y\n{y_k:.2f}%",
             xy=(t_k, y_k),
@@ -1225,7 +1225,7 @@ def main():
         st.markdown(f"**{t['yc_knots_header']}**")
         kcols = st.columns(len(YC_TENORS))
         updated_knots = []
-        for i, (col, ten) in enumerate(zip(kcols, YC_TENORS)):
+        for i, (col, ten) in enumerate(zip(kcols, YC_TENORS, strict=True)):
             val = float(
                 col.slider(
                     f"{int(ten)}Y (%)",

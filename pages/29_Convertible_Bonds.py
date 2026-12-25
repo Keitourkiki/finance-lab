@@ -8,7 +8,7 @@ Run with: streamlit run app.py
 import math
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any
 
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
@@ -21,13 +21,12 @@ if str(_REPO_ROOT) not in sys.path:
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
-
 # =============================================================================
 # 1. Bilingual Translation Dictionary (English & Chinese)
 #    Every key accessed via t[...] or pt[...] is defined identically in BOTH.
 # =============================================================================
 
-TRANSLATIONS: Dict[str, Dict[str, str]] = {
+TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
         "app_title": "#29 · Convertible Bonds",
         "app_subtitle": (
@@ -608,10 +607,10 @@ def configure_matplotlib_fonts(lang: str) -> bool:
 # 3. Core Tsiveriotis-Fernandes (1998) Convertible Bond Engine (Pure NumPy)
 # =============================================================================
 
-def build_coupon_schedule(maturity: float, freq: int) -> List[float]:
+def build_coupon_schedule(maturity: float, freq: int) -> list[float]:
     """Return strictly positive sorted coupon payment times ending at maturity T."""
     step = 1.0 / float(freq)
-    times: List[float] = []
+    times: list[float] = []
     t_cur = maturity
     while t_cur > 1e-9:
         times.append(t_cur)
@@ -638,7 +637,7 @@ def analytic_straight_bond_floor(
     return pv
 
 
-def _accrued_interest_at(t_now: float, coupon_times: List[float], cpn_amt: float, freq: int) -> float:
+def _accrued_interest_at(t_now: float, coupon_times: list[float], cpn_amt: float, freq: int) -> float:
     """Linear accrued interest between the previous and next coupon dates (0 on coupon date)."""
     if cpn_amt <= 0.0 or t_now <= 1e-12:
         return 0.0
@@ -676,7 +675,7 @@ def price_convertible_tf(
     put_price: float = 95.0,
     put_start: float = 2.0,
     return_policy: bool = False,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Price a convertible bond using the Tsiveriotis-Fernandes (1998) binomial tree.
 
     Splits value U = E + B:
@@ -715,9 +714,9 @@ def price_convertible_tf(
     b_vals = np.where(conv_mask_n, 0.0, redemp_n)
 
     # Policy map storage (codes: 0=Hold, 1=VolConvert, 2=ForcedConvert, 3=CashCall, 4=Put)
-    pol_t: List[float] = []
-    pol_s: List[float] = []
-    pol_c: List[int] = []
+    pol_t: list[float] = []
+    pol_s: list[float] = []
+    pol_c: list[int] = []
     t_stride = max(1, n_steps // 36)
 
     for i in range(n_steps - 1, -1, -1):
@@ -782,7 +781,7 @@ def price_convertible_tf(
     b0 = float(b_vals[0])
     u0 = e0 + b0
 
-    out: Dict[str, Any] = {
+    out: dict[str, Any] = {
         "price": u0,
         "equity_comp": e0,
         "debt_comp": b0,
@@ -816,7 +815,7 @@ def compute_cb_greeks(
     puttable_flag: bool,
     put_price: float,
     put_start: float,
-) -> Dict[str, float]:
+) -> dict[str, float]:
     """Compute central finite-difference Delta, Gamma, Vega (+1%), CS01 (+1bp), DV01 (+1bp)."""
     base = price_convertible_tf(
         s0, face, coupon_rate, freq, maturity, conv_ratio, r, q, sigma, spread, n_steps,
@@ -890,7 +889,7 @@ def simulate_stock_paths(
     n_steps: int,
     n_paths: int,
     seed: int,
-) -> Tuple[np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray]:
     """Seed-fixed risk-neutral GBM stock trajectories for policy-map visualization."""
     rng = np.random.default_rng(int(seed))
     dt = maturity / float(n_steps)
@@ -926,7 +925,7 @@ def compute_profile_curves(
     puttable_flag: bool,
     put_price: float,
     put_start: float,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Compute payoff, TF split, Delta/Gamma, and feature curves across stock prices."""
     s_grid = np.linspace(s_min, s_max, 36)
     n_fast = min(n_steps, 80)
@@ -1005,7 +1004,7 @@ def compute_vol_spread_grid(
     puttable_flag: bool,
     put_price: float,
     put_start: float,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Compute 1D vol/spread curves and 2D (vol x spread) price heatmap."""
     n_fast = min(n_steps, 70)
     vol_vals = np.array([0.10, 0.20, 0.30, 0.40, 0.50, 0.60], dtype=float)
@@ -1079,7 +1078,7 @@ def run_verification_suite(
     call_prot: float,
     put_price: float,
     put_start: float,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Independently run all four Lab Y verification checks."""
     bf = analytic_straight_bond_floor(face, coupon_rate, freq, maturity, r, spread)
     k_conv = face / conv_ratio
@@ -1100,7 +1099,7 @@ def run_verification_suite(
 
     # 2. S0 -> 0 straight bond limit
     low_scales = [0.50, 0.20, 0.05, 0.01, 0.0001]
-    low_rows: List[Dict[str, float]] = []
+    low_rows: list[dict[str, float]] = []
     for sc in low_scales:
         s_lo = sc * k_conv
         u_lo = price_convertible_tf(
@@ -1118,7 +1117,7 @@ def run_verification_suite(
 
     # 3. S0 -> large conversion value limit
     hi_scales = [1.5, 3.0, 6.0, 15.0, 50.0]
-    hi_rows: List[Dict[str, float]] = []
+    hi_rows: list[dict[str, float]] = []
     for sc in hi_scales:
         s_hi = sc * k_conv
         par_hi = conv_ratio * s_hi
@@ -1188,10 +1187,10 @@ def validate_inputs(
     call_price: float,
     puttable_flag: bool,
     put_price: float,
-    t: Dict[str, str],
-) -> List[str]:
+    t: dict[str, str],
+) -> list[str]:
     """Return localized validation errors (empty if all inputs are valid)."""
-    errs: List[str] = []
+    errs: list[str] = []
     if face <= 0.0:
         errs.append(t["val_face_pos"])
     if conv_ratio <= 0.0:
@@ -1213,7 +1212,7 @@ def validate_inputs(
     return errs
 
 
-def markdown_table(headers: List[str], rows: List[List[str]]) -> str:
+def markdown_table(headers: list[str], rows: list[list[str]]) -> str:
     """Build a Markdown table without pandas."""
     h_line = "| " + " | ".join(headers) + " |"
     s_line = "| " + " | ".join(["---"] * len(headers)) + " |"
@@ -1510,7 +1509,7 @@ def main() -> None:
             (t["var_both"], True, True),
         ]
         plain_ref_px = verif["res_plain"]["price"]
-        feat_rows: List[List[str]] = []
+        feat_rows: list[list[str]] = []
         for v_name, c_fl, p_fl in variants_spec:
             r_v = price_convertible_tf(
                 s0, face, coupon_rate, int(freq), maturity, conv_ratio, r, q, sigma, spread, n_steps,
@@ -1852,7 +1851,7 @@ def main() -> None:
         # Detailed verification ladder tables
         st.markdown(f"#### {t['t4_lim_hdr']}")
         lim_tbl = []
-        for lr, hr in zip(verif["low_rows"], verif["hi_rows"]):
+        for lr, hr in zip(verif["low_rows"], verif["hi_rows"], strict=True):
             lim_tbl.append(
                 [
                     f"${lr['s0']:.4f}",

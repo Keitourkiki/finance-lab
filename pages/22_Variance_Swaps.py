@@ -7,7 +7,7 @@ Run with: streamlit run app.py
 import math
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any
 
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
@@ -21,13 +21,12 @@ if str(_REPO_ROOT) not in sys.path:
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 from mc_lab.stats_helpers import norm_cdf_array as norm_cdf  # noqa: E402
 
-
 # =============================================================================
 # 1. Bilingual Translation Dictionary (English & Chinese)
 #    Every key used via t[...] is defined identically in BOTH "en" and "zh".
 # =============================================================================
 
-TRANSLATIONS: Dict[str, Dict[str, str]] = {
+TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
         "page_title": "#22 · Variance Swaps",
         "app_title": "#22 · Variance Swaps",
@@ -648,7 +647,7 @@ def implied_vol_smile(
     convexity: float,
     vol_floor: float = 0.01,
     vol_cap: float = 3.00,
-) -> Tuple[np.ndarray, bool]:
+) -> tuple[np.ndarray, bool]:
     """Smooth damped-moneyness implied vol smile with exact ATM slope s and curvature 2c."""
     k = np.log(strikes / forward)
     u = k / np.sqrt(1.0 + k * k)
@@ -668,7 +667,7 @@ def replicate_variance_swap(
     convexity: float,
     n_strikes: int,
     grid_width_std: float,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Price a variance swap via static log-contract replication from OTM puts and calls."""
     forward = s0 * math.exp((r - q) * maturity)
     sqrt_t = math.sqrt(maturity)
@@ -777,7 +776,7 @@ def simulate_bs_mc(
     n_paths: int,
     n_steps: int,
     seed: int,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Seed-fixed Black-Scholes Monte Carlo simulation for realized variance."""
     rng = np.random.default_rng(int(seed))
     dt = maturity / n_steps
@@ -831,7 +830,7 @@ def simulate_heston_mc(
     n_paths: int,
     n_steps: int,
     seed: int,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Seed-fixed Heston Monte Carlo using Full Truncation Euler discretization."""
     rng = np.random.default_rng(int(seed))
     dt = maturity / n_steps
@@ -911,7 +910,7 @@ def compute_verification_sweeps(
     skew: float,
     n_strikes: int,
     grid_width_std: float,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Compute flat-vol replication convergence and smile convexity monotonicity sweeps."""
     flat_rep = replicate_variance_swap(
         s0, r, q, maturity, atm_vol, 0.0, 0.0, n_strikes, grid_width_std
@@ -960,10 +959,10 @@ def validate_inputs(
     n_strikes: int,
     n_paths: int,
     n_steps: int,
-    t: Dict[str, str],
-) -> List[str]:
+    t: dict[str, str],
+) -> list[str]:
     """Return a list of friendly localized validation errors (empty if valid)."""
-    errors: List[str] = []
+    errors: list[str] = []
     if s0 <= 0.0:
         errors.append(t["val_s0_pos"])
     if maturity <= 0.0 or maturity > 10.0:
@@ -985,7 +984,7 @@ def validate_inputs(
     return errors
 
 
-def markdown_table(headers: List[str], rows: List[List[str]]) -> str:
+def markdown_table(headers: list[str], rows: list[list[str]]) -> str:
     """Render a clean Markdown table without requiring pandas."""
     header_line = "| " + " | ".join(headers) + " |"
     sep_line = "| " + " | ".join(["---"] * len(headers)) + " |"
@@ -1241,7 +1240,7 @@ def main() -> None:
         skew_levels = [-0.30, -0.15, 0.00, 0.15]
         fig3, ax3 = plt.subplots(figsize=(8.8, 3.6))
         colors = ["#d62728", "#ff7f0e", "#2ca02c", "#1f77b4"]
-        for s_val, col in zip(skew_levels, colors):
+        for s_val, col in zip(skew_levels, colors, strict=True):
             gaps = []
             for c_val in c_grid:
                 res_s = replicate_variance_swap(
@@ -1606,7 +1605,7 @@ def main() -> None:
         st.markdown(f"#### {t['verify_ladder_hdr']}")
         ladder_rows = []
         for idx, (c_val, kv, kvol) in enumerate(
-            zip(verif["conv_ladder"], verif["ladder_kvar"], verif["ladder_kvol"])
+            zip(verif["conv_ladder"], verif["ladder_kvar"], verif["ladder_kvol"], strict=True)
         ):
             delta_str = "—" if idx == 0 else f"{(kv - verif['ladder_kvar'][idx - 1]):+.6f}"
             ladder_rows.append([f"{c_val:.2f}", f"{kv:.6f}", f"{kvol * 100.0:.2f}%", delta_str])

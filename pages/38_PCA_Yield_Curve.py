@@ -1,7 +1,6 @@
 import math
 import sys
 from pathlib import Path
-from typing import Dict, List
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -34,7 +33,7 @@ TENOR_LABELS = ["3M", "6M", "1Y", "2Y", "3Y", "5Y", "7Y", "10Y", "15Y", "20Y", "
 # ==============================================================================
 # Bilingual Translations (Every key is defined in BOTH "en" and "zh")
 # ==============================================================================
-TRANSLATIONS: Dict[str, Dict[str, str]] = {
+TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
         "page_title": "#38 · PCA Yield Curve",
         "app_title": "#38 · PCA Yield Curve",
@@ -482,7 +481,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
 
 # Portfolio presets: market value ($ millions) at each tenor in TENORS
 # Tenors: [3M, 6M, 1Y, 2Y, 3Y, 5Y, 7Y, 10Y, 15Y, 20Y, 30Y]
-PORTFOLIO_PRESETS: Dict[str, np.ndarray] = {
+PORTFOLIO_PRESETS: dict[str, np.ndarray] = {
     "ladder": np.array([0.0, 0.0, 5.0, 0.0, 10.0, 20.0, 25.0, 0.0, 15.0, 10.0, 0.0], dtype=float),
     "bullet": np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0], dtype=float),
     "barbell": np.array([0.0, 0.0, 0.0, 0.0, 50.0, 0.0, 0.0, 0.0, 50.0, 0.0, 0.0], dtype=float),
@@ -539,7 +538,7 @@ def population_covariance_spectrum(
     L_true: np.ndarray,
     sigmas: np.ndarray,
     sigma_id: float,
-) -> Dict[str, np.ndarray]:
+) -> dict[str, np.ndarray]:
     """
     Exact population covariance Sigma_pop = L_true diag(sigmas^2) L_true^T + sigma_id^2 I_K.
     Because L_true is orthonormal and sigma_1 > sigma_2 > sigma_3 > 0, the exact population
@@ -570,7 +569,7 @@ def simulate_yield_changes(
     sigma_id: float,
     n_days: int,
     seed: int = SEED,
-) -> Dict[str, np.ndarray]:
+) -> dict[str, np.ndarray]:
     """
     Simulate T x K daily yield-curve changes (in bps) from:
         dY = F @ L_true.T + eps,
@@ -584,7 +583,7 @@ def simulate_yield_changes(
     return {"dY": dY, "factors": factors, "eps": eps}
 
 
-def run_pca_numpy(dY: np.ndarray, L_true: np.ndarray) -> Dict[str, np.ndarray]:
+def run_pca_numpy(dY: np.ndarray, L_true: np.ndarray) -> dict[str, np.ndarray]:
     """
     Pure NumPy PCA on T x K yield-curve changes via symmetric eigendecomposition (eigh).
     Aligns signs of the first 3 PC eigenvectors to L_true so cosine similarity is positive.
@@ -650,11 +649,11 @@ def portfolio_key_rate_dv01(mv_millions: np.ndarray, tenors: np.ndarray) -> np.n
 
 def compute_pc_hedging(
     d_p: np.ndarray,
-    hedge_indices: List[int],
+    hedge_indices: list[int],
     tenors: np.ndarray,
-    pca_res: Dict[str, np.ndarray],
+    pca_res: dict[str, np.ndarray],
     sigma_id: float,
-) -> Dict[str, object]:
+) -> dict[str, object]:
     """
     Compute unhedged, 1-PC, 2-PC, and 3-PC hedged portfolios using 3 benchmark zero-coupon
     bonds located at `hedge_indices`.
@@ -707,7 +706,7 @@ def compute_pc_hedging(
         dtype=float,
     )
 
-    def summarize_stage(d_vec: np.ndarray) -> Dict[str, object]:
+    def summarize_stage(d_vec: np.ndarray) -> dict[str, object]:
         pnl = Y_c @ d_vec
         var_pnl = float(d_vec.T @ S @ d_vec)
         std_pnl = math.sqrt(max(0.0, var_pnl))
@@ -754,12 +753,12 @@ def compute_pc_hedging(
 def run_verification_suite(
     n_days: int,
     sigma_id: float,
-    pop_res: Dict[str, np.ndarray],
-    pca_res: Dict[str, np.ndarray],
-    hedge_res: Dict[str, object],
-) -> List[Dict[str, object]]:
+    pop_res: dict[str, np.ndarray],
+    pca_res: dict[str, np.ndarray],
+    hedge_res: dict[str, object],
+) -> list[dict[str, object]]:
     """Run all quantitative verification checks for Lab AH."""
-    checks: List[Dict[str, object]] = []
+    checks: list[dict[str, object]] = []
     K = len(pca_res["eigvals"])
 
     # 1a-1c. PC1, PC2, PC3 loading recovery (cosine similarity > 0.99 after sign alignment)
@@ -905,7 +904,7 @@ def run_verification_suite(
 # ==============================================================================
 # Helper: Clean Markdown Table Renderer (Zero Pandas Dependency)
 # ==============================================================================
-def render_markdown_table(headers: List[str], rows: List[List[str]], alignments: List[str]) -> None:
+def render_markdown_table(headers: list[str], rows: list[list[str]], alignments: list[str]) -> None:
     """Render a clean Markdown table in Streamlit without pandas."""
     sep_map = {"l": ":---", "c": ":---:", "r": "---:"}
     header_line = "| " + " | ".join(headers) + " |"
@@ -1413,7 +1412,7 @@ def main() -> None:
         stage_names = [t["stage_unhedged"], t["stage_pc1"], t["stage_pc12"], t["stage_pc123"]]
         rows_stages = []
         base_var = float(s0["var"])
-        for name, stg in zip(stage_names, stages):
+        for name, stg in zip(stage_names, stages, strict=True):
             red = (1.0 - float(stg["var"]) / base_var) * 100.0 if base_var > 0.0 else 0.0
             rows_stages.append(
                 [

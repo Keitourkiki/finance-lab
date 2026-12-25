@@ -13,7 +13,6 @@ if _REPO_ROOT not in sys.path:
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 from mc_lab.stats_helpers import norm_cdf, norm_pdf  # noqa: E402
 
-
 # =============================================================================
 # 1. Mathematical Core: Black-Scholes & Cox-Ross-Rubinstein (CRR) Binomial Tree
 # =============================================================================

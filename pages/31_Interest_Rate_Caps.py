@@ -6,31 +6,29 @@ Run with: streamlit run app.py
 """
 
 import math
-from typing import Any, Dict, List, Tuple
+import sys
+from pathlib import Path
+from typing import Any
 
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
 
-import sys
-from pathlib import Path
-
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 from mc_lab.stats_helpers import norm_cdf_array as norm_cdf  # noqa: E402
 from mc_lab.stats_helpers import norm_pdf_array as norm_pdf  # noqa: E402
-from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
-
 
 # =============================================================================
 # 1. Bilingual Translation Dictionary (English & Chinese)
 #    Every key accessed via t[...] or pt[...] is defined identically in BOTH.
 # =============================================================================
 
-TRANSLATIONS: Dict[str, Dict[str, str]] = {
+TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
         "app_title": "#31 · Interest Rate Caps & Floors",
         "app_subtitle": (
@@ -668,7 +666,7 @@ def build_cap_schedule(
     beta1: float,
     beta2: float,
     lam: float,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Build standard live caplet periods [T_{i-1}, T_i] for i = 2..n (first period already fixed)."""
     dt = 1.0 / float(freq)
     n_periods = int(round(maturity * freq))
@@ -721,7 +719,7 @@ def black_caplets_unit(
     forwards: np.ndarray,
     strike: float,
     vols: np.ndarray,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Price caplets, floorlets, payer swaplets, and Greeks per $1 notional under Black's model."""
     v_arr = np.broadcast_to(np.asarray(vols, dtype=float), forwards.shape).copy()
     sqrt_t = np.sqrt(np.maximum(t_reset, 0.0))
@@ -776,7 +774,7 @@ def calibrate_flat_cap_vol(
     strike: float,
     target_cap_unit: float,
     max_iter: int = 80,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Calibrate flat Black cap volatility via pure-NumPy safeguarded Newton-Bisection."""
     intr_u = float(np.sum(annuities * np.maximum(forwards - strike, 0.0)))
     max_u = float(np.sum(annuities * forwards))
@@ -795,7 +793,7 @@ def calibrate_flat_cap_vol(
         return {"ok": False, "intr_unit": intr_u, "max_unit": max_u}
 
     sig = 0.25 if (lo < 0.25 < hi) else 0.5 * (lo + hi)
-    history_err: List[float] = []
+    history_err: list[float] = []
     iters_done = 0
 
     for it in range(1, max_iter + 1):
@@ -839,15 +837,15 @@ def calibrate_flat_cap_vol(
 
 @st.cache_data(show_spinner=False)
 def simulate_caplets_mc(
-    t_reset: Tuple[float, ...],
-    annuities: Tuple[float, ...],
-    forwards: Tuple[float, ...],
-    vols: Tuple[float, ...],
+    t_reset: tuple[float, ...],
+    annuities: tuple[float, ...],
+    forwards: tuple[float, ...],
+    vols: tuple[float, ...],
     strike: float,
     notional: float,
     n_paths: int,
     seed: int,
-) -> Dict[str, float]:
+) -> dict[str, float]:
     """Seed-fixed T_i-forward-measure lognormal MC cross-check (antithetic variates)."""
     rng = np.random.default_rng(int(seed))
     n_half = max(200, n_paths // 2)
@@ -902,7 +900,7 @@ def compute_flat_vol_term_structure(
     vol_b: float,
     vol_c: float,
     vol_d: float,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Calibrate implied flat cap volatility across maturities 1Y..10Y from humped caplet vol."""
     mats = [1.0, 2.0, 3.0, 4.0, 5.0, 7.0, 10.0]
     flat_vols = []
@@ -926,15 +924,15 @@ def compute_flat_vol_term_structure(
 
 @st.cache_data(show_spinner=False)
 def run_verification_suite(
-    t_reset: Tuple[float, ...],
-    annuities: Tuple[float, ...],
-    forwards: Tuple[float, ...],
+    t_reset: tuple[float, ...],
+    annuities: tuple[float, ...],
+    forwards: tuple[float, ...],
     strike: float,
     notional: float,
     flat_vol: float,
-    hump_vols: Tuple[float, ...],
+    hump_vols: tuple[float, ...],
     target_cap_unit: float,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Independently run all four Lab AA verification checks."""
     tr = np.asarray(t_reset, dtype=float)
     ann = np.asarray(annuities, dtype=float)
@@ -957,7 +955,7 @@ def run_verification_suite(
     itm_idx = np.where(fwd > strike)[0]
     rep_idx = int(itm_idx[len(itm_idx) // 2]) if len(itm_idx) > 0 else len(fwd) // 2
     zero_vols = [0.30, 0.10, 0.02, 0.005, 0.0005, 1e-6]
-    zero_rows: List[Dict[str, float]] = []
+    zero_rows: list[dict[str, float]] = []
     for zv in zero_vols:
         rz = black_caplets_unit(tr, ann, fwd, strike, zv)
         cplt_p = float(rz["caplets"][rep_idx])
@@ -1001,12 +999,12 @@ def validate_inputs(
     strike: float,
     notional_m: float,
     flat_vol_pct: float,
-    sch: Dict[str, Any],
+    sch: dict[str, Any],
     hump_vols: np.ndarray,
-    t: Dict[str, str],
-) -> List[str]:
+    t: dict[str, str],
+) -> list[str]:
     """Return localized input validation errors (empty if all inputs are valid)."""
-    errs: List[str] = []
+    errs: list[str] = []
     if lam <= 0.0:
         errs.append(t["val_lam_pos"])
     if not sch["ok"] or sch["n_caplets"] < 1:
@@ -1024,7 +1022,7 @@ def validate_inputs(
     return errs
 
 
-def markdown_table(headers: List[str], rows: List[List[str]]) -> str:
+def markdown_table(headers: list[str], rows: list[list[str]]) -> str:
     """Render a clean Markdown table without pandas."""
     h_line = "| " + " | ".join(headers) + " |"
     s_line = "| " + " | ".join(["---"] * len(headers)) + " |"
@@ -1429,7 +1427,7 @@ def main() -> None:
 
         # Caplet-by-caplet table
         st.markdown(f"#### {t['t2_tbl_hdr'].format(n_caplets=sch['n_caplets'])}")
-        cplt_rows: List[List[str]] = []
+        cplt_rows: list[list[str]] = []
         for i in range(sch["n_caplets"]):
             cplt_rows.append(
                 [

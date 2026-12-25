@@ -8,7 +8,7 @@ Run with: streamlit run app.py
 import math
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any
 
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
@@ -21,13 +21,12 @@ if str(_REPO_ROOT) not in sys.path:
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
-
 # =============================================================================
 # 1. Bilingual Translation Dictionary (English & Chinese)
 #    Every key accessed via t[...] or pt[...] is defined identically in BOTH.
 # =============================================================================
 
-TRANSLATIONS: Dict[str, Dict[str, str]] = {
+TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
         "app_title": "#27 · Futures Hedging",
         "app_subtitle": (
@@ -606,7 +605,7 @@ def simulate_spot_futures_returns(
     mu_s: float = 0.05,
     mu_f: float = 0.04,
     mu_x: float = 0.045,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Simulate spot, direct futures (with basis risk), and cross-hedge futures daily returns."""
     rng = np.random.default_rng(int(seed))
     dt = 1.0 / 252.0
@@ -646,7 +645,7 @@ def simulate_spot_futures_returns(
     }
 
 
-def ols_min_var_hedge(r_s: np.ndarray, r_f: np.ndarray) -> Dict[str, float]:
+def ols_min_var_hedge(r_s: np.ndarray, r_f: np.ndarray) -> dict[str, float]:
     """Estimate minimum-variance hedge ratio h = Cov(r_S, r_F) / Var(r_F) via pure NumPy OLS."""
     n = len(r_s)
     s_c = r_s - np.mean(r_s)
@@ -690,7 +689,7 @@ def ols_min_var_hedge(r_s: np.ndarray, r_f: np.ndarray) -> Dict[str, float]:
     }
 
 
-def evaluate_hedged_series(r_s: np.ndarray, r_h: np.ndarray) -> Dict[str, Any]:
+def evaluate_hedged_series(r_s: np.ndarray, r_h: np.ndarray) -> dict[str, Any]:
     """Compute volatility, variance reduction (hedge effectiveness), and drawdown metrics."""
     var_s = float(np.var(r_s, ddof=1))
     var_h = float(np.var(r_h, ddof=1))
@@ -713,10 +712,10 @@ def evaluate_hedged_series(r_s: np.ndarray, r_h: np.ndarray) -> Dict[str, Any]:
 
 @st.cache_data(show_spinner=False)
 def compute_causal_rolling_hedge(
-    r_s: Tuple[float, ...],
-    r_f: Tuple[float, ...],
+    r_s: tuple[float, ...],
+    r_f: tuple[float, ...],
     window: int,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Strictly causal rolling OLS hedge ratio: h_t estimated from [t - window, t - 1]."""
     rs = np.asarray(r_s, dtype=float)
     rf = np.asarray(r_f, dtype=float)
@@ -750,10 +749,10 @@ def run_equal_vol_limit_sweep(
     n_is: int,
     sig_eq: float,
     seed: int,
-) -> List[Dict[str, float]]:
+) -> list[dict[str, float]]:
     """Verify hedge ratio -> 1 as correlation -> 1 with equal volatilities (sigma_S = sigma_F)."""
     rho_ladder = [0.50, 0.80, 0.95, 0.99, 0.999, 1.000]
-    rows: List[Dict[str, float]] = []
+    rows: list[dict[str, float]] = []
     for r_val in rho_ladder:
         sim_r = simulate_spot_futures_returns(
             n_is, sig_eq, sig_eq, r_val, sig_eq, r_val, int(seed)
@@ -787,10 +786,10 @@ def validate_inputs(
     roll_win: int,
     exposure_m: float,
     notional_k: float,
-    t: Dict[str, str],
-) -> List[str]:
+    t: dict[str, str],
+) -> list[str]:
     """Return localized validation errors (empty if all settings are valid)."""
-    errs: List[str] = []
+    errs: list[str] = []
     if sig_s < 0.01 or sig_f < 0.01 or sig_x < 0.01:
         errs.append(t["val_vol_pos"])
     if abs(rho) > 0.999 or abs(rho_x) > 0.999:
@@ -808,7 +807,7 @@ def validate_inputs(
     return errs
 
 
-def markdown_table(headers: List[str], rows: List[List[str]]) -> str:
+def markdown_table(headers: list[str], rows: list[list[str]]) -> str:
     """Build a Markdown table without pandas."""
     h_line = "| " + " | ".join(headers) + " |"
     s_line = "| " + " | ".join(["---"] * len(headers)) + " |"

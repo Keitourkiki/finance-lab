@@ -8,7 +8,7 @@ Run with: streamlit run app.py
 import math
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any
 
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
@@ -23,13 +23,12 @@ from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # no
 from mc_lab.stats_helpers import norm_cdf_array as norm_cdf  # noqa: E402
 from mc_lab.stats_helpers import norm_pdf_array as norm_pdf  # noqa: E402
 
-
 # =============================================================================
 # 1. Bilingual Translation Dictionary (English & Chinese)
 #    Every key accessed via t[...] or pt[...] is defined in BOTH "en" and "zh".
 # =============================================================================
 
-TRANSLATIONS: Dict[str, Dict[str, str]] = {
+TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
         "app_title": "#23 · SABR Model",
         "app_subtitle": (
@@ -609,7 +608,7 @@ def black76_greeks(
     rate: float,
     vol: np.ndarray,
     is_call: np.ndarray,
-) -> Tuple[np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray]:
     """Return Black-76 forward Delta and Vega (per 1% = 0.01 vol point)."""
     k = np.asarray(strike, dtype=float)
     v = np.asarray(vol, dtype=float)
@@ -747,7 +746,7 @@ def sabr_atm_skew(
 # 4. Pure-NumPy Levenberg-Marquardt SABR Calibrator (Fixed beta)
 # =============================================================================
 
-def _u_to_params(u: np.ndarray) -> Tuple[float, float, float]:
+def _u_to_params(u: np.ndarray) -> tuple[float, float, float]:
     """Map unconstrained vector u -> valid (alpha > 0, rho in (-0.995, 0.995), nu > 0)."""
     u0 = float(np.clip(u[0], -10.0, 10.0))
     u1 = float(np.clip(u[1], -4.5, 4.5))
@@ -771,7 +770,7 @@ def _lm_single_run(
     beta: float,
     u_init: np.ndarray,
     max_iter: int = 120,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Single Levenberg-Marquardt optimization run in unconstrained parameter space."""
     u = u_init.copy()
     alpha, rho, nu = _u_to_params(u)
@@ -853,12 +852,12 @@ def _lm_single_run(
 
 @st.cache_data(show_spinner=False)
 def calibrate_sabr_least_squares(
-    strikes: Tuple[float, ...],
-    market_vols: Tuple[float, ...],
+    strikes: tuple[float, ...],
+    market_vols: tuple[float, ...],
     forward: float,
     maturity: float,
     beta: float,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Multi-start pure-NumPy Levenberg-Marquardt SABR calibration at fixed beta."""
     k_arr = np.asarray(strikes, dtype=float)
     v_arr = np.asarray(market_vols, dtype=float)
@@ -873,7 +872,7 @@ def calibrate_sabr_least_squares(
         _params_to_u(alpha_guess, 0.35, 0.35),
     ]
 
-    best: Dict[str, Any] = {}
+    best: dict[str, Any] = {}
     for u0 in starts:
         run = _lm_single_run(k_arr, v_arr, forward, maturity, beta, u0)
         if not best or run["sse"] < best["sse"]:
@@ -894,11 +893,11 @@ def simulate_sabr_mc(
     beta: float,
     rho: float,
     nu: float,
-    strikes: Tuple[float, ...],
+    strikes: tuple[float, ...],
     n_paths: int,
     n_steps: int,
     seed: int,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Seed-fixed antithetic SABR Monte Carlo: Euler on F with absorbing boundary at 0."""
     rng = np.random.default_rng(int(seed))
     n_half = max(200, n_paths // 2)
@@ -965,7 +964,7 @@ def simulate_sabr_mc(
     mc_iv_lo = np.empty(len(k_arr), dtype=float)
     mc_iv_hi = np.empty(len(k_arr), dtype=float)
 
-    for idx, (k_val, call_flag) in enumerate(zip(k_arr, is_call)):
+    for idx, (k_val, call_flag) in enumerate(zip(k_arr, is_call, strict=True)):
         if call_flag:
             pay_a = np.maximum(f_a - k_val, 0.0)
             pay_b = np.maximum(f_b - k_val, 0.0)
@@ -1018,7 +1017,7 @@ def run_verification_suite(
     n_strikes: int,
     smile_width: float,
     seed: int,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Run all four required SABR verification tests independently."""
     atm_v = hagan_atm_vol(f0, maturity, alpha, beta, rho, nu)
     half_k = min(1.8, smile_width * atm_v * math.sqrt(maturity))
@@ -1055,7 +1054,7 @@ def run_verification_suite(
     # 3. MC price vs Hagan-implied Black price agreement improves as maturity shrinks
     t_ladder = [0.10, 0.50, 1.50, 3.50]
     m_nodes = np.array([-1.0, -0.5, 0.0, 0.5, 1.0], dtype=float)
-    mat_rows: List[Dict[str, float]] = []
+    mat_rows: list[dict[str, float]] = []
     for idx, t_val in enumerate(t_ladder):
         atm_t = hagan_atm_vol(f0, t_val, alpha, beta, rho, nu)
         span_t = min(1.2, max(0.08, atm_t * math.sqrt(t_val)))
@@ -1117,10 +1116,10 @@ def validate_inputs(
     n_strikes: int,
     n_paths: int,
     n_steps: int,
-    t: Dict[str, str],
-) -> List[str]:
+    t: dict[str, str],
+) -> list[str]:
     """Return localized validation errors (empty list if all inputs are valid)."""
-    errs: List[str] = []
+    errs: list[str] = []
     if f0 <= 0.0:
         errs.append(t["val_f0_pos"])
     if maturity < 0.02 or maturity > 10.0:
@@ -1140,7 +1139,7 @@ def validate_inputs(
     return errs
 
 
-def markdown_table(headers: List[str], rows: List[List[str]]) -> str:
+def markdown_table(headers: list[str], rows: list[list[str]]) -> str:
     """Build a Markdown table string without pandas."""
     h_line = "| " + " | ".join(headers) + " |"
     s_line = "| " + " | ".join(["---"] * len(headers)) + " |"
@@ -1375,7 +1374,7 @@ def main() -> None:
 
         # Option strip table
         st.markdown(f"#### {t['t1_table_hdr']}")
-        strip_rows: List[List[str]] = []
+        strip_rows: list[list[str]] = []
         for idx in range(n_strikes):
             opt_type = t["type_call"] if is_call_arr[idx] else t["type_put"]
             strip_rows.append(
@@ -1610,7 +1609,7 @@ def main() -> None:
             plt.close(fig_m2)
 
         st.markdown(f"#### {t['t3_table_hdr']}")
-        mc_rows: List[List[str]] = []
+        mc_rows: list[list[str]] = []
         for idx in range(len(mc_res["strikes"])):
             p_diff = mc_res["mc_price"][idx] - mc_res["hagan_price"][idx]
             z_sc = abs(p_diff) / max(mc_res["mc_se"][idx], 1e-12)
@@ -1809,7 +1808,7 @@ def main() -> None:
         st.markdown(f"#### {t['t4_skew_hdr']}")
         skew_tbl_rows = [
             [f"{rv:+.2f}", f"{b1:+.4f}", f"{bc:+.4f}", f"{adj:+.4f}"]
-            for rv, b1, bc, adj in zip(verif["rho_grid"], sb1, verif["skew_bcur"], sadj)
+            for rv, b1, bc, adj in zip(verif["rho_grid"], sb1, verif["skew_bcur"], sadj, strict=True)
         ]
         st.markdown(
             markdown_table(

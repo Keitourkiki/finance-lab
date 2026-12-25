@@ -1,12 +1,10 @@
 import math
-from typing import Dict, List, Tuple
+import sys
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
-
-import sys
-from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
@@ -32,7 +30,7 @@ plt.rcParams["axes.unicode_minus"] = False
 # ==============================================================================
 # Bilingual Translations (Every key exists in BOTH "en" and "zh")
 # ==============================================================================
-TRANSLATIONS: Dict[str, Dict[str, str]] = {
+TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
         "page_title": "#37 · Hull–White",
         "app_title": "#37 · Hull–White",
@@ -495,7 +493,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
     },
 }
 
-CURVE_PRESETS: Dict[str, Tuple[float, float, float, float]] = {
+CURVE_PRESETS: dict[str, tuple[float, float, float, float]] = {
     "normal": (0.045, -0.020, 0.015, 2.0),
     "inverted": (0.032, 0.024, -0.012, 1.5),
     "flat": (0.040, 0.000, 0.000, 2.0),
@@ -749,7 +747,7 @@ def hw_zcb_option(
     beta1: float,
     beta2: float,
     tau: float,
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """
     Closed-form European option price at t=0 on a zero-coupon bond P(T0, Ti) with strike K.
     Returns (price, sigma_P).
@@ -771,7 +769,7 @@ def hw_zcb_option(
     return max(0.0, price), sig_p
 
 
-def swap_schedule(T0: float, tenor: float, freq: int) -> Tuple[np.ndarray, np.ndarray]:
+def swap_schedule(T0: float, tenor: float, freq: int) -> tuple[np.ndarray, np.ndarray]:
     """Build swap payment dates T_1..T_n and accrual fractions tau_1..tau_n."""
     n_pay = max(1, int(round(tenor * freq)))
     pay_dates = T0 + np.arange(1, n_pay + 1, dtype=float) / float(freq)
@@ -862,7 +860,7 @@ def hw_swaption_jamshidian(
     beta1: float,
     beta2: float,
     tau: float,
-) -> Dict[str, object]:
+) -> dict[str, object]:
     """
     Exact European swaption price via Jamshidian decomposition.
     Payer swaption = N * sum c_i * ZBP(0; T0, Ti, Xi)
@@ -884,7 +882,7 @@ def hw_swaption_jamshidian(
     zbc_prices = np.empty_like(pay_dates)
     zbp_prices = np.empty_like(pay_dates)
 
-    for idx, (Ti, Xi) in enumerate(zip(pay_dates, strikes)):
+    for idx, (Ti, Xi) in enumerate(zip(pay_dates, strikes, strict=True)):
         c_px, sig_p = hw_zcb_option(T0, float(Ti), float(Xi), "call", a, sigma, beta0, beta1, beta2, tau)
         p_px, _ = hw_zcb_option(T0, float(Ti), float(Xi), "put", a, sigma, beta0, beta1, beta2, tau)
         zbc_prices[idx] = c_px
@@ -927,7 +925,7 @@ def hw_monte_carlo(
     n_paths: int = 20000,
     n_steps: int = 40,
     seed: int = SEED,
-) -> Dict[str, object]:
+) -> dict[str, object]:
     """
     Simulate Hull-White short rate paths r_t = x_t + psi(t) on [0, T0] using exact
     bivariate Gaussian transitions for (x_{k+1}, int_{t_k}^{t_{k+1}} x_s ds) with
@@ -1051,11 +1049,11 @@ def run_verification_suite(
     swaption_type: str,
     T_bond: float,
     K_bond: float,
-    jam_res: Dict[str, object],
-    mc_res: Dict[str, object],
-) -> List[Dict[str, object]]:
+    jam_res: dict[str, object],
+    mc_res: dict[str, object],
+) -> list[dict[str, object]]:
     """Run all 5 required verification families (9 concrete quantitative assertions)."""
-    checks: List[Dict[str, object]] = []
+    checks: list[dict[str, object]] = []
     r0 = beta0 + beta1
     test_mats = np.array([0.5, 1.0, 2.0, 3.0, 5.0, 7.0, 10.0, 15.0, 20.0])
 
@@ -1233,7 +1231,7 @@ def run_verification_suite(
 # ==============================================================================
 # Helper: Clean Markdown Table Renderer (Zero Pandas Dependency)
 # ==============================================================================
-def render_markdown_table(headers: List[str], rows: List[List[str]], alignments: List[str]) -> None:
+def render_markdown_table(headers: list[str], rows: list[list[str]], alignments: list[str]) -> None:
     """Render a clean Markdown table in Streamlit without pandas."""
     sep_map = {"l": ":---", "c": ":---:", "r": "---:"}
     header_line = "| " + " | ".join(headers) + " |"

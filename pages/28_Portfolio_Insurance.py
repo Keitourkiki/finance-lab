@@ -8,7 +8,7 @@ Run with: streamlit run app.py
 import math
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any
 
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
@@ -23,13 +23,12 @@ from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # no
 from mc_lab.stats_helpers import norm_cdf as norm_cdf_scalar  # noqa: E402
 from mc_lab.stats_helpers import norm_cdf_array  # noqa: E402
 
-
 # =============================================================================
 # 1. Bilingual Translation Dictionary (English & Chinese)
 #    Every key accessed via t[...] or pt[...] is defined identically in BOTH.
 # =============================================================================
 
-TRANSLATIONS: Dict[str, Dict[str, str]] = {
+TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
         "app_title": "#28 · Portfolio Insurance",
         "app_subtitle": (
@@ -520,7 +519,7 @@ def bs_call_put_scalar(
     maturity: float,
     rate: float,
     sigma: float,
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """Exact Black-Scholes European (call, put) prices with zero dividends."""
     disc_k = strike * math.exp(-rate * maturity)
     if maturity <= 0.0 or sigma <= 1e-12:
@@ -564,7 +563,7 @@ def solve_obpi_structure(
     maturity: float,
     rate: float,
     sigma: float,
-) -> Dict[str, float]:
+) -> dict[str, float]:
     """Solve exact budget-matched Protective Put (OBPI): n*(S0 + P(F/n)) = W0.
 
     At maturity: W_T = n*S_T + n*max(K* - S_T, 0) = max(n*S_T, F) >= F identically.
@@ -615,7 +614,7 @@ def simulate_asset_paths(
     jump_lam: float = 0.0,
     jump_mu: float = 0.0,
     jump_sig: float = 0.0,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Simulate seed-fixed GBM or Merton jump-diffusion paths (returns array of shape (steps+1, paths))."""
     rng = np.random.default_rng(int(seed))
     dt = maturity / float(n_steps)
@@ -653,7 +652,7 @@ def run_cppi_on_paths(
     multiplier: float,
     use_cap: bool = False,
     max_leverage: float = 1.5,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Simulate CPPI across asset paths; tracks exact exposure = m * cushion verification error."""
     n_steps = s_paths.shape[0] - 1
     n_paths = s_paths.shape[1]
@@ -704,11 +703,11 @@ def run_cppi_on_paths(
 
 def evaluate_obpi_on_paths(
     s_paths: np.ndarray,
-    obpi: Dict[str, float],
+    obpi: dict[str, float],
     rate: float,
     maturity: float,
     sigma: float,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Evaluate budget-matched Protective Put (OBPI) terminal wealth, unit payoff, and sample path."""
     n_units = obpi["n_units"]
     k_star = obpi["k_star"]
@@ -742,7 +741,7 @@ def summarize_terminal_wealth(
     w_unh_term: np.ndarray,
     w0: float,
     floor: float,
-) -> Dict[str, float]:
+) -> dict[str, float]:
     """Compute distribution, floor-breach, shortfall, and upside-capture statistics."""
     breaches = w_term < floor - 1e-9
     shortfalls = np.maximum(floor - w_term, 0.0)
@@ -795,10 +794,10 @@ def compute_vol_cost_sweep(
     n_paths: int,
     n_steps: int,
     seed: int,
-) -> List[Dict[str, float]]:
+) -> list[dict[str, float]]:
     """Compare explicit put cost and simulated mean drag across volatility regimes."""
     vols = [0.10, 0.15, 0.20, 0.30, 0.40, 0.50]
-    rows: List[Dict[str, float]] = []
+    rows: list[dict[str, float]] = []
     n_p_sw = min(n_paths, 1500)
     for sig in vols:
         obpi_s = solve_obpi_structure(w0, w0, floor, maturity, rate, sig)
@@ -841,13 +840,13 @@ def compute_gap_multiplier_sweep(
     n_paths: int,
     n_steps: int,
     seed: int,
-) -> List[Dict[str, float]]:
+) -> list[dict[str, float]]:
     """Measure CPPI floor-breach probability and mean wealth across multipliers m under jumps."""
     m_vals = [2.0, 3.0, 4.0, 5.0, 6.0, 8.0]
     sim_j = simulate_asset_paths(
         w0, mu, sigma, maturity, min(n_paths, 1500), n_steps, int(seed) + 7, True, jump_lam, jump_mu, jump_sig
     )
-    rows: List[Dict[str, float]] = []
+    rows: list[dict[str, float]] = []
     for mv in m_vals:
         res_m = run_cppi_on_paths(sim_j["s_paths"], w0, floor, rate, maturity, mv, False, 1.5)
         w_t = res_m["w_term"]
@@ -874,10 +873,10 @@ def validate_inputs(
     multiplier: float,
     n_paths: int,
     n_steps: int,
-    t: Dict[str, str],
-) -> List[str]:
+    t: dict[str, str],
+) -> list[str]:
     """Return localized validation errors (empty if all settings are valid)."""
-    errs: List[str] = []
+    errs: list[str] = []
     if w0 <= 0.0:
         errs.append(t["val_w0_pos"])
     f0 = floor * math.exp(-rate * maturity)
@@ -894,7 +893,7 @@ def validate_inputs(
     return errs
 
 
-def markdown_table(headers: List[str], rows: List[List[str]]) -> str:
+def markdown_table(headers: list[str], rows: list[list[str]]) -> str:
     """Build a Markdown table without pandas."""
     h_line = "| " + " | ".join(headers) + " |"
     s_line = "| " + " | ".join(["---"] * len(headers)) + " |"
@@ -1073,7 +1072,7 @@ def main() -> None:
 
         st.markdown(f"#### {t['t1_tbl_hdr'].format(seed=int(seed), paths=n_paths, steps=n_steps)}")
 
-        def _fmt_gbm_row(name: str, sdict: Dict[str, float]) -> List[str]:
+        def _fmt_gbm_row(name: str, sdict: dict[str, float]) -> list[str]:
             up_s = f"{sdict['upside_cap'] * 100.0:.1f}%" if math.isfinite(sdict["upside_cap"]) else "—"
             return [
                 name,
@@ -1218,7 +1217,7 @@ def main() -> None:
             f"#### {t['t2_tbl_hdr'].format(lam=jump_lam, muj=jump_mu_pct, sigj=jump_sig_pct)}"
         )
 
-        def _fmt_jmp_row(name: str, sdict: Dict[str, float]) -> List[str]:
+        def _fmt_jmp_row(name: str, sdict: dict[str, float]) -> list[str]:
             return [
                 name,
                 f"${sdict['mean']:.2f}",

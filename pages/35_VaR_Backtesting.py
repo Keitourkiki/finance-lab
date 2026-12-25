@@ -11,16 +11,15 @@ All randomness uses fixed seed 42 for reproducibility.
 """
 
 import math
-from typing import Any, Dict, List, Tuple
+import sys
+from pathlib import Path
+from typing import Any
 
 import matplotlib
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
-
-import sys
-from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
@@ -37,7 +36,7 @@ LR_MATCH_TOL = 1e-12
 BASEL_DAYS = 250
 BASEL_ALPHA = 0.99
 
-PRESETS: Dict[str, Dict[str, Any]] = {
+PRESETS: dict[str, dict[str, Any]] = {
     "garch_t": {
         "regime": "garch_t",
         "n_test": 1000,
@@ -80,7 +79,7 @@ PRESETS: Dict[str, Dict[str, Any]] = {
     },
 }
 
-DEFAULT_ADVANCED: Dict[str, float] = {
+DEFAULT_ADVANCED: dict[str, float] = {
     "ewma_lambda": 0.94,
     "sig_level_pct": 5.0,
 }
@@ -92,7 +91,7 @@ FIXED_EXAMPLE_P = 0.10
 # ---------------------------------------------------------------------------
 # Bilingual Translation Dictionaries (Strict 1-to-1 Key Parity)
 # ---------------------------------------------------------------------------
-TRANSLATIONS: Dict[str, Dict[str, str]] = {
+TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
         "page_title": "#35 · VaR Backtesting",
         "app_title": "#35 · VaR Backtesting",
@@ -686,10 +685,10 @@ def validate_inputs(
     garch_alpha: float,
     garch_beta: float,
     ewma_lambda: float,
-    t: Dict[str, str],
-) -> Tuple[bool, List[str]]:
+    t: dict[str, str],
+) -> tuple[bool, list[str]]:
     """Validate sidebar parameters and return (is_valid, error_messages)."""
-    errors: List[str] = []
+    errors: list[str] = []
     if n_test < 250:
         errors.append(t["val_err_ntest"].format(t=n_test))
     if window < 60 or window > 1000:
@@ -713,7 +712,7 @@ def generate_returns(
     garch_alpha: float = 0.10,
     garch_beta: float = 0.87,
     seed: int = SEED,
-) -> Dict[str, np.ndarray]:
+) -> dict[str, np.ndarray]:
     """Generate synthetic daily returns under Normal, Student-t, GARCH(1,1)-t, or Vol-Shock regimes."""
     rng = np.random.default_rng(seed)
     mu_daily = 0.0002
@@ -764,7 +763,7 @@ def compute_var_models(
     window: int,
     alpha: float,
     ewma_lambda: float = 0.94,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Compute one-step-ahead VaR forecasts (strictly causal) for days t = window .. N-1:
       - Parametric-Normal VaR
@@ -840,7 +839,7 @@ def run_backtest_statistics(
     alpha: float,
     var_series: np.ndarray = None,
     losses: np.ndarray = None,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Compute Kupiec POF, Christoffersen Independence (IND), and Christoffersen
     Conditional Coverage (CC) likelihood-ratio tests with pure-math chi-square p-values.
@@ -923,7 +922,7 @@ def run_backtest_statistics(
     }
 
 
-def basel_zone(n_exceptions: int, n_days: int, alpha: float) -> Tuple[str, float]:
+def basel_zone(n_exceptions: int, n_days: int, alpha: float) -> tuple[str, float]:
     """
     Classify exception count into Basel traffic-light zone via exact binomial CDF:
       - green:  P(X <= k) < 0.95
@@ -939,7 +938,7 @@ def basel_zone(n_exceptions: int, n_days: int, alpha: float) -> Tuple[str, float
     return "red", cdf_val
 
 
-def basel_boundaries(n_days: int, alpha: float) -> Tuple[int, int]:
+def basel_boundaries(n_days: int, alpha: float) -> tuple[int, int]:
     """Return (max_green, min_red) exception thresholds for given n_days and alpha."""
     p = 1.0 - alpha
     max_green = -1
@@ -981,7 +980,7 @@ def rolling_window_exceptions(exceptions: np.ndarray, win_len: int = BASEL_DAYS)
 # ---------------------------------------------------------------------------
 # Automated Verification Suite (Deterministic, Seed 42)
 # ---------------------------------------------------------------------------
-def run_verification_suite() -> Dict[str, Any]:
+def run_verification_suite() -> dict[str, Any]:
     """
     Run all four Lab AE verification checks deterministically with seed 42:
       1. Correctly specified i.i.d. Normal returns (T=1000, W=250, 99% VaR)
@@ -1112,7 +1111,7 @@ def run_verification_suite() -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 # UI & Matplotlib Formatting Helpers
 # ---------------------------------------------------------------------------
-def configure_matplotlib_fonts(lang: str) -> Dict[str, str]:
+def configure_matplotlib_fonts(lang: str) -> dict[str, str]:
     """Configure matplotlib fonts cleanly with CJK detection and safe fallback."""
     matplotlib.rcParams["axes.unicode_minus"] = False
     if lang != "zh":
@@ -1141,9 +1140,9 @@ def configure_matplotlib_fonts(lang: str) -> Dict[str, str]:
 
 
 def build_markdown_table(
-    headers: List[str],
-    rows: List[List[str]],
-    alignments: List[str],
+    headers: list[str],
+    rows: list[list[str]],
+    alignments: list[str],
 ) -> str:
     """Render a clean Markdown table without pandas."""
     align_map = {"l": ":---", "r": "---:", "c": ":---:"}
@@ -1154,7 +1153,7 @@ def build_markdown_table(
     return "\n".join(lines)
 
 
-def localized_zone(zone_code: str, t: Dict[str, str]) -> str:
+def localized_zone(zone_code: str, t: dict[str, str]) -> str:
     """Format localized Basel traffic-light zone label."""
     mapping = {
         "green": t["zone_green"],
@@ -1168,9 +1167,9 @@ def localized_zone(zone_code: str, t: Dict[str, str]) -> str:
 # Matplotlib Charts
 # ---------------------------------------------------------------------------
 def plot_var_series_and_rug(
-    res: Dict[str, Any],
+    res: dict[str, Any],
     alpha_pct: float,
-    ct: Dict[str, str],
+    ct: dict[str, str],
 ) -> plt.Figure:
     """Top: returns & -VaR lines across full sample. Bottom: exception timing rug across 3 methods."""
     days = res["days"]
@@ -1219,10 +1218,10 @@ def plot_var_series_and_rug(
 
 
 def plot_zoomed_var(
-    res: Dict[str, Any],
+    res: dict[str, Any],
     start_idx: int,
     zoom_len: int,
-    ct: Dict[str, str],
+    ct: dict[str, str],
 ) -> plt.Figure:
     """Zoomed 250-day inspection window showing returns, -VaR lines, and individual exceptions."""
     end_idx = min(len(res["days"]), start_idx + zoom_len)
@@ -1258,9 +1257,9 @@ def plot_zoomed_var(
 
 
 def plot_lr_and_pvalues(
-    bts: Dict[str, Dict[str, Any]],
+    bts: dict[str, dict[str, Any]],
     sig_level: float,
-    ct: Dict[str, str],
+    ct: dict[str, str],
 ) -> plt.Figure:
     """Left: LR_POF, LR_IND, LR_CC bars vs chi2 critical thresholds. Right: p-values (log scale)."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.6, 4.1))
@@ -1317,9 +1316,9 @@ def plot_lr_and_pvalues(
 
 
 def plot_basel_traffic_lights(
-    res: Dict[str, Any],
+    res: dict[str, Any],
     alpha: float,
-    ct: Dict[str, str],
+    ct: dict[str, str],
 ) -> plt.Figure:
     """Left: rolling 250-day exception counts with traffic-light bands. Right: 250-day binomial PMF."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.6, 4.2))
@@ -1557,7 +1556,7 @@ def main() -> None:
         ewma_lambda=ewma_lambda,
     )
 
-    bts: Dict[str, Dict[str, Any]] = {}
+    bts: dict[str, dict[str, Any]] = {}
     for key in ("norm", "hist", "fhs"):
         bts[key] = run_backtest_statistics(
             exceptions=res["models"][key]["exc"],
@@ -1575,7 +1574,7 @@ def main() -> None:
         t["kpi_expected_delta"].format(p=p_nom * 100.0, t=n_test),
     )
 
-    def _kpi_delta(bt_d: Dict[str, Any]) -> str:
+    def _kpi_delta(bt_d: dict[str, Any]) -> str:
         if bt_d["p_pof"] >= sig_level:
             return t["kpi_kupiec_ok"].format(p=bt_d["p_pof"])
         return t["kpi_kupiec_fail"].format(p=bt_d["p_pof"])
@@ -1652,7 +1651,7 @@ def main() -> None:
             t["col_p_cc"],
             t["col_verdict"],
         ]
-        bt_rows: List[List[str]] = []
+        bt_rows: list[list[str]] = []
         for key, lbl in method_specs:
             b = bts[key]
             verdict = (
@@ -1707,7 +1706,7 @@ def main() -> None:
             t["col_avg_var"],
             t["col_avg_exc"],
         ]
-        tr_rows: List[List[str]] = []
+        tr_rows: list[list[str]] = []
         for key, lbl in method_specs:
             b = bts[key]
             tr_rows.append(
@@ -1750,7 +1749,7 @@ def main() -> None:
             t["col_pct_green"],
             t["col_full_zone"],
         ]
-        basel_rows: List[List[str]] = []
+        basel_rows: list[list[str]] = []
         for key, lbl in method_specs:
             roll_arr = rolling_window_exceptions(res["models"][key]["exc"], BASEL_DAYS)
             last_x = int(roll_arr[-1])

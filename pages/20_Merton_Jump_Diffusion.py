@@ -14,7 +14,6 @@ if str(_REPO_ROOT) not in sys.path:
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 from mc_lab.stats_helpers import norm_cdf, norm_pdf  # noqa: E402
 
-
 # =============================================================================
 # 1. Mathematical Core: Black-Scholes, Merton Jump-Diffusion Series & MC, IV
 # =============================================================================
@@ -1043,7 +1042,7 @@ def plot_iv_smile(S, T, r, q, sigma, lam, mu_j, sigma_j, strike_ratios, use_zh_l
     maturities = [max(0.08, 0.4 * T), T, min(3.0, 2.0 * T)]
     colors = ["#EA580C", "#1D4ED8", "#0F766E"]
     styles = ["--", "-", "-."]
-    for t_mat, col, ls in zip(maturities, colors, styles):
+    for t_mat, col, ls in zip(maturities, colors, styles, strict=True):
         _, iv_t = compute_iv_smile(S, t_mat, r, q, sigma, lam, mu_j, sigma_j, strike_ratios)
         lbl = f"T = {t_mat:.2f} 年" if use_zh_labels else f"T = {t_mat:.2f} yr"
         ax2.plot(strike_ratios, iv_t * 100.0, color=col, linestyle=ls, linewidth=2.0, label=lbl)
@@ -1471,7 +1470,7 @@ def main():
             t["badge_pass"] if err_lam0_p < 1e-12 else t["badge_fail"],
         ],
     ]
-    for lv, pv, ev in zip(lam_grid, decay_prices, decay_errs):
+    for lv, pv, ev in zip(lam_grid, decay_prices, decay_errs, strict=True):
         c2_rows.append([
             t["lbl_c2_lam_small"].format(lam=lv),
             f"{bs_call:.8f}",
@@ -1610,7 +1609,7 @@ def main():
                         and err_lam0_p < 1e-12
                         and all(
                             ev < max(1.0, S0) * lv * 2.0 + 1e-12
-                            for lv, ev in zip(lam_grid, decay_errs)
+                            for lv, ev in zip(lam_grid, decay_errs, strict=True)
                         )
                         and monotone_ok
                     ),

@@ -14,7 +14,6 @@ if str(_REPO_ROOT) not in sys.path:
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 from mc_lab.stats_helpers import norm_cdf, norm_pdf  # noqa: E402
 
-
 # =============================================================================
 # 1. Mathematical Core: Black-Scholes & Implied Volatility Solvers
 # =============================================================================
@@ -299,13 +298,13 @@ def build_smile_preset(preset_key, S, T, r, option_type="call"):
         true_vols = [0.31, 0.255, 0.225, 0.20, 0.185, 0.18, 0.19]
 
     prices = [
-        bs_price(S, K, T, r, vol, option_type) for K, vol in zip(strikes, true_vols)
+        bs_price(S, K, T, r, vol, option_type) for K, vol in zip(strikes, true_vols, strict=True)
     ]
 
     if preset_key == "noisy_skew":
         rng = np.random.default_rng(SMILE_NOISE_SEED)
         noisy_prices = []
-        for K, base_price in zip(strikes, prices):
+        for K, base_price in zip(strikes, prices, strict=True):
             low_b, high_b = no_arbitrage_bounds(S, K, T, r, option_type)
             # Small realistic tick noise scaled to spot price, clamped inside no-arbitrage bounds
             noise = float(rng.normal(0.0, 0.0008 * S))
@@ -821,7 +820,7 @@ def plot_volatility_smile(valid_rows, S, use_zh_labels):
     pad = max(1.0, 0.25 * (y_max - y_min))
     ax.set_ylim(max(0.0, y_min - pad), y_max + pad)
 
-    for k_val, iv_val in zip(ks, ivs):
+    for k_val, iv_val in zip(ks, ivs, strict=True):
         ax.annotate(
             f"{iv_val:.1f}%",
             xy=(k_val, iv_val),
@@ -910,7 +909,7 @@ def init_session_state():
             st.session_state["inp_r_pct"] / 100.0,
             st.session_state["inp_option_type"],
         )
-        for idx, (k_val, p_val) in enumerate(zip(strikes, prices)):
+        for idx, (k_val, p_val) in enumerate(zip(strikes, prices, strict=True)):
             st.session_state[f"smile_k_{idx}"] = float(k_val)
             st.session_state[f"smile_p_{idx}"] = float(p_val)
         st.session_state["smile_initialized"] = True
@@ -936,7 +935,7 @@ def cb_apply_smile_preset(preset_key):
     r = float(st.session_state["inp_r_pct"]) / 100.0
     opt_type = st.session_state["inp_option_type"]
     strikes, prices = build_smile_preset(preset_key, S, T, r, opt_type)
-    for idx, (k_val, p_val) in enumerate(zip(strikes, prices)):
+    for idx, (k_val, p_val) in enumerate(zip(strikes, prices, strict=True)):
         st.session_state[f"smile_k_{idx}"] = float(k_val)
         st.session_state[f"smile_p_{idx}"] = float(p_val)
     st.session_state["active_smile_preset"] = preset_key

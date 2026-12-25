@@ -13,7 +13,6 @@ if _REPO_ROOT not in sys.path:
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 from mc_lab.stats_helpers import norm_cdf, norm_pdf  # noqa: E402
 
-
 # =============================================================================
 # 1. Mathematical Core: Black-Scholes Analytic & Finite-Difference PDE Solvers
 # =============================================================================
@@ -813,7 +812,7 @@ def plot_slices_and_surface(cn_res, exp_res, S0, K, T, r, sigma, option_type, ex
     slice_colors = ["#6B7280", "#0EA5E9", "#8B5CF6", "#2563EB"]
     slice_styles = [":", "-.", "--", "-"]
 
-    for frac, col, ls in zip(slice_fracs, slice_colors, slice_styles):
+    for frac, col, ls in zip(slice_fracs, slice_colors, slice_styles, strict=True):
         t_idx = int(np.argmin(np.abs(taus - frac * T)))
         tau_val = float(taus[t_idx])
         if frac == 0.0:

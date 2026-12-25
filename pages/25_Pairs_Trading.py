@@ -8,7 +8,7 @@ Run with: streamlit run app.py
 import math
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any
 
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
@@ -21,13 +21,12 @@ if str(_REPO_ROOT) not in sys.path:
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
-
 # =============================================================================
 # 1. Bilingual Translation Dictionary (English & Chinese)
 #    Every key accessed via t[...] or pt[...] is defined identically in BOTH.
 # =============================================================================
 
-TRANSLATIONS: Dict[str, Dict[str, str]] = {
+TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
         "app_title": "#25 · Pairs Trading",
         "app_subtitle": (
@@ -595,7 +594,7 @@ def simulate_cointegrated_pair(
     spread_std: float,
     seed: int,
     p_b0: float = 100.0,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Simulate two cointegrated price series: GBM common trend + discrete OU spread."""
     rng = np.random.default_rng(int(seed))
     dt = 1.0 / 252.0
@@ -636,7 +635,7 @@ def simulate_independent_random_walks(
     drift: float,
     seed: int,
     p0: float = 100.0,
-) -> Tuple[np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray]:
     """Simulate two completely independent GBM random walks for ADF null verification."""
     rng = np.random.default_rng(int(seed))
     dt = 1.0 / 252.0
@@ -654,7 +653,7 @@ def simulate_independent_random_walks(
     return s1, s2
 
 
-def ols_hedge_ratio(p_a: np.ndarray, p_b: np.ndarray) -> Dict[str, Any]:
+def ols_hedge_ratio(p_a: np.ndarray, p_b: np.ndarray) -> dict[str, Any]:
     """Estimate P_A = alpha + beta * P_B + e via pure-NumPy OLS, plus OU half-life."""
     n = len(p_a)
     x_mat = np.column_stack([np.ones(n, dtype=float), p_b])
@@ -696,7 +695,7 @@ def ols_hedge_ratio(p_a: np.ndarray, p_b: np.ndarray) -> Dict[str, Any]:
     }
 
 
-def adf_critical_values(n_obs: int) -> Dict[str, Dict[str, float]]:
+def adf_critical_values(n_obs: int) -> dict[str, dict[str, float]]:
     """MacKinnon (2010) finite-sample critical values (constant, no trend)."""
     t_inv = 1.0 / max(float(n_obs), 20.0)
     t_inv2 = t_inv * t_inv
@@ -715,7 +714,7 @@ def adf_critical_values(n_obs: int) -> Dict[str, Dict[str, float]]:
     return {"df": df_crit, "eg": eg_crit}
 
 
-def adf_test_numpy(series: np.ndarray, lags: int = 1) -> Dict[str, Any]:
+def adf_test_numpy(series: np.ndarray, lags: int = 1) -> dict[str, Any]:
     """Pure-NumPy Augmented Dickey-Fuller regression with constant and `lags` differences.
 
     Model: delta(y_t) = c + gamma * y_{t-1} + sum_{j=1..p} delta_j * delta(y_{t-j}) + eps_t.
@@ -774,7 +773,7 @@ def compute_performance_metrics(
     n_round_trips: int = 0,
     win_rate: float = float("nan"),
     total_costs: float = 0.0,
-) -> Dict[str, float]:
+) -> dict[str, float]:
     """Compute return, volatility, annualized Sharpe (rf=0), and max drawdown."""
     eq = np.asarray(equity, dtype=float)
     n = len(eq)
@@ -815,7 +814,7 @@ def backtest_pairs_zscore(
     tc_bps: float,
     leverage: float = 1.0,
     initial_capital: float = 100000.0,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Causal rolling z-score pairs backtest with exact share/cash/cost accounting."""
     n = len(p_a)
     spread = p_a - (alpha_hat + beta_hat * p_b)
@@ -836,7 +835,7 @@ def backtest_pairs_zscore(
 
     pos_cur = 0
     entry_eq = initial_capital
-    trade_pnls: List[float] = []
+    trade_pnls: list[float] = []
 
     for t_idx in range(1, n):
         # Step 1: Mark-to-market prior holdings at day t prices
@@ -939,7 +938,7 @@ def buy_and_hold_benchmark(
     w_b: float,
     tc_bps: float,
     initial_capital: float = 100000.0,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Static buy-and-hold portfolio paying initial entry transaction cost once."""
     tc_rate = tc_bps / 10000.0
     net_invest = initial_capital / (1.0 + tc_rate * (abs(w_a) + abs(w_b)))
@@ -966,7 +965,7 @@ def run_verification_sweeps(
     spread_std: float,
     adf_lags: int,
     seed: int,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Run OLS sample-size convergence sweep and 25-trial ADF separation audit."""
     n_grid = [120, 250, 500, 750, 1200, 2000]
     long_sim = simulate_cointegrated_pair(
@@ -979,8 +978,8 @@ def run_verification_sweeps(
 
     # 25 seed-fixed pairs for ADF discrimination audit
     n_trials = 25
-    t_coint_list: List[float] = []
-    t_rw_list: List[float] = []
+    t_coint_list: list[float] = []
+    t_rw_list: list[float] = []
     rej_c = 0
     rej_r = 0
     for k in range(n_trials):
@@ -1026,10 +1025,10 @@ def validate_inputs(
     z_stop: float,
     tc_bps: float,
     leverage: float,
-    t: Dict[str, str],
-) -> List[str]:
+    t: dict[str, str],
+) -> list[str]:
     """Return localized validation errors (empty list if valid)."""
-    errs: List[str] = []
+    errs: list[str] = []
     if n_days < 120:
         errs.append(t["val_n_days"])
     if beta_true <= 0.0:
@@ -1049,7 +1048,7 @@ def validate_inputs(
     return errs
 
 
-def markdown_table(headers: List[str], rows: List[List[str]]) -> str:
+def markdown_table(headers: list[str], rows: list[list[str]]) -> str:
     """Build a Markdown table without pandas."""
     h_line = "| " + " | ".join(headers) + " |"
     s_line = "| " + " | ".join(["---"] * len(headers)) + " |"
@@ -1316,7 +1315,7 @@ def main() -> None:
 
         st.markdown(f"#### {t['t2_tbl_hdr'].format(lags=adf_lags)}")
 
-        def _fmt_crit(cdict: Dict[str, float]) -> str:
+        def _fmt_crit(cdict: dict[str, float]) -> str:
             return f"{cdict['1%']:.2f} / {cdict['5%']:.2f} / {cdict['10%']:.2f}"
 
         adf_rows = [
@@ -1411,7 +1410,7 @@ def main() -> None:
 
         # Lag order sensitivity table
         st.markdown(f"#### {t['t2_lag_hdr']}")
-        lag_rows: List[List[str]] = []
+        lag_rows: list[list[str]] = []
         for p_lag in range(0, 6):
             res_p = adf_test_numpy(ols_res["spread"], lags=p_lag)
             lag_rows.append(
@@ -1445,7 +1444,7 @@ def main() -> None:
 
         st.markdown(f"#### {t['t3_perf_hdr'].format(tc=tc_bps)}")
 
-        def _fmt_perf_row(name: str, pdict: Dict[str, Any]) -> List[str]:
+        def _fmt_perf_row(name: str, pdict: dict[str, Any]) -> list[str]:
             wr_s = f"{pdict['win_rate'] * 100.0:.1f}%" if math.isfinite(pdict["win_rate"]) else "—"
             return [
                 name,
@@ -1602,7 +1601,7 @@ def main() -> None:
         st.markdown(f"#### {t['t3_acct_hdr']}")
         snap_indices = sorted(set([0, n_days // 4, n_days // 2, (3 * n_days) // 4, n_days - 1]))
         pos_map = {0: t["pos_flat"], 1: t["pos_long"], -1: t["pos_short"]}
-        acct_rows: List[List[str]] = []
+        acct_rows: list[list[str]] = []
         for idx in snap_indices:
             diff_val = (bt["cash"][idx] + bt["holdings"][idx]) - bt["equity"][idx]
             acct_rows.append(

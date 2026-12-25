@@ -14,7 +14,6 @@ if str(_REPO_ROOT) not in sys.path:
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 from mc_lab.stats_helpers import norm_cdf  # noqa: E402
 
-
 # =============================================================================
 # 1. Mathematical Core: Black-Scholes, Kemna-Vorst Asian, Analytical Barrier
 #    & Antithetic / Control-Variate / Brownian-Bridge Monte Carlo (Pure NumPy)
@@ -1482,7 +1481,7 @@ def main():
     bb_vals = []
     last_bar_res = None
 
-    for mult, h_val in zip(h_ratios, h_values):
+    for mult, h_val in zip(h_ratios, h_values, strict=True):
         res_h = price_barrier_call_mc(
             S0, K, h_val, T, r, sigma, m, n_lim_paths, barrier_type="up_and_out", seed=seed
         )

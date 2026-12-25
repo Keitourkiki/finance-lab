@@ -14,7 +14,6 @@ if str(_REPO_ROOT) not in sys.path:
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 from mc_lab.stats_helpers import norm_cdf, norm_pdf  # noqa: E402
 
-
 # =============================================================================
 # 1. Mathematical Core: One-Factor Gaussian Copula CDO Tranche Engine
 # =============================================================================
@@ -153,7 +152,7 @@ def _build_normal_quadrature(n_per_panel=44, panels=(-8.5, -3.0, 0.0, 3.0, 8.5))
     gx, gw = np.polynomial.legendre.leggauss(n_per_panel)
     nodes_list = []
     weights_list = []
-    for a, b in zip(panels[:-1], panels[1:]):
+    for a, b in zip(panels[:-1], panels[1:], strict=True):
         mid = 0.5 * (a + b)
         half = 0.5 * (b - a)
         m = mid + half * gx
@@ -1709,7 +1708,7 @@ def main():
             t["badge_pass"] if err_r0_sn < 1e-12 else t["badge_fail"],
         ],
     ]
-    for rv, ev_val, err_v in zip(rho_decay_grid, decay_eq_vals, decay_eq_errs):
+    for rv, ev_val, err_v in zip(rho_decay_grid, decay_eq_vals, decay_eq_errs, strict=True):
         c3_rows.append([
             t["lbl_c3_decay"].format(rho=rv),
             f"{ind_eq * 100.0:.6f}%",
@@ -1834,7 +1833,7 @@ def main():
                         and err_r0_sn < 1e-12
                         and all(
                             err_v < max(0.05, 5.0 * rv)
-                            for rv, err_v in zip(rho_decay_grid, decay_eq_errs)
+                            for rv, err_v in zip(rho_decay_grid, decay_eq_errs, strict=True)
                         )
                         and decay_mono_ok
                     ),

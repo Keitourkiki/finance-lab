@@ -8,7 +8,7 @@ Run with: streamlit run app.py
 import math
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any
 
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
@@ -21,13 +21,12 @@ if str(_REPO_ROOT) not in sys.path:
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
-
 # =============================================================================
 # 1. Bilingual Translation Dictionary (English & Chinese)
 #    Every key accessed via t[...] or pt[...] is defined in BOTH "en" and "zh".
 # =============================================================================
 
-TRANSLATIONS: Dict[str, Dict[str, str]] = {
+TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
         "app_title": "#24 · Kelly Criterion",
         "app_subtitle": (
@@ -555,7 +554,7 @@ def configure_matplotlib_fonts(lang: str) -> bool:
 # 3. Core Kelly Criterion Quantitative Engine (Pure NumPy + stdlib math)
 # =============================================================================
 
-def binary_kelly_analytic(p: float, b: float) -> Tuple[float, float]:
+def binary_kelly_analytic(p: float, b: float) -> tuple[float, float]:
     """Return (clamped f* >= 0, raw p - q/b) for a binary bet with win prob p and net odds b."""
     q = 1.0 - p
     raw = p - q / b
@@ -631,7 +630,7 @@ def normal_growth_rate(f: np.ndarray, mu: float, rf: float, sigma: float) -> np.
     return float(res) if f_arr.ndim == 0 else res
 
 
-def build_cov_matrix(vols: np.ndarray, rho12: float, rho13: float, rho23: float) -> Tuple[np.ndarray, np.ndarray, float]:
+def build_cov_matrix(vols: np.ndarray, rho12: float, rho13: float, rho23: float) -> tuple[np.ndarray, np.ndarray, float]:
     """Construct 3x3 correlation and covariance matrices; return (corr, cov, min_eig)."""
     corr = np.array(
         [
@@ -666,11 +665,11 @@ def multi_asset_growth_rate(f_vec: np.ndarray, mu_vec: np.ndarray, rf: float, co
 def simulate_binary_strategies(
     p: float,
     b: float,
-    fractions: Tuple[float, ...],
+    fractions: tuple[float, ...],
     n_paths: int,
     n_steps: int,
     seed: int,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Simulate binary bet wealth paths and drawdown stats using shared Bernoulli draws."""
     rng = np.random.default_rng(int(seed))
     n_strat = len(fractions)
@@ -696,7 +695,7 @@ def simulate_binary_strategies(
             sample_log_w[s_idx, step + 1] = log_w[s_idx, :n_sample]
             median_log_w[s_idx, step + 1] = float(np.median(log_w[s_idx]))
 
-    stats: List[Dict[str, Any]] = []
+    stats: list[dict[str, Any]] = []
     for s_idx, f_val in enumerate(fractions):
         g_paths = log_w[s_idx] / n_steps
         max_dd = 1.0 - np.exp(-max_dd_log[s_idx])
@@ -735,12 +734,12 @@ def simulate_normal_strategies(
     mu: float,
     rf: float,
     sigma: float,
-    fractions: Tuple[float, ...],
+    fractions: tuple[float, ...],
     horizon_yrs: float,
     steps_per_yr: int,
     n_paths: int,
     seed: int,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Simulate continuous-time Kelly wealth paths under shared Gaussian shocks."""
     rng = np.random.default_rng(int(seed))
     n_steps = max(20, int(round(horizon_yrs * steps_per_yr)))
@@ -769,7 +768,7 @@ def simulate_normal_strategies(
             sample_log_w[s_idx, step + 1] = log_w[s_idx, :n_sample]
             median_log_w[s_idx, step + 1] = float(np.median(log_w[s_idx]))
 
-    stats: List[Dict[str, Any]] = []
+    stats: list[dict[str, Any]] = []
     for s_idx, f_val in enumerate(fractions):
         g_paths = log_w[s_idx] / horizon_yrs
         max_dd = 1.0 - np.exp(-max_dd_log[s_idx])
@@ -803,15 +802,15 @@ def simulate_normal_strategies(
 
 @st.cache_data(show_spinner=False)
 def simulate_multi_asset_strategies(
-    mu_tuple: Tuple[float, ...],
+    mu_tuple: tuple[float, ...],
     rf: float,
-    cov_flat: Tuple[float, ...],
-    weight_vectors: Tuple[Tuple[float, ...], ...],
+    cov_flat: tuple[float, ...],
+    weight_vectors: tuple[tuple[float, ...], ...],
     horizon_yrs: float,
     steps_per_yr: int,
     n_paths: int,
     seed: int,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Simulate multi-asset portfolios using Cholesky-correlated Gaussian shocks."""
     rng = np.random.default_rng(int(seed))
     mu_vec = np.asarray(mu_tuple, dtype=float)
@@ -847,7 +846,7 @@ def simulate_multi_asset_strategies(
         median_log_w[:, step + 1] = np.median(log_w, axis=1)
 
     excess = mu_vec - rf
-    stats: List[Dict[str, Any]] = []
+    stats: list[dict[str, Any]] = []
     for i in range(n_strat):
         w_vec = w_mat[i]
         port_var = float(w_vec @ cov @ w_vec)
@@ -890,7 +889,7 @@ def run_verification_suite(
     rf: float,
     sigma: float,
     seed: int,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Independently audit all four required Kelly Criterion verification tests."""
     # Use user parameters when edge is strictly positive; else canonical positive edge
     raw_bin_edge = p * b - (1.0 - p)
@@ -943,7 +942,7 @@ def run_verification_suite(
 
     # Check 4: Kelly fraction -> 0 as edge -> 0
     edge_ladder = [0.20, 0.10, 0.05, 0.01, 0.001, 0.0001, 0.0]
-    edge_rows: List[Dict[str, float]] = []
+    edge_rows: list[dict[str, float]] = []
     for edge_val in edge_ladder:
         p_e = (1.0 + edge_val) / (1.0 + b_v)
         f_b_e, _ = binary_kelly_analytic(p_e, b_v)
@@ -1012,10 +1011,10 @@ def validate_inputs(
     sigma: float,
     n_paths: int,
     horizon_bets: int,
-    t: Dict[str, str],
-) -> List[str]:
+    t: dict[str, str],
+) -> list[str]:
     """Return localized validation errors (empty if valid)."""
-    errs: List[str] = []
+    errs: list[str] = []
     if p <= 0.01 or p >= 0.99:
         errs.append(t["val_p_range"])
     if b <= 0.0:
@@ -1027,7 +1026,7 @@ def validate_inputs(
     return errs
 
 
-def markdown_table(headers: List[str], rows: List[List[str]]) -> str:
+def markdown_table(headers: list[str], rows: list[list[str]]) -> str:
     """Build a clean Markdown table without pandas."""
     h_line = "| " + " | ".join(headers) + " |"
     s_line = "| " + " | ".join(["---"] * len(headers)) + " |"
@@ -1273,8 +1272,8 @@ def main() -> None:
         st.markdown(
             f"#### {t['t1_tbl_hdr'].format(seed=int(seed), paths=n_paths, steps=horizon_bets)}"
         )
-        bin_rows: List[List[str]] = []
-        for lbl, st_d in zip(bin_labels, bin_sim["stats"]):
+        bin_rows: list[list[str]] = []
+        for lbl, st_d in zip(bin_labels, bin_sim["stats"], strict=True):
             pct_max = (
                 f"{(st_d['g_ana'] / g_bin_star) * 100.0:.1f}%"
                 if g_bin_star > 1e-12
@@ -1340,7 +1339,7 @@ def main() -> None:
         with col_bp2:
             fig_bp2, ax_bp2 = plt.subplots(figsize=(6.2, 3.8))
             cols_s = ["#2ca02c", "#ff7f0e", "#d62728", "#9467bd"]
-            for s_idx, (col, lbl) in enumerate(zip(cols_s, bin_plabels)):
+            for s_idx, (col, lbl) in enumerate(zip(cols_s, bin_plabels, strict=True)):
                 med_curve = np.exp(np.clip(bin_sim["median_log_w"][s_idx], -50.0, 50.0))
                 ax_bp2.semilogy(steps_x, med_curve, color=col, lw=2.0, label=lbl)
             ax_bp2.axhline(1.0, color="#555555", ls=":", lw=1.0)
@@ -1375,7 +1374,7 @@ def main() -> None:
             ax_ng.plot(f_n_grid, g_n_grid, color="#1f77b4", lw=2.2, label=pt["plt_norm_g_curve"])
             ax_ng.axhline(rf * 100.0, color="#666666", ls="--", lw=1.1, label=f"r_f ({rf*100:.2f}%)")
             cols_s = ["#2ca02c", "#ff7f0e", "#d62728", "#9467bd"]
-            for fv, col, lbl in zip(norm_fracs, cols_s, norm_plabels):
+            for fv, col, lbl in zip(norm_fracs, cols_s, norm_plabels, strict=True):
                 gv = float(normal_growth_rate(fv, mu, rf, sigma)) * 100.0
                 ax_ng.scatter([fv], [gv], color=col, s=58, zorder=6, label=f"{lbl} ({fv:.2f}x)")
             ax_ng.set_title(pt["plt_norm_g_title"])
@@ -1409,8 +1408,8 @@ def main() -> None:
             f"#### {t['t2_tbl_hdr'].format(seed=int(seed), paths=n_paths, yrs=horizon_yrs)}"
         )
         ex_max = g_norm_star - rf
-        norm_rows: List[List[str]] = []
-        for lbl, st_d in zip(norm_labels, norm_sim["stats"]):
+        norm_rows: list[list[str]] = []
+        for lbl, st_d in zip(norm_labels, norm_sim["stats"], strict=True):
             pct_ex = (
                 f"{((st_d['g_ana'] - rf) / ex_max) * 100.0:.1f}%"
                 if ex_max > 1e-12
@@ -1469,7 +1468,7 @@ def main() -> None:
         ax_np1.grid(True, which="both", alpha=0.25)
         ax_np1.legend(fontsize=8.5)
 
-        for s_idx, (col, lbl) in enumerate(zip(cols_s, norm_plabels)):
+        for s_idx, (col, lbl) in enumerate(zip(cols_s, norm_plabels, strict=True)):
             med_c = np.exp(np.clip(norm_sim["median_log_w"][s_idx], -50.0, 50.0))
             ax_np2.semilogy(t_x, med_c, color=col, lw=2.0, label=lbl)
         ax_np2.axhline(1.0, color="#555555", ls=":", lw=1.0)
@@ -1527,7 +1526,7 @@ def main() -> None:
             f_ma_eq = np.full(3, 1.0 / 3.0, dtype=float)
 
             st.markdown(f"#### {t['t3_weights_hdr']}")
-            w_rows: List[List[str]] = []
+            w_rows: list[list[str]] = []
             for idx in range(3):
                 w_rows.append(
                     [
@@ -1589,8 +1588,8 @@ def main() -> None:
             )
 
             st.markdown(f"#### {t['t3_perf_hdr'].format(seed=int(seed))}")
-            perf_rows: List[List[str]] = []
-            for lbl, st_d in zip(ma_labels, ma_sim["stats"]):
+            perf_rows: list[list[str]] = []
+            for lbl, st_d in zip(ma_labels, ma_sim["stats"], strict=True):
                 perf_rows.append(
                     [
                         lbl,
@@ -1646,7 +1645,7 @@ def main() -> None:
                 fig_map, ax_map = plt.subplots(figsize=(6.2, 3.9))
                 t_ma = ma_sim["time_grid"]
                 ma_cols = ["#2ca02c", "#ff7f0e", "#d62728", "#9467bd", "#1f77b4"]
-                for i, (col, lbl) in enumerate(zip(ma_cols, ma_plabels)):
+                for i, (col, lbl) in enumerate(zip(ma_cols, ma_plabels, strict=True)):
                     curve = np.exp(np.clip(ma_sim["median_log_w"][i], -50.0, 50.0))
                     ax_map.semilogy(t_ma, curve, color=col, lw=2.0, label=lbl)
                 ax_map.axhline(1.0, color="#555555", ls=":", lw=1.0)

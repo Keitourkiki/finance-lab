@@ -15,7 +15,6 @@ from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # no
 from mc_lab.stats_helpers import norm_cdf as norm_cdf_scalar  # noqa: E402
 from mc_lab.stats_helpers import norm_cdf_array  # noqa: E402
 
-
 # =============================================================================
 # 1. Mathematical Core: Black-Scholes, SABR Smile, Pure-NumPy SVI Smoothing
 #    & Breeden-Litzenberger Risk-Neutral Density Extraction

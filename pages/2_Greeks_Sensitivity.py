@@ -1100,7 +1100,7 @@ def main():
     kpi_top[3].metric(t["max_abs_err"], f"{max_abs_err:.2e}")
 
     kpi_greeks = st.columns(5)
-    for col, gk in zip(kpi_greeks, GREEK_KEYS):
+    for col, gk in zip(kpi_greeks, GREEK_KEYS, strict=True):
         fmt = f"{analytic_disp[gk]:+.5f}" if gk in ("gamma", "theta") else f"{analytic_disp[gk]:+.4f}"
         col.metric(t["greek_names"][gk], fmt, units[gk])
 

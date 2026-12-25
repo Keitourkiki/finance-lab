@@ -16,7 +16,6 @@ from mc_lab.stats_helpers import (  # noqa: E402
     norm_pdf_array,
 )
 
-
 # =============================================================================
 # 1. Mathematical Core: Black-Scholes, Multi-Leg Portfolio & Piecewise Analytics
 # =============================================================================

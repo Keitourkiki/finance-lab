@@ -8,7 +8,7 @@ Run with: streamlit run app.py
 import math
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any
 
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
@@ -21,13 +21,12 @@ if str(_REPO_ROOT) not in sys.path:
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
-
 # =============================================================================
 # 1. Bilingual Translation Dictionary (English & Chinese)
 #    Every key accessed via t[...] or pt[...] is defined identically in BOTH.
 # =============================================================================
 
-TRANSLATIONS: Dict[str, Dict[str, str]] = {
+TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
         "app_title": "#26 · Real Options",
         "app_subtitle": (
@@ -644,7 +643,7 @@ def configure_matplotlib_fonts(lang: str) -> bool:
 
 def lattice_params(
     r: float, delta: float, sigma: float, maturity: float, n_steps: int
-) -> Tuple[float, float, float, float, float]:
+) -> tuple[float, float, float, float, float]:
     """Drift-centered recombining binomial lattice parameters (dt, u, d, p, disc).
 
     Guarantees 0 < p < 1 for all sigma >= 0 (including sigma -> 0) and exact martingale drift.
@@ -673,7 +672,7 @@ def value_deferral_lattice(
     maturity: float,
     n_steps: int,
     return_boundary: bool = False,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Value an American deferral (option to invest) via recombining binomial lattice."""
     dt, u, d, p, disc = lattice_params(r, delta, sigma, maturity, n_steps)
     drift = (r - delta - 0.5 * sigma * sigma) * dt
@@ -718,7 +717,7 @@ def value_deferral_lattice(
     exer_0 = v0 - capex
     exercise_now = (exer_0 >= cont_0 - 1e-10) and (exer_0 > 0.0)
 
-    res: Dict[str, Any] = {
+    res: dict[str, Any] = {
         "option_value": val_0,
         "continuation_0": cont_0,
         "exercise_0": exer_0,
@@ -809,7 +808,7 @@ def value_flexibility_lattice(
     allow_expand: bool = True,
     allow_abandon: bool = True,
     return_policy_grid: bool = False,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Value incremental managerial flexibility F (Expansion, Abandonment, or Combined).
 
     Exact identity: Total Flexible Project PV = V0 + F0 for any cash-flow yield delta >= 0.
@@ -826,9 +825,9 @@ def value_flexibility_lattice(
     if allow_abandon:
         f_vals = np.maximum(f_vals, salvage - v_n)
 
-    policy_t: List[float] = []
-    policy_v: List[float] = []
-    policy_code: List[int] = []  # -1 = abandon, 0 = continue, +1 = expand
+    policy_t: list[float] = []
+    policy_v: list[float] = []
+    policy_code: list[int] = []  # -1 = abandon, 0 = continue, +1 = expand
 
     stride = max(1, n_steps // 35)
     cont_0 = 0.0
@@ -866,7 +865,7 @@ def value_flexibility_lattice(
                 policy_v.append(float(v_i[idx_n]))
                 policy_code.append(int(codes[idx_n]))
 
-    res: Dict[str, Any] = {
+    res: dict[str, Any] = {
         "flex_value": float(f_vals[0]),
         "total_pv": v0 + float(f_vals[0]),
         "continuation_0": cont_0,
@@ -934,19 +933,19 @@ def build_coarse_deferral_tree(
     sigma: float,
     maturity: float,
     n_vis: int,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Build full node arrays for a compact coarse lattice visual (n_vis <= 8)."""
     dt, u, d, p, disc = lattice_params(r, delta, sigma, maturity, n_vis)
     drift = (r - delta - 0.5 * sigma * sigma) * dt
     step = sigma * math.sqrt(dt)
 
-    v_nodes: List[np.ndarray] = []
+    v_nodes: list[np.ndarray] = []
     for i in range(n_vis + 1):
         j_i = np.arange(i + 1, dtype=float)
         v_nodes.append(v0 * np.exp(i * drift + (2.0 * j_i - i) * step))
 
-    opt_nodes: List[np.ndarray] = [np.zeros(i + 1, dtype=float) for i in range(n_vis + 1)]
-    ex_flags: List[np.ndarray] = [np.zeros(i + 1, dtype=bool) for i in range(n_vis + 1)]
+    opt_nodes: list[np.ndarray] = [np.zeros(i + 1, dtype=float) for i in range(n_vis + 1)]
+    ex_flags: list[np.ndarray] = [np.zeros(i + 1, dtype=bool) for i in range(n_vis + 1)]
 
     opt_nodes[n_vis] = np.maximum(v_nodes[n_vis] - capex, 0.0)
     ex_flags[n_vis] = (v_nodes[n_vis] - capex) > 0.0
@@ -970,7 +969,7 @@ def simulate_project_paths(
     n_steps: int,
     n_paths: int,
     seed: int,
-) -> Tuple[np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray]:
     """Seed-fixed risk-neutral GBM project value sample trajectories."""
     rng = np.random.default_rng(int(seed))
     dt = maturity / float(n_steps)
@@ -1001,7 +1000,7 @@ def run_verification_suite(
     exp_mult: float,
     exp_cost: float,
     salvage: float,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Independently run all four required Lab V verification audits."""
     static_npv = v0 - capex
     static_rule = max(static_npv, 0.0)
@@ -1020,7 +1019,7 @@ def run_verification_suite(
     npv_s = v_s - capex
 
     sig_ladder = [0.30, 0.15, 0.05, 0.01, 0.001, 1e-5]
-    sig_rows: List[Dict[str, Any]] = []
+    sig_rows: list[dict[str, Any]] = []
     for sg in sig_ladder:
         res_sg = value_deferral_lattice(v_s, capex, r, d_s, sg, maturity, max(120, n_steps))
         sig_rows.append(
@@ -1044,7 +1043,7 @@ def run_verification_suite(
     )["flex_value"]
 
     n_ladder = [25, 26, 50, 100, 200, 400, 401]
-    conv_rows: List[Dict[str, float]] = []
+    conv_rows: list[dict[str, float]] = []
     for nk in n_ladder:
         dv = value_deferral_lattice(v0, capex, r, delta, sigma, maturity, nk)["option_value"]
         fv = value_flexibility_lattice(
@@ -1090,10 +1089,10 @@ def validate_inputs(
     exp_cost: float,
     salvage: float,
     n_steps: int,
-    t: Dict[str, str],
-) -> List[str]:
+    t: dict[str, str],
+) -> list[str]:
     """Return localized validation errors (empty if all inputs are valid)."""
-    errs: List[str] = []
+    errs: list[str] = []
     if v0 <= 0.0:
         errs.append(t["val_v0_pos"])
     if capex <= 0.0:
@@ -1115,7 +1114,7 @@ def validate_inputs(
     return errs
 
 
-def markdown_table(headers: List[str], rows: List[List[str]]) -> str:
+def markdown_table(headers: list[str], rows: list[list[str]]) -> str:
     """Render a clean Markdown table without pandas."""
     h_line = "| " + " | ".join(headers) + " |"
     s_line = "| " + " | ".join(["---"] * len(headers)) + " |"
@@ -1529,7 +1528,7 @@ def main() -> None:
             bar_cols = ["#7f7f7f", "#2ca02c", "#ff7f0e", "#d62728", "#1f77b4"]
             bars = ax_f2.bar(np.arange(len(bar_vals)), bar_vals, color=bar_cols, width=0.58)
             ax_f2.axhline(0.0, color="#333333", lw=1.0)
-            for rect, val in zip(bars, bar_vals):
+            for rect, val in zip(bars, bar_vals, strict=True):
                 y_pos = val + (1.0 if val >= 0.0 else -1.5)
                 ax_f2.text(
                     rect.get_x() + rect.get_width() / 2.0,

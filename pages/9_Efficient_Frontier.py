@@ -12,7 +12,6 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
-
 # =============================================================================
 # 1. Mathematical Core: Markowitz Mean-Variance Engine (Pure NumPy, No SciPy)
 # =============================================================================

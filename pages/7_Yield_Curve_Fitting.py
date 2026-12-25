@@ -12,7 +12,6 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
-
 # =============================================================================
 # 1. Mathematical Core: Nelson-Siegel Model & Pure-NumPy Variable Projection Fit
 # =============================================================================
@@ -757,7 +756,7 @@ def init_session_state():
             st.session_state[key] = val
 
     if "tenors_initialized" not in st.session_state:
-        for idx, (mat, y_pct) in enumerate(zip(STANDARD_TENORS, PRESET_YIELDS_PCT["normal"])):
+        for idx, (mat, y_pct) in enumerate(zip(STANDARD_TENORS, PRESET_YIELDS_PCT["normal"], strict=True)):
             st.session_state[f"tenor_t_{idx}"] = float(mat)
             st.session_state[f"tenor_y_{idx}"] = float(y_pct)
         st.session_state["tenors_initialized"] = True
@@ -776,7 +775,7 @@ def cb_apply_preset(preset_key):
     else:
         yields_pct = PRESET_YIELDS_PCT[preset_key]
 
-    for idx, (mat, y_pct) in enumerate(zip(STANDARD_TENORS, yields_pct)):
+    for idx, (mat, y_pct) in enumerate(zip(STANDARD_TENORS, yields_pct, strict=True)):
         st.session_state[f"tenor_t_{idx}"] = float(mat)
         st.session_state[f"tenor_y_{idx}"] = float(y_pct)
     st.session_state["active_preset"] = preset_key
@@ -932,7 +931,7 @@ def main():
 
     # Sort by maturity for clean plots and tables; count distinct positive tenors
     paired = sorted(
-        [(m, y, STANDARD_TENOR_LABELS[i]) for i, (m, y) in enumerate(zip(raw_tenors, raw_yields_pct))],
+        [(m, y, STANDARD_TENOR_LABELS[i]) for i, (m, y) in enumerate(zip(raw_tenors, raw_yields_pct, strict=True))],
         key=lambda item: item[0],
     )
     distinct_positive = {round(m, 6) for m, _, _ in paired if m > 0.0}
