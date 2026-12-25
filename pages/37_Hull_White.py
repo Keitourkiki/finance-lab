@@ -5,6 +5,15 @@ import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
 
+import sys
+from pathlib import Path
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.stats_helpers import norm_cdf  # noqa: E402
+
 SEED = 42
 
 # Configure Matplotlib fonts with graceful CJK fallback
@@ -496,11 +505,6 @@ CURVE_PRESETS: Dict[str, Tuple[float, float, float, float]] = {
 # ==============================================================================
 # Core Mathematics: Nelson-Siegel Initial Curve
 # ==============================================================================
-def norm_cdf(x: float) -> float:
-    """Standard normal cumulative distribution function using stdlib math.erf."""
-    return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
-
-
 def ns_forward(t: np.ndarray, beta0: float, beta1: float, beta2: float, tau: float) -> np.ndarray:
     """Instantaneous forward rate f^M(0, t) for Nelson-Siegel curve."""
     t_arr = np.asarray(t, dtype=float)

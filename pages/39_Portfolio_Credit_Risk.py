@@ -5,6 +5,15 @@ import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
 
+import sys
+from pathlib import Path
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.stats_helpers import norm_cdf, norm_pdf  # noqa: E402
+
 
 # =============================================================================
 # Configuration & Constants
@@ -576,16 +585,6 @@ TEXTS = {
 
 SQRT_2 = math.sqrt(2.0)
 INV_SQRT_2PI = 1.0 / math.sqrt(2.0 * math.pi)
-
-
-def norm_pdf(x: float) -> float:
-    """Standard normal probability density function."""
-    return INV_SQRT_2PI * math.exp(-0.5 * x * x)
-
-
-def norm_cdf(x: float) -> float:
-    """Standard normal cumulative distribution function using stdlib math.erf."""
-    return 0.5 * (1.0 + math.erf(x / SQRT_2))
 
 
 def norm_ppf(p: float) -> float:

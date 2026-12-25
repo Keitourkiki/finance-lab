@@ -20,6 +20,8 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
+from mc_lab.stats_helpers import norm_cdf as norm_cdf_scalar  # noqa: E402
+from mc_lab.stats_helpers import norm_cdf_array  # noqa: E402
 
 
 # =============================================================================
@@ -512,11 +514,6 @@ def configure_matplotlib_fonts(lang: str) -> bool:
 # 3. Core Black-Scholes, OBPI & CPPI Engine (Pure NumPy + stdlib math)
 # =============================================================================
 
-def norm_cdf_scalar(x: float) -> float:
-    """Exact scalar standard normal CDF via stdlib math.erf (no SciPy)."""
-    return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
-
-
 def bs_call_put_scalar(
     spot: float,
     strike: float,
@@ -555,9 +552,8 @@ def bs_put_array(
     vol_sqrt_t = sigma * math.sqrt(tau)
     d1 = (np.log(np.maximum(s_arr, 1e-15) / max(strike, 1e-15)) + (rate + 0.5 * sigma * sigma) * tau) / vol_sqrt_t
     d2 = d1 - vol_sqrt_t
-    inv_s2 = 1.0 / math.sqrt(2.0)
-    nd2 = np.array([0.5 * (1.0 + math.erf(-v * inv_s2)) for v in d2], dtype=float)
-    nd1 = np.array([0.5 * (1.0 + math.erf(-v * inv_s2)) for v in d1], dtype=float)
+    nd2 = norm_cdf_array(-d2)
+    nd1 = norm_cdf_array(-d1)
     return np.maximum(disc_k * nd2 - s_arr * nd1, 0.0)
 
 

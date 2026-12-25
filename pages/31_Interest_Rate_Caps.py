@@ -13,6 +13,16 @@ import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
 
+import sys
+from pathlib import Path
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.stats_helpers import norm_cdf_array as norm_cdf  # noqa: E402
+from mc_lab.stats_helpers import norm_pdf_array as norm_pdf  # noqa: E402
+
 
 # =============================================================================
 # 1. Bilingual Translation Dictionary (English & Chinese)
@@ -613,21 +623,6 @@ def configure_matplotlib_fonts(lang: str) -> bool:
 # =============================================================================
 # 3. Core Nelson-Siegel, Black-76 Cap/Floor & Calibration Engine (Pure NumPy)
 # =============================================================================
-
-def norm_cdf(x: np.ndarray) -> np.ndarray:
-    """Exact standard normal CDF via stdlib math.erf (no SciPy)."""
-    arr = np.asarray(x, dtype=float)
-    inv_s2 = 1.0 / math.sqrt(2.0)
-    flat = arr.ravel()
-    res = np.array([0.5 * (1.0 + math.erf(v * inv_s2)) for v in flat], dtype=float)
-    return res.reshape(arr.shape)
-
-
-def norm_pdf(x: np.ndarray) -> np.ndarray:
-    """Standard normal probability density function."""
-    arr = np.asarray(x, dtype=float)
-    return np.exp(-0.5 * arr * arr) / math.sqrt(2.0 * math.pi)
-
 
 def nelson_siegel_zero_rate(
     t: np.ndarray,

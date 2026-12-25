@@ -12,6 +12,8 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
+from mc_lab.stats_helpers import norm_cdf as norm_cdf_scalar  # noqa: E402
+from mc_lab.stats_helpers import norm_cdf_array  # noqa: E402
 
 
 # =============================================================================
@@ -65,25 +67,6 @@ PRESETS = {
         "noise_bps": 15.0,
     },
 }
-
-
-def norm_cdf_scalar(x):
-    """High-precision standard normal CDF via stdlib math.erfc (no SciPy)."""
-    return 0.5 * math.erfc(-float(x) / SQRT_2)
-
-
-def norm_cdf_array(x):
-    """Vectorized standard normal CDF via stdlib math.erfc."""
-    arr = np.asarray(x, dtype=np.float64)
-    if arr.ndim == 0:
-        return norm_cdf_scalar(float(arr))
-    flat = arr.ravel()
-    out = np.fromiter(
-        (0.5 * math.erfc(-float(v) / SQRT_2) for v in flat),
-        dtype=np.float64,
-        count=flat.size,
-    )
-    return out.reshape(arr.shape)
 
 
 def bs_call_price(S0, K, T, r, sigma):
