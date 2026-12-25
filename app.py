@@ -8,10 +8,11 @@ maps them to canonical bilingual titles and topic categories.
 
 from __future__ import annotations
 
+import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-import re
-from typing import Any, Sequence
+from typing import Any
 
 try:
     import streamlit as st
@@ -382,7 +383,7 @@ def _render_lab_card(st_mod: Any, lab: LabEntry, lang: str) -> None:
 
     with st_mod.container(border=True):
         if hasattr(st_mod, "page_link"):
-            st_mod.page_link(lab.rel_path, label=open_label, icon=icon, use_container_width=True)
+            st_mod.page_link(lab.rel_path, label=open_label, icon=icon, width="stretch")
         else:
             st_mod.markdown(f"**{icon} {open_label}**")
         st_mod.caption(f"`{lab.filename}`")

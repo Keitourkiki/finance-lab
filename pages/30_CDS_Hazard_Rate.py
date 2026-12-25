@@ -676,10 +676,10 @@ def bootstrap_hazard_curve(
     repricing_rows: List[Dict[str, float]] = []
 
     prev_t = 0.0
-    for idx, (tk, s_mkt) in enumerate(zip(tenors, par_spreads)):
+    for _idx, (tk, s_mkt) in enumerate(zip(tenors, par_spreads, strict=True)):
         cur_tenors = tuple(solved_tenors + [tk])
 
-        def objective(lam_try: float) -> float:
+        def objective(lam_try: float, tk=tk, cur_tenors=cur_tenors, s_mkt=s_mkt) -> float:
             cur_lams = tuple(solved_lambdas + [lam_try])
             legs = cds_legs_unit(tk, cur_tenors, cur_lams, r, recovery, freq)
             return legs["prot_pv"] - s_mkt * legs["rpv01"]

@@ -1,4 +1,3 @@
-import math
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
@@ -945,11 +944,11 @@ def main():
     # Quick Bond Presets
     st.sidebar.caption(t["presets_label"])
     bp1, bp2 = st.sidebar.columns(2)
-    bp1.button(t["preset_par"], on_click=apply_bond_preset, args=(1000.0, 5.0, 10, 5.0, 2), use_container_width=True)
-    bp2.button(t["preset_disc"], on_click=apply_bond_preset, args=(1000.0, 5.0, 10, 6.0, 2), use_container_width=True)
+    bp1.button(t["preset_par"], on_click=apply_bond_preset, args=(1000.0, 5.0, 10, 5.0, 2), width="stretch")
+    bp2.button(t["preset_disc"], on_click=apply_bond_preset, args=(1000.0, 5.0, 10, 6.0, 2), width="stretch")
     bp3, bp4 = st.sidebar.columns(2)
-    bp3.button(t["preset_zero"], on_click=apply_bond_preset, args=(1000.0, 0.0, 10, 5.0, 2), use_container_width=True)
-    bp4.button(t["preset_long"], on_click=apply_bond_preset, args=(1000.0, 4.5, 30, 5.5, 2), use_container_width=True)
+    bp3.button(t["preset_zero"], on_click=apply_bond_preset, args=(1000.0, 0.0, 10, 5.0, 2), width="stretch")
+    bp4.button(t["preset_long"], on_click=apply_bond_preset, args=(1000.0, 4.5, 30, 5.5, 2), width="stretch")
 
     st.sidebar.divider()
 
@@ -988,7 +987,7 @@ def main():
         t["sync_yc_btn"].format(y=interp_y_pct),
         on_click=sync_ytm_to_curve,
         args=(interp_y_pct,),
-        use_container_width=True,
+        width="stretch",
     )
 
     # Core Computations
@@ -1209,10 +1208,10 @@ def main():
 
         st.caption(t["yc_presets_label"])
         ycp = st.columns(4)
-        ycp[0].button(t["yc_normal"], on_click=apply_yc_preset, args=([3.60, 3.85, 4.15, 4.50, 4.85],), use_container_width=True)
-        ycp[1].button(t["yc_inverted"], on_click=apply_yc_preset, args=([5.15, 4.75, 4.20, 4.05, 4.25],), use_container_width=True)
-        ycp[2].button(t["yc_flat"], on_click=apply_yc_preset, args=([4.25, 4.25, 4.25, 4.25, 4.25],), use_container_width=True)
-        ycp[3].button(t["yc_humped"], on_click=apply_yc_preset, args=([3.80, 4.65, 4.90, 4.45, 4.30],), use_container_width=True)
+        ycp[0].button(t["yc_normal"], on_click=apply_yc_preset, args=([3.60, 3.85, 4.15, 4.50, 4.85],), width="stretch")
+        ycp[1].button(t["yc_inverted"], on_click=apply_yc_preset, args=([5.15, 4.75, 4.20, 4.05, 4.25],), width="stretch")
+        ycp[2].button(t["yc_flat"], on_click=apply_yc_preset, args=([4.25, 4.25, 4.25, 4.25, 4.25],), width="stretch")
+        ycp[3].button(t["yc_humped"], on_click=apply_yc_preset, args=([3.80, 4.65, 4.90, 4.45, 4.30],), width="stretch")
 
         st.markdown(f"**{t['yc_knots_header']}**")
         kcols = st.columns(len(YC_TENORS))

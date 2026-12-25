@@ -1674,7 +1674,7 @@ def main() -> None:
             alpha=alpha,
             t=t,
         )
-        st.pyplot(fig_loss, use_container_width=True)
+        st.pyplot(fig_loss, width="stretch")
         plt.close(fig_loss)
 
         st.subheader(t["summary_table_title"])
@@ -1794,7 +1794,7 @@ def main() -> None:
             es_contrib=main_sim["bond_es_contrib"],
             t=t,
         )
-        st.pyplot(fig_contrib, use_container_width=True)
+        st.pyplot(fig_contrib, width="stretch")
         plt.close(fig_contrib)
 
         st.subheader(t["reval_header"])
@@ -1840,7 +1840,7 @@ def main() -> None:
             n_sims=n_sims,
             t=t,
         )
-        st.pyplot(fig_thresh, use_container_width=True)
+        st.pyplot(fig_thresh, width="stretch")
         plt.close(fig_thresh)
 
         if len(portfolio_tuple) >= 2:
@@ -1853,7 +1853,7 @@ def main() -> None:
                 rho=rho,
                 t=t,
             )
-            st.pyplot(fig_scat, use_container_width=False)
+            st.pyplot(fig_scat, width="content")
             plt.close(fig_scat)
             st.caption(t["scatter_note"])
 
@@ -1885,7 +1885,7 @@ def main() -> None:
                 alpha=alpha,
                 t=t,
             )
-            st.pyplot(fig_corr, use_container_width=True)
+            st.pyplot(fig_corr, width="stretch")
             plt.close(fig_corr)
 
             st.subheader(t["corr_table_title"])

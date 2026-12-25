@@ -413,7 +413,7 @@ def test_rnd_integral_and_forward(rnd):
     assert dens["mean"] == pytest.approx(forward, abs=0.5)
     assert dens["min_pdf"] >= 0
     repriced = rnd.reprice_options_from_rnd(strikes, dens, 1.0, 0.05)
-    calls = np.array([rnd.bs_call_price(100, k, 1.0, 0.05, iv) for k, iv in zip(strikes, ivs)])
+    calls = np.array([rnd.bs_call_price(100, k, 1.0, 0.05, iv) for k, iv in zip(strikes, ivs, strict=True)])
     rep = np.asarray(repriced["call_prices"] if isinstance(repriced, dict) else repriced)
     if rep.ndim == 2:
         rep = rep[0]
@@ -564,7 +564,6 @@ def cppi():
 
 
 def test_cppi_floor(cppi):
-    import math as _m
     paths = cppi.simulate_asset_paths(100.0, 0.05, 0.20, 1.0, 2000, 252, 42)
     res = cppi.run_cppi_on_paths(paths["s_paths"], 100.0, 90.0, 0.02, 1.0, 4.0)
     w_term = np.asarray(res["w_term"])

@@ -14,10 +14,10 @@ Verifies:
 
 from __future__ import annotations
 
-from pathlib import Path
 import re
 import sys
 import unittest
+from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PAGES_DIR = REPO_ROOT / "pages"
@@ -27,7 +27,6 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 import app  # noqa: E402
-
 
 BANNED_README_PHRASES_EN = (
     "no longer maintained",

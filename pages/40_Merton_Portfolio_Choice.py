@@ -549,7 +549,6 @@ def simulate_policy_paths(
 
     log_ratios = log_w[:, -1] - log_w0
     log_growth_paths = log_ratios / horizon_f
-    w_final = w_paths[:, -1]
 
     quantiles = np.percentile(w_paths, [10.0, 25.0, 50.0, 75.0, 90.0], axis=0)
     mean_path = np.mean(w_paths, axis=0)
@@ -1327,7 +1326,7 @@ def main() -> None:
             log_scale=log_scale,
             t=t,
         )
-        st.pyplot(fig_wealth, use_container_width=True)
+        st.pyplot(fig_wealth, width="stretch")
         plt.close(fig_wealth)
 
         st.subheader(t["comp_table_title"].format(T=horizon, n_paths=n_paths))
@@ -1382,7 +1381,7 @@ def main() -> None:
             g_exact=g_exact,
             t=t,
         )
-        st.pyplot(fig_dist, use_container_width=True)
+        st.pyplot(fig_dist, width="stretch")
         plt.close(fig_dist)
 
         with st.expander(t["dist_insight_title"], expanded=True):
@@ -1406,7 +1405,7 @@ def main() -> None:
             pi_kelly=pi_kelly,
             t=t,
         )
-        st.pyplot(fig_gamma, use_container_width=True)
+        st.pyplot(fig_gamma, width="stretch")
         plt.close(fig_gamma)
 
         st.markdown("---")
@@ -1420,7 +1419,7 @@ def main() -> None:
             policies=policies,
             t=t,
         )
-        st.pyplot(fig_para, use_container_width=True)
+        st.pyplot(fig_para, width="stretch")
         plt.close(fig_para)
 
     # -------------------------------------------------------------------------
@@ -1429,7 +1428,7 @@ def main() -> None:
     with tab4:
         st.subheader(t["formulas_header"])
         fig_sens = plot_parameter_sensitivity(mu=mu, r=r, sigma=sigma, rho=rho, t=t)
-        st.pyplot(fig_sens, use_container_width=True)
+        st.pyplot(fig_sens, width="stretch")
         plt.close(fig_sens)
 
         st.subheader(t["formulas_table_title"])

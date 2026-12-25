@@ -1,5 +1,4 @@
 import math
-import matplotlib
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
@@ -848,7 +847,7 @@ def plot_greeks_grid(
     strike_color = "#e67e22"
     atm_color = "#95a5a6"
 
-    for idx, (ax, (key, title, y_unit, y_vals, curr_y, atm_vals)) in enumerate(zip(axes.ravel(), panels)):
+    for idx, (ax, (_key, title, y_unit, y_vals, curr_y, atm_vals)) in enumerate(zip(axes.ravel(), panels, strict=True)):
         ax.set_facecolor("#fafbfd")
         if atm_vals is not None:
             ax.plot(
@@ -1002,26 +1001,26 @@ def main():
         t["preset_atm"],
         on_click=apply_preset,
         args=("call", 100.0, 100.0, 1.00, 5.0, 20.0),
-        use_container_width=True,
+        width="stretch",
     )
     pcol2.button(
         t["preset_near"],
         on_click=apply_preset,
         args=("call", 100.0, 100.0, 0.05, 5.0, 20.0),
-        use_container_width=True,
+        width="stretch",
     )
     pcol3, pcol4 = st.sidebar.columns(2)
     pcol3.button(
         t["preset_itm"],
         on_click=apply_preset,
         args=("put", 80.0, 110.0, 1.00, 5.0, 20.0),
-        use_container_width=True,
+        width="stretch",
     )
     pcol4.button(
         t["preset_highvol"],
         on_click=apply_preset,
         args=("call", 85.0, 105.0, 0.50, 4.0, 55.0),
-        use_container_width=True,
+        width="stretch",
     )
 
     st.sidebar.divider()

@@ -253,7 +253,7 @@ def main() -> None:
                 label,
                 key=f"preset_{preset['id']}",
                 help=desc,
-                use_container_width=True,
+                width="stretch",
                 on_click=_apply_preset,
                 args=(preset["params"],),
             )
@@ -496,7 +496,7 @@ def main() -> None:
     feedback = st.session_state.get("feedback", [])
     if feedback:
         df = pd.DataFrame(feedback)
-        st.dataframe(df, use_container_width=True)
+        st.dataframe(df, width="stretch")
         buffer = io.StringIO()
         df.to_csv(buffer, index=False)
         st.download_button(

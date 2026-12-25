@@ -20,9 +20,9 @@ Verifies:
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import sys
 import unittest
+from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -36,7 +36,7 @@ from mc_lab import lab_chrome  # noqa: E402
 
 
 class _DummyContext:
-    def __enter__(self) -> "_DummyContext":
+    def __enter__(self) -> _DummyContext:
         return self
 
     def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> bool:
@@ -199,7 +199,7 @@ class TestReplacementManifest(unittest.TestCase):
         seen_numbers: set[int] = set()
         seen_filenames: set[str] = set()
 
-        for item, reg in zip(labs, lab_chrome.LAB_REGISTRY):
+        for item, reg in zip(labs, lab_chrome.LAB_REGISTRY, strict=True):
             self.assertEqual(item["number"], reg.number)
             self.assertEqual(item["badge"], reg.badge)
             self.assertEqual(item["filename"], reg.filename)

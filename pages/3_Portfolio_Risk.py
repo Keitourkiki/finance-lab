@@ -1067,13 +1067,13 @@ def main():
         t["preset_6040"],
         on_click=apply_preset,
         args=(2, [60, 40], [8.0, 3.5], [18.0, 6.0], {(0, 1): 0.15}, 1.0),
-        use_container_width=True,
+        width="stretch",
     )
     pc2.button(
         t["preset_bal3"],
         on_click=apply_preset,
         args=(3, [50, 35, 15], [8.0, 3.5, 4.5], [18.0, 6.0, 15.0], {(0, 1): 0.10, (0, 2): 0.05, (1, 2): 0.20}, 1.0),
-        use_container_width=True,
+        width="stretch",
     )
     pc3, pc4 = st.sidebar.columns(2)
     pc3.button(
@@ -1087,13 +1087,13 @@ def main():
             {(0, 1): 0.10, (0, 2): 0.05, (0, 3): 0.55, (1, 2): 0.20, (1, 3): 0.25, (2, 3): 0.10},
             1.0,
         ),
-        use_container_width=True,
+        width="stretch",
     )
     pc4.button(
         t["preset_highcorr"],
         on_click=apply_preset,
         args=(3, [34, 33, 33], [11.0, 10.0, 12.0], [28.0, 25.0, 30.0], {(0, 1): 0.85, (0, 2): 0.80, (1, 2): 0.82}, 1.0),
-        use_container_width=True,
+        width="stretch",
     )
 
     st.sidebar.divider()

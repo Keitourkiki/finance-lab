@@ -1227,7 +1227,7 @@ def main() -> None:
             ax_bg.plot(f_grid, g_grid, color="#1f77b4", lw=2.2, label=pt["plt_bin_g_curve"])
             ax_bg.axhline(0.0, color="#666666", ls="--", lw=1.1, label=pt["plt_bin_g_zero"])
             marker_cols = ["#2ca02c", "#ff7f0e", "#d62728", "#9467bd"]
-            for s_idx, (fv, col, lbl) in enumerate(zip(bin_fracs, marker_cols, bin_plabels)):
+            for _s_idx, (fv, col, lbl) in enumerate(zip(bin_fracs, marker_cols, bin_plabels, strict=True)):
                 if fv <= f_max_plot:
                     gv = float(binary_growth_rate(fv, p, b)) * 100.0
                     ax_bg.scatter([fv], [gv], color=col, s=58, zorder=6, label=f"{lbl} ({fv*100:.1f}%)")
