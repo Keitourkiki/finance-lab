@@ -16,6 +16,7 @@ from mc_lab.stats_helpers import norm_cdf as _norm_cdf_scalar  # noqa: E402
 from mc_lab.stats_helpers import (  # noqa: E402
     norm_cdf_array,
     norm_pdf_array,
+    norm_ppf,  # noqa: E402
 )
 from mc_lab.stats_helpers import norm_pdf as _norm_pdf_scalar  # noqa: E402
 
@@ -54,26 +55,12 @@ PAIR_DEFAULT_CORRS = {
 }
 
 
-
-
 def norm_pdf(x):
     return norm_pdf_array(x) if isinstance(x, np.ndarray) else _norm_pdf_scalar(x)
 
 
 def norm_cdf(x):
     return norm_cdf_array(x) if isinstance(x, np.ndarray) else _norm_cdf_scalar(x)
-
-
-def norm_ppf(p):
-    """Exact standard normal quantile via bisection on norm_cdf (float64 precision)."""
-    lo, hi = -10.0, 10.0
-    for _ in range(64):
-        mid = 0.5 * (lo + hi)
-        if norm_cdf(mid) < p:
-            lo = mid
-        else:
-            hi = mid
-    return 0.5 * (lo + hi)
 
 
 Z_95 = norm_ppf(0.95)

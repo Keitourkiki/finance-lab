@@ -1,15 +1,23 @@
 """Canonical standard-normal and Black-Scholes reference helpers (stdlib-first).
 
 Designed as a shared replacement for duplicated scalar and array normal
-CDF/PDF and Black-Scholes helpers across Finance Lab pages.
+PDF/CDF/SF/PPF and Black-Scholes helpers across Finance Lab pages.
 
-- All scalar functions (``norm_pdf``, ``norm_cdf``, ``bs_d1_d2``, ``bs_price``,
-  ``bs_call_price``, ``bs_put_price``, ``bs_greeks``) rely strictly on the
-  Python standard library (``math.erf`` / ``math.exp``) with zero required
+- All scalar functions (``norm_pdf``, ``norm_cdf``, ``norm_sf``, ``norm_ppf``,
+  ``bs_d1_d2``, ``bs_price``, ``bs_call_price``, ``bs_put_price``,
+  ``bs_greeks``) rely strictly on the Python standard library (``math.erf``,
+  ``math.erfc``, ``math.exp``, ``statistics.NormalDist``) with zero required
   third-party dependencies.
-- Array variants (``norm_pdf_array``, ``norm_cdf_array``) use NumPy when
-  available (returning shape-preserving ``np.ndarray`` of ``float64``) and
-  degrade cleanly to nested Python ``list[float]`` when NumPy is absent.
+- ``norm_sf`` uses ``0.5 * math.erfc(x / sqrt(2))`` directly to preserve full
+  right-tail accuracy without catastrophic cancellation in ``1 - norm_cdf(x)``.
+- ``norm_ppf`` uses Python's stdlib Wichura AS241 implementation
+  (``statistics.NormalDist().inv_cdf``) for full IEEE 754 float64 precision
+  (matching Acklam to ``<= 1e-8`` and SciPy ``norm.ppf`` to ``<= 3e-15``) with
+  standard endpoint semantics ``0.0 -> -inf``, ``1.0 -> +inf``, ``nan -> nan``.
+- Array variants (``norm_pdf_array``, ``norm_cdf_array``, ``norm_sf_array``,
+  ``norm_ppf_array``) use NumPy when available (returning shape-preserving
+  ``np.ndarray`` of ``float64``) and degrade cleanly to nested Python
+  ``list[float]`` when NumPy is absent.
 
 Reference benchmark (``S=100, K=100, T=1.0, r=0.05, sigma=0.20, q=0.0``):
 - European Call price: ``10.4506`` (``10.450583572185565``)
@@ -22,6 +30,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from statistics import NormalDist
 from typing import Any
 
 try:
@@ -31,6 +40,7 @@ except ModuleNotFoundError:  # Keeps mc_lab.stats_helpers stdlib-only at import 
 
 _SQRT_2 = math.sqrt(2.0)
 _INV_SQRT_2PI = 1.0 / math.sqrt(2.0 * math.pi)
+_STD_NORMAL = NormalDist(0.0, 1.0)
 
 
 @dataclass(frozen=True)
@@ -62,6 +72,35 @@ def norm_pdf(x: float) -> float:
 def norm_cdf(x: float) -> float:
     """Standard normal cumulative distribution function ``Phi(x)`` via ``math.erf``."""
     return 0.5 * (1.0 + math.erf(float(x) / _SQRT_2))
+
+
+def norm_sf(x: float) -> float:
+    """Standard normal survival function ``1 - Phi(x) = 0.5 * erfc(x / sqrt(2))``.
+
+    Uses ``math.erfc`` directly so deep right-tail probabilities (e.g. ``x > 8``)
+    avoid catastrophic cancellation and remain accurate down to ``~1e-308``.
+    """
+    return 0.5 * math.erfc(float(x) / _SQRT_2)
+
+
+def norm_ppf(p: float) -> float:
+    """Standard normal inverse CDF (quantile function) ``Phi^{-1}(p)``.
+
+    Uses Python stdlib ``statistics.NormalDist().inv_cdf`` (Wichura AS241) for
+    full float64 precision across ``(0, 1)``, returning ``-inf`` at ``0.0``,
+    ``+inf`` at ``1.0``, and ``nan`` for ``nan``. Raises ``ValueError`` for
+    probabilities outside ``[0, 1]``.
+    """
+    pf = float(p)
+    if math.isnan(pf):
+        return math.nan
+    if pf == 0.0:
+        return -math.inf
+    if pf == 1.0:
+        return math.inf
+    if pf < 0.0 or pf > 1.0:
+        raise ValueError(f"p must be in [0, 1] (got {pf!r}).")
+    return _STD_NORMAL.inv_cdf(pf)
 
 
 def _map_nested_stdlib(fn: Callable[[float], float], x: Any) -> Any:
@@ -103,6 +142,49 @@ def norm_cdf_array(x: Any) -> Any:
     sqrt2 = _SQRT_2
     out = np.fromiter(
         (0.5 * (1.0 + erf(v / sqrt2)) for v in arr.ravel().tolist()),
+        dtype=float,
+        count=arr.size,
+    )
+    return out.reshape(arr.shape)
+
+
+def norm_sf_array(x: Any) -> Any:
+    """Element-wise standard normal survival function via ``math.erfc``.
+
+    Matches :func:`norm_sf` bit-for-bit while preserving input shape. Returns a
+    ``float64`` :class:`numpy.ndarray` when NumPy is installed, or a nested
+    Python ``list[float]`` in a pure-stdlib environment.
+    """
+    if np is None:
+        return _map_nested_stdlib(norm_sf, x)
+    arr = np.asarray(x, dtype=float)
+    if arr.size == 0:
+        return np.empty(arr.shape, dtype=float)
+    erfc = math.erfc
+    sqrt2 = _SQRT_2
+    out = np.fromiter(
+        (0.5 * erfc(v / sqrt2) for v in arr.ravel().tolist()),
+        dtype=float,
+        count=arr.size,
+    )
+    return out.reshape(arr.shape)
+
+
+def norm_ppf_array(p: Any) -> Any:
+    """Element-wise standard normal inverse CDF preserving input shape.
+
+    Matches :func:`norm_ppf` bit-for-bit (including ``0.0 -> -inf``,
+    ``1.0 -> +inf``, ``nan -> nan``, and ``ValueError`` outside ``[0, 1]``).
+    Returns a ``float64`` :class:`numpy.ndarray` when NumPy is installed, or a
+    nested Python ``list[float]`` in a pure-stdlib environment.
+    """
+    if np is None:
+        return _map_nested_stdlib(norm_ppf, p)
+    arr = np.asarray(p, dtype=float)
+    if arr.size == 0:
+        return np.empty(arr.shape, dtype=float)
+    out = np.fromiter(
+        (norm_ppf(v) for v in arr.ravel().tolist()),
         dtype=float,
         count=arr.size,
     )

@@ -26,6 +26,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
+from mc_lab.stats_helpers import norm_ppf as normal_quantile  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Constants & Presets
@@ -590,35 +591,6 @@ def chi2_crit(sig_level: float, df: int) -> float:
     for _ in range(70):
         mid = 0.5 * (lo + hi)
         if chi2_sf(mid, df) > sig_level:
-            lo = mid
-        else:
-            hi = mid
-    return 0.5 * (lo + hi)
-
-
-def normal_sf(x: float) -> float:
-    """Standard Normal survival probability P(Z > x)."""
-    return 0.5 * math.erfc(x / math.sqrt(2.0))
-
-
-def normal_quantile(alpha: float) -> float:
-    """Standard Normal quantile Phi^{-1}(alpha) via bisection on erfc."""
-    if alpha <= 0.0:
-        return -float("inf")
-    if alpha >= 1.0:
-        return float("inf")
-    if abs(alpha - 0.5) < 1e-15:
-        return 0.0
-    if alpha < 0.5:
-        return -normal_quantile(1.0 - alpha)
-    target_sf = 1.0 - alpha
-    lo = 0.0
-    hi = 6.0
-    while normal_sf(hi) > target_sf:
-        hi *= 2.0
-    for _ in range(75):
-        mid = 0.5 * (lo + hi)
-        if normal_sf(mid) > target_sf:
             lo = mid
         else:
             hi = mid

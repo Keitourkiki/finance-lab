@@ -25,6 +25,8 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
+from mc_lab.stats_helpers import norm_ppf as normal_quantile  # noqa: E402
+from mc_lab.stats_helpers import norm_sf as normal_sf  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Constants & Presets
@@ -668,33 +670,6 @@ def analytic_t_mean_excess(u: float, nu: float, mu: float, sigma: float) -> floa
         return max(0.0, (u + mu) / (nu - 1.0))
     es_std = ((nu + x * x) / (nu - 1.0)) * (student_t_pdf(x, nu) / sf)
     return scale_s * (es_std - x)
-
-
-def normal_sf(x: float) -> float:
-    """Standard Normal survival function 1 - Phi(x)."""
-    return 0.5 * math.erfc(x / math.sqrt(2.0))
-
-
-def normal_quantile(p: float) -> float:
-    """Standard Normal quantile Phi^{-1}(p) via bisection on erfc."""
-    if p <= 0.0:
-        return -float("inf")
-    if p >= 1.0:
-        return float("inf")
-    if p < 0.5:
-        return -normal_quantile(1.0 - p)
-    target_sf = 1.0 - p
-    lo = 0.0
-    hi = 8.0
-    while normal_sf(hi) > target_sf:
-        hi *= 2.0
-    for _ in range(75):
-        mid = 0.5 * (lo + hi)
-        if normal_sf(mid) > target_sf:
-            lo = mid
-        else:
-            hi = mid
-    return 0.5 * (lo + hi)
 
 
 def normal_var_es(p: float, mu: float, sigma: float) -> tuple[float, float]:
