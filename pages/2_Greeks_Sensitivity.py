@@ -12,6 +12,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
+from mc_lab.state_store import run_with_state_persistence  # noqa: E402
 from mc_lab.stats_helpers import norm_cdf as _norm_cdf_scalar  # noqa: E402
 from mc_lab.stats_helpers import norm_cdf_array, norm_pdf_array  # noqa: E402
 from mc_lab.stats_helpers import norm_pdf as _norm_pdf_scalar  # noqa: E402
@@ -1444,4 +1445,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    run_with_state_persistence(main, "lab02")

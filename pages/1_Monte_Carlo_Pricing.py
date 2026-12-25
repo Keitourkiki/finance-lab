@@ -12,12 +12,9 @@ Run locally:
 
 from __future__ import annotations
 
-import csv
-import io
 import os
 from datetime import datetime, timezone
 from math import exp
-from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
@@ -47,15 +44,15 @@ from mc_lab.pricing import (  # noqa: F401 (re-exported for backwards compatibil
     simulate_terminal,
     simulate_terminal_antithetic,
 )
+from mc_lab.review_helpers import append_session_feedback, feedback_entries_to_csv_bytes
+from mc_lab.state_store import run_with_state_persistence, sanitize_seed  # noqa: E402
 from mc_lab.tutor import run_tutor_agent
 
-APP_DIR = Path(__file__).resolve().parent
-FEEDBACK_CSV = APP_DIR / "feedback.csv"
 # Feedback must reach the maintainer, not just the visitor's own browser
 # session. Streamlit Cloud storage is ephemeral and session_state is
 # per-visitor, so the durable channel is a prefilled GitHub Issue on the
 # public repo (persistent, countable, and answerable by the maintainer).
-FEEDBACK_ISSUE_BASE = "https://github.com/Keitourkiki/monte-carlo-lab/issues/new"
+FEEDBACK_ISSUE_BASE = "https://github.com/Keitourkiki/finance-lab/issues/new"
 FEEDBACK_TEMPLATE_URL = f"{FEEDBACK_ISSUE_BASE}?template=feedback.yml"
 
 
@@ -74,7 +71,7 @@ def feedback_issue_url(entry: dict[str, Any]) -> str:
         "**What clicked / what confused me / what to add next:**",
         comment or "—",
         "",
-        "_Sent from the live demo: https://monte-carlo-lab.streamlit.app_",
+        "_Sent from the live demo: https://keitour-finance-lab.streamlit.app_",
     ]
     body = "\n".join(lines)
     return f"{FEEDBACK_ISSUE_BASE}?title={quote(title)}&body={quote(body)}"
@@ -168,7 +165,9 @@ def _init_state_from_query_params() -> None:
     st.session_state["n_paths"] = _nearest_path_option(
         _parse_int(qp.get("paths"), 100_000)
     )
-    st.session_state["seed"] = _parse_int(qp.get("seed"), 42)
+    seed_outcome = sanitize_seed(qp.get("seed", 42))
+    st.session_state["seed"] = seed_outcome.value
+    st.session_state["_seed_warning"] = seed_outcome if not seed_outcome.valid else None
     st.session_state["antithetic"] = str(qp.get("av", "0")).lower() in (
         "1",
         "true",
@@ -212,26 +211,18 @@ def _sync_query_params(
 
 
 def _save_feedback(entry: dict[str, Any]) -> None:
-    """Append sanitized feedback to session state and, best-effort, feedback.csv."""
-    clean_entry = {
-        "timestamp": entry["timestamp"],
-        "name": sanitize_csv_cell(entry["name"]),
-        "rating": int(entry["rating"]),
-        "comment": sanitize_csv_cell(entry["comment"]),
-        "lang": entry["lang"],
-    }
-    st.session_state.setdefault("feedback", []).append(clean_entry)
-    try:
-        write_header = not FEEDBACK_CSV.exists()
-        with FEEDBACK_CSV.open("a", newline="", encoding="utf-8") as fh:
-            writer = csv.DictWriter(
-                fh, fieldnames=["timestamp", "name", "rating", "comment", "lang"]
-            )
-            if write_header:
-                writer.writeheader()
-            writer.writerow(clean_entry)
-    except OSError:
-        pass  # cloud filesystems are ephemeral; CSV download always works
+    """Append feedback to session state only; never write server files."""
+    entries = st.session_state.setdefault("flab::feedback_preview", [])
+    append_session_feedback(
+        entries,
+        {
+            "timestamp_utc": entry["timestamp"],
+            "lab": "#01",
+            "rating": sanitize_csv_cell(str(entry["rating"])),
+            "category": sanitize_csv_cell(entry["name"]),
+            "message": sanitize_csv_cell(entry["comment"]),
+        },
+    )
 
 
 def main() -> None:
@@ -266,13 +257,16 @@ def main() -> None:
         format_func=lambda x: t["call_label"] if x == "call" else t["put_label"],
         key="option_type",
     )
-    S0 = st.sidebar.slider(t["s0"], 10.0, 500.0, step=1.0, key="S0")
-    K = st.sidebar.slider(t["k"], 10.0, 500.0, step=1.0, key="K")
+    S0 = st.sidebar.number_input(t["s0"], 10.0, 500.0, step=1.0, key="S0")
+    K = st.sidebar.number_input(t["k"], 10.0, 500.0, step=1.0, key="K")
     T = st.sidebar.slider(t["t"], 0.05, 3.0, step=0.05, key="T")
     r_pct = st.sidebar.slider(t["r"], 0.0, 15.0, step=0.25, key="r_pct")
     sigma_pct = st.sidebar.slider(t["sigma"], 5.0, 80.0, step=1.0, key="sigma_pct")
     n_paths = st.sidebar.select_slider(t["paths"], options=PATH_OPTIONS, key="n_paths")
-    seed = st.sidebar.number_input(t["seed"], step=1, key="seed")
+    seed = st.sidebar.number_input(t["seed"], min_value=0, max_value=2**32 - 1, step=1, key="seed")
+    _seed_warn = st.session_state.pop("_seed_warning", None)
+    if _seed_warn is not None:
+        st.sidebar.warning(_seed_warn.warning_zh if lang == "zh" else _seed_warn.warning_en)
     antithetic = st.sidebar.toggle(
         t["antithetic"], help=t["antithetic_help"], key="antithetic"
     )
@@ -525,16 +519,14 @@ def main() -> None:
         st.caption(t["fb_copy_label"])
         st.code(feedback_copy_text(entry), language=None)
 
-    feedback = st.session_state.get("feedback", [])
+    feedback = st.session_state.get("flab::feedback_preview", [])
     if feedback:
         df = pd.DataFrame(feedback)
         st.dataframe(df, width="stretch")
-        buffer = io.StringIO()
-        df.to_csv(buffer, index=False)
         st.download_button(
             t["fb_download"],
-            data=buffer.getvalue().encode("utf-8"),
-            file_name="monte_carlo_lab_feedback.csv",
+            data=feedback_entries_to_csv_bytes(feedback),
+            file_name="finance_lab_feedback.csv",
             mime="text/csv",
         )
         st.caption(f"{len(feedback)} {t['fb_count']}")
@@ -544,4 +536,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    run_with_state_persistence(main, "lab01")

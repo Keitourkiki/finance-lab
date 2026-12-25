@@ -544,7 +544,7 @@ def price_with_state(
         lines += [
             "",
             "想继续试？可以直接追问：`改成看跌，行权价 105`、`波动率改成 30% 呢`、`隐含波动率，市价 12`，"
-            "或打开交互实验室：https://monte-carlo-lab.streamlit.app",
+            "或打开交互实验室：https://keitour-finance-lab.streamlit.app",
         ]
     else:
         kind = "call" if p.option_type == "call" else "put"
@@ -587,7 +587,7 @@ def price_with_state(
             "",
             "Want a variant? Follow up with `now a put, strike 105`, `vol 30%`, "
             "`implied vol, market price 12`, or open the full lab: "
-            "https://monte-carlo-lab.streamlit.app",
+            "https://keitour-finance-lab.streamlit.app",
         ]
 
     return "\n".join(lines), p

@@ -20,6 +20,11 @@ except ModuleNotFoundError:  # Allows dependency-light unit tests without Stream
     st = None  # type: ignore[assignment]
 
 BASE_DIR = Path(__file__).resolve().parent
+try:
+    from mc_lab.state_store import LANG_STATE_KEY, set_persisted_lang
+except Exception:  # pragma: no cover
+    LANG_STATE_KEY = "flab::lang"  # type: ignore[assignment]
+    set_persisted_lang = None  # type: ignore[assignment]
 DEFAULT_PAGES_DIR = BASE_DIR / "pages"
 EXPECTED_LAB_COUNT = 40
 
@@ -446,13 +451,19 @@ def main() -> None:
 
     header_col, lang_col = st.columns([3, 1.4])
     with lang_col:
+        _saved_lang = st.session_state.get(LANG_STATE_KEY)
+        _lang_index = {"en": 1, "zh": 2}.get(_saved_lang, 0)
         lang_choice = st.radio(
             "Language / 语言",
             options=("bilingual", "en", "zh"),
+            index=_lang_index,
             format_func=lambda k: {"bilingual": "双语 / Bilingual", "en": "English", "zh": "中文"}[k],
             horizontal=True,
             label_visibility="collapsed",
         )
+
+    if lang_choice in ("en", "zh") and set_persisted_lang is not None:
+        set_persisted_lang(st.session_state, lang_choice)
 
     with header_col:
         st.title(_ui_text(lang_choice, "Finance Lab", "金融实验室"))

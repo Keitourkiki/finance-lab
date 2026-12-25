@@ -13,7 +13,9 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
+from mc_lab.state_store import run_with_state_persistence  # noqa: E402
 from mc_lab.stats_helpers import norm_ppf  # noqa: E402
+from mc_lab.tail_risk import compute_var_es as _exact_var_es  # noqa: E402
 
 # =============================================================================
 # Configuration & Constants
@@ -739,19 +741,6 @@ def compute_analytical_single_name_moments(
     }
 
 
-def compute_var_es(losses: np.ndarray, alpha: float) -> tuple[float, float, np.ndarray]:
-    """
-    Compute VaR and Expected Shortfall at confidence alpha using exact order-statistic
-    tail averaging so ES >= VaR always holds even with discrete mass points.
-    """
-    n = losses.shape[0]
-    order = np.argsort(losses, kind="mergesort")
-    idx = int(math.ceil(alpha * n)) - 1
-    idx = min(max(idx, 0), n - 1)
-    var_val = float(losses[order[idx]])
-    tail_indices = order[idx:]
-    es_val = float(np.mean(losses[tail_indices]))
-    return var_val, es_val, tail_indices
 
 
 def simulate_portfolio_from_factors(
@@ -783,11 +772,12 @@ def simulate_portfolio_from_factors(
     el_sim = float(np.mean(port_losses))
     var_sim_stat = float(np.var(port_losses, ddof=1))
     sd_sim = math.sqrt(max(var_sim_stat, 0.0))
-    var_alpha, es_alpha, tail_indices = compute_var_es(port_losses, alpha)
+    _tr = _exact_var_es(port_losses, alpha, component_losses=bond_losses)
+    var_alpha, es_alpha = _tr.var, _tr.es
 
     bond_el_sim = np.mean(bond_losses, axis=0)
     bond_pd_sim = np.mean(migrated == 7, axis=0)
-    bond_es_contrib = np.mean(bond_losses[tail_indices, :], axis=0)
+    bond_es_contrib = _tr.component_es
 
     defaults_per_scenario = np.sum(migrated == 7, axis=1)
     avg_defaults = float(np.mean(defaults_per_scenario))
@@ -2108,6 +2098,14 @@ def main() -> None:
                         ),
                     ),
                     VerificationCheck(
+                        name_en="Per-name ES contributions sum to portfolio ES (exact tail mass)",
+                        name_zh="逐券 ES 贡献之和等于组合 ES（精确尾部质量）",
+                        passed=bool(abs(float(np.sum(main_sim["bond_es_contrib"])) - float(main_sim["es_alpha"])) <= 1e-9),
+                        expected=f"${float(main_sim['es_alpha']):.6f}M",
+                        actual=f"${float(np.sum(main_sim['bond_es_contrib'])):.6f}M",
+                        tolerance="<= 1e-9",
+                    ),
+                    VerificationCheck(
                         name_en="Portfolio VaR monotone increasing in ρ",
                         name_zh="组合 VaR 随资产相关性 ρ 单调递增",
                         passed=bool(c5["status"] in ("PASS", "NA")),
@@ -2130,4 +2128,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    run_with_state_persistence(main, "lab39")

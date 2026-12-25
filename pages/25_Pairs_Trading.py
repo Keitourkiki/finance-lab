@@ -20,6 +20,8 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
+from mc_lab.review_helpers import run_causal_pairs_backtest  # noqa: E402
+from mc_lab.state_store import run_with_state_persistence  # noqa: E402
 
 # =============================================================================
 # 1. Bilingual Translation Dictionary (English & Chinese)
@@ -1105,6 +1107,16 @@ def main() -> None:
         t["inp_tc_bps"], min_value=0.0, max_value=40.0, value=5.0, step=1.0, help=t["help_tc"]
     )
     leverage = st.sidebar.slider(t["inp_leverage"], min_value=0.25, max_value=2.00, value=1.00, step=0.25)
+    bt_mode_label = st.sidebar.radio(
+        "Backtest mode / 回测模式",
+        options=["train_freeze", "rolling"],
+        format_func=lambda m: (
+            "Train-freeze (in-sample fit, frozen OOS) / 训练冻结（样本内拟合，样本外冻结）"
+            if m == "train_freeze"
+            else "Rolling prior-data only / 滚动（仅用历史数据）"
+        ),
+        key="bt_mode",
+    )
 
     trend_vol = trend_vol_pct / 100.0
     trend_drift = trend_drift_pct / 100.0
@@ -1139,22 +1151,78 @@ def main() -> None:
 
     # Backtest & Benchmarks
     initial_capital = 100000.0
-    bt = backtest_pairs_zscore(
+    # Causal backtest (Item 2): full-sample OLS above is a fit demo only;
+    # trading parameters come from training/prior data, never the future.
+    _causal = run_causal_pairs_backtest(
         p_a,
         p_b,
-        ols_res["alpha_hat"],
-        ols_res["beta_hat"],
-        z_window,
-        z_entry,
-        z_exit,
-        z_stop,
-        tc_bps,
-        leverage,
-        initial_capital,
+        mode=bt_mode_label,
+        train_size=max(n_days // 2, 60),
+        rolling_window=max(int(z_window), 60),
+        entry_z=z_entry,
+        exit_z=z_exit,
+        z_stop=z_stop,
+        initial_capital=initial_capital,
+        notional_fraction=min(0.5 * leverage, 1.0),
+        cost_bps=tc_bps,
     )
-    bh_pair = buy_and_hold_benchmark(p_a, p_b, 0.5, 0.5, tc_bps, initial_capital)
-    bh_a = buy_and_hold_benchmark(p_a, p_b, 1.0, 0.0, tc_bps, initial_capital)
-    bh_b = buy_and_hold_benchmark(p_a, p_b, 0.0, 1.0, tc_bps, initial_capital)
+    eval_start = _causal.eval_start
+    _pos = _causal.position
+    _entries = int(np.sum((_pos[1:] != 0) & (_pos[:-1] == 0)))
+    _perf = compute_performance_metrics(
+        _causal.strategy_nav[eval_start:], _entries, float("nan"), 0.0
+    )
+    _perf["dd_series"] = np.concatenate(
+        [np.zeros(eval_start), _perf["dd_series"]]
+    )
+    bt = {
+        "spread": _causal.spread,
+        "z_score": _causal.zscore,
+        "regime": _pos,
+        "cash": _causal.cash,
+        "holdings": _causal.shares_y * p_a + _causal.shares_x * p_b,
+        "equity": _causal.strategy_nav,
+        "max_bs_err": _causal.balance_sheet_max_err,
+        "max_flow_err": _causal.flow_accounting_max_err,
+        "perf": _perf,
+        "eval_start": eval_start,
+    }
+
+    def _bh_oos(w_a: float, w_b: float) -> dict[str, Any]:
+        raw = buy_and_hold_benchmark(
+            p_a[eval_start:], p_b[eval_start:], w_a, w_b, tc_bps, initial_capital
+        )
+        equity = np.concatenate(
+            [np.full(eval_start, initial_capital), raw["equity"]]
+        )
+        perf = compute_performance_metrics(
+            raw["equity"], 1, float(raw["equity"][-1] > initial_capital),
+            raw["perf"]["total_costs"],
+        )
+        perf["dd_series"] = np.concatenate(
+            [np.zeros(eval_start), perf["dd_series"]]
+        )
+        return {"equity": equity, "perf": perf}
+
+    bh_pair = _bh_oos(0.5, 0.5)
+    bh_a = _bh_oos(1.0, 0.0)
+    bh_b = _bh_oos(0.0, 1.0)
+    # Causality self-check: shock future prices, past must not move.
+    _cutoff = (eval_start + n_days) // 2
+    _shocked_a = p_a.copy()
+    _shocked_a[_cutoff + 1:] += 5.0
+    _causal_shocked = run_causal_pairs_backtest(
+        _shocked_a, p_b, mode=bt_mode_label,
+        train_size=max(n_days // 2, 60),
+        rolling_window=max(int(z_window), 60),
+        entry_z=z_entry, exit_z=z_exit, z_stop=z_stop,
+        initial_capital=initial_capital,
+        notional_fraction=min(0.5 * leverage, 1.0), cost_bps=tc_bps,
+    )
+    causality_ok = bool(
+        np.array_equal(_causal.position[:_cutoff + 1], _causal_shocked.position[:_cutoff + 1])
+        and np.array_equal(_causal.strategy_nav[:_cutoff + 1], _causal_shocked.strategy_nav[:_cutoff + 1])
+    )
 
     # Verification sweeps
     sweeps = run_verification_sweeps(
@@ -1442,6 +1510,17 @@ def main() -> None:
                 r"E_t = \mathrm{Cash}_t + q_{A,t}P_{A,t} + q_{B,t}P_{B,t}"
             )
 
+        st.caption(
+            "Signal & Execution Timing: At close of day t, z-score z[t] is computed "
+            "using only prices \u2264 t and determines target position pos[t], executed "
+            "at close t to earn the price change from t to t+1. "
+            f"In-Sample Training [0, {eval_start}) / Out-of-Sample Evaluation "
+            f"[{eval_start}, {n_days})."
+            if lang == "en"
+            else "信号与执行时序：第 t 日收盘时仅使用 \u2264 t 的历史价格计算 z[t] "
+            "并决定目标仓位 pos[t]，于 t 日收盘成交并承担 t 至 t+1 的价差变动。"
+            f"样本内拟合 [0, {eval_start}) / 样本外回测 [{eval_start}, {n_days})。"
+        )
         st.markdown(f"#### {t['t3_perf_hdr'].format(tc=tc_bps)}")
 
         def _fmt_perf_row(name: str, pdict: dict[str, Any]) -> list[str]:
@@ -1527,6 +1606,10 @@ def main() -> None:
             ax_eq.plot(days_x, bh_a["equity"], color="#2ca02c", lw=1.1, alpha=0.65, label=pt["strat_bh_a"])
             ax_eq.plot(days_x, bh_b["equity"], color="#9467bd", lw=1.1, alpha=0.65, label=pt["strat_bh_b"])
             ax_eq.axhline(initial_capital, color="#555555", ls=":", lw=1.0)
+            ax_eq.axvline(eval_start, color="#9467bd", ls="--", lw=1.2)
+            ax_eq.text(eval_start + 2, initial_capital * 1.01,
+                       "Out-of-Sample / 样本外" if lang == "zh" else "Out-of-Sample Evaluation",
+                       fontsize=7.5, color="#9467bd")
             ax_eq.set_title(pt["plt_eq_title"])
             ax_eq.set_xlabel(pt["plt_eq_x"])
             ax_eq.set_ylabel(pt["plt_eq_y"])
@@ -1649,8 +1732,9 @@ def main() -> None:
         chk3a_ok = bt["max_bs_err"] <= tol_acct
         chk3b_ok = bt["max_flow_err"] <= tol_acct
         chk4_ok = sr_pairs > sr_bh
+        chk5_ok = causality_ok
 
-        checks_list = [chk1_ok, chk2a_ok, chk2b_ok, chk3a_ok, chk3b_ok, chk4_ok]
+        checks_list = [chk1_ok, chk2a_ok, chk2b_ok, chk3a_ok, chk3b_ok, chk4_ok, chk5_ok]
         n_pass = sum(checks_list)
         n_tot = len(checks_list)
         if n_pass == n_tot:
@@ -1709,6 +1793,14 @@ def main() -> None:
                 f"{sr_pairs - sr_bh:+.2f}",
                 t["chk4_crit"],
                 badge(chk4_ok),
+            ],
+            [
+                "5. Causality: future shock leaves past unchanged / 因果性：未来冲击不改变过去",
+                "identical past position/NAV",
+                "identical" if chk5_ok else "changed",
+                "0",
+                "bit-for-bit",
+                badge(chk5_ok),
             ],
         ]
         st.markdown(
@@ -1839,6 +1931,16 @@ def main() -> None:
                         detail_en=f"Sharpe gap {sr_pairs - sr_bh:+.2f}",
                         detail_zh=f"夏普差 {sr_pairs - sr_bh:+.2f}",
                     ),
+                    VerificationCheck(
+                        name_en="Causality: future shock leaves past unchanged",
+                        name_zh="因果性：未来价格冲击不改变过去仓位与净值",
+                        passed=bool(chk5_ok),
+                        expected="identical past position/NAV",
+                        actual="identical" if chk5_ok else "changed",
+                        tolerance="bit-for-bit",
+                        detail_en=f"mode={bt_mode_label}, eval_start={eval_start}, cutoff={_cutoff}",
+                        detail_zh=f"模式={bt_mode_label}，样本外起点={eval_start}，冲击截点={_cutoff}",
+                    ),
                 ],
                 lang=lang,
                 show_heading=False,
@@ -1882,4 +1984,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    run_with_state_persistence(main, "lab25")
