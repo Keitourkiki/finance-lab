@@ -199,8 +199,14 @@ def tutor_explain_rulebased(
             f"**波动率和时间在起什么作用？** 当前波动率 {sigma * 100:.0f}%，Vega 告诉我们：波动率每涨 1 个百分点，价格大约涨 {vega_per_pct:.4f}；"
             f"Delta = {res['delta']:.4f} 表示股价每涨 1 元，期权价格大约变动 {res['delta']:.4f} 元。"
             f"时间方面，如果只剩一半到期时间，解析价格会{time_delta_word}约 {half_time_price:.4f}（日均 Theta ≈ {res['theta_daily']:.4f}）。\n\n"
-            f"**误差条怎么读？** 蒙特卡洛与解析解差距为 {res['error']:.4f}，约为 {res['error_in_se']:.2f} 个标准误。{ci_text}"
-            f"{av_note}\n\n"
+            f"**误差条怎么读？** 蒙特卡洛与解析解差距为 {res['error']:.4f}，"
+            + (
+                "但样本方差为零（未采样到实值路径），标准化差距不可估计；请增加路径数或改用稀有事件方法。"
+                if res["error_in_se"] is None
+                else f"约为 {res['error_in_se']:.2f} 个标准误。"
+            )
+            + ci_text
+            + f"{av_note}\n\n"
             f"**试试这个：** {try_text}"
         )
 
@@ -251,8 +257,15 @@ def tutor_explain_rulebased(
         f"**What are volatility, price moves, and time doing?** At {sigma * 100:.0f}% volatility, Vega says each +1pp of volatility adds about {vega_per_pct:.4f}; "
         f"Delta = {res['delta']:.4f} estimates the price change per +1 move in the stock. "
         f"With only half the time left, the analytic price would {time_verb} to {half_time_price:.4f} (daily Theta ≈ {res['theta_daily']:.4f}).\n\n"
-        f"**How to read the error bar.** The Monte Carlo gap vs Black-Scholes is {res['error']:.4f} ({res['error_in_se']:.2f} standard errors). {ci_text}"
-        f"{av_note}\n\n"
+        f"**How to read the error bar.** The Monte Carlo gap vs Black-Scholes is {res['error']:.4f} "
+        + (
+            "(z-score not estimable: zero sample variance, no ITM paths sampled; "
+            "increase paths or use a rare-event method). "
+            if res["error_in_se"] is None
+            else f"({res['error_in_se']:.2f} standard errors). "
+        )
+        + ci_text
+        + f"{av_note}\n\n"
         f"**Try this:** {try_text}"
     )
 
@@ -295,8 +308,13 @@ def tutor_explain_llm(
         f"results in plain {language}, under 220 words, using short bold-headed paragraphs: "
         f"S0={S0}, K={K}, T={T}y, r={r:.2%}, sigma={sigma:.0%}, paths={n_paths}, {av_clause}"
         f"MC={res['mc_price']:.4f} (SE {res['mc_se']:.4f}, 95% CI [{res['ci_low']:.4f}, {res['ci_high']:.4f}]), "
-        f"Black-Scholes={res['bs_price']:.4f}, gap={res['error_in_se']:.2f} SE, "
-        f"P(ITM)={res['prob_itm']:.1%}, Delta={res['delta']:.3f}, "
+        f"Black-Scholes={res['bs_price']:.4f}, "
+        + (
+            "gap z-score not estimable (SE=0), "
+            if res["error_in_se"] is None
+            else f"gap={res['error_in_se']:.2f} SE, "
+        )
+        + f"P(ITM)={res['prob_itm']:.1%}, Delta={res['delta']:.3f}, "
         f"Vega/+1pp={res['vega']/100:.4f}, Theta/day={res['theta_daily']:.4f}. "
         "Cover: moneyness, volatility & time effects, reading the error bar, and one concrete 'Try this' experiment."
     )

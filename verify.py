@@ -115,8 +115,8 @@ def main() -> None:
     # Invariant checks for extended features
     invariants = [
         ("D BS Put-Call Parity exact", bs_parity_gap < 1e-12),
-        ("D Put MC within 3 SE of BS", res_put["error_in_se"] < 3.0),
-        ("E Antithetic MC within 3 SE of BS", res_av["error_in_se"] < 3.0),
+        ("D Put MC within 3 SE of BS", (res_put["error_in_se"] or 99.0) < 3.0),
+        ("E Antithetic MC within 3 SE of BS", (res_av["error_in_se"] or 99.0) < 3.0),
         (
             "E Antithetic reduces variance (>1.5x)",
             (res_av["variance_reduction_ratio"] or 0.0) > 1.5,

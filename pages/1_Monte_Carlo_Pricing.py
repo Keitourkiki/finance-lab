@@ -44,7 +44,11 @@ from mc_lab.pricing import (  # noqa: F401 (re-exported for backwards compatibil
     simulate_terminal,
     simulate_terminal_antithetic,
 )
-from mc_lab.review_helpers import append_session_feedback, feedback_entries_to_csv_bytes
+from mc_lab.review_helpers import (
+    append_session_feedback,
+    evaluate_mc_vs_analytic,
+    feedback_entries_to_csv_bytes,
+)
 from mc_lab.state_store import run_with_state_persistence, sanitize_seed  # noqa: E402
 from mc_lab.tutor import run_tutor_agent
 
@@ -296,12 +300,15 @@ def main() -> None:
     k1, k2, k3, k4 = st.columns(4)
     k1.metric(t["mc_price"], f"{res['mc_price']:.4f}")
     k2.metric(t["bs_price"], f"{res['bs_price']:.4f}")
+    _comp = evaluate_mc_vs_analytic(res["mc_price"], res["bs_price"], res["mc_se"])
     k3.metric(
         t["error"],
         f"{res['error']:.4f}",
-        delta=f"{res['error_in_se']:.2f} SE",
+        delta=_comp.z_label_zh if lang == "zh" else _comp.z_label_en,
         delta_color="off",
     )
+    if not _comp.estimable:
+        st.info(_comp.hint_zh if lang == "zh" else _comp.hint_en)
     k4.metric(
         t["se"],
         f"± {res['mc_se']:.4f}",
@@ -412,20 +419,25 @@ def main() -> None:
     with tab_lab:
         # Round 4 uniform verification summary (no dedicated verification
         # tab on this page; the parity/IV lab tab is the nearest equivalent).
-        parity_se = (
-            discount
-            * float(res["s_terminal"].std(ddof=1))
-            / (len(res["s_terminal"]) ** 0.5)
-        )
+        # Pair-mean SE when antithetic (independent units are pairs).
+        parity_se = float(res["parity_se"])
         render_verification_panel(
             [
                 VerificationCheck(
                     name_en="MC vs Black–Scholes benchmark",
                     name_zh="蒙特卡洛与 Black–Scholes 基准",
-                    passed=bool(abs(res["mc_price"] - res["bs_price"]) <= 3.0 * res["mc_se"]),
+                    passed=bool(
+                        abs(res["mc_price"] - res["bs_price"]) <= 1e-8
+                        if res["mc_se"] <= 0.0
+                        else abs(res["mc_price"] - res["bs_price"]) <= 3.0 * res["mc_se"]
+                    ),
                     expected=res["bs_price"],
                     actual=res["mc_price"],
-                    tolerance=f"3 SE ({3.0 * res['mc_se']:.4f})",
+                    tolerance=(
+                        "SE = 0: |diff| <= 1e-8"
+                        if res["mc_se"] <= 0.0
+                        else f"3 SE ({3.0 * res['mc_se']:.4f})"
+                    ),
                     detail_en=f"seed={int(seed)}, N={int(n_paths):,}",
                     detail_zh=f"种子 {int(seed)}，{int(n_paths):,} 条路径",
                 ),

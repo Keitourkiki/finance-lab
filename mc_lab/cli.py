@@ -115,10 +115,14 @@ def _cmd_price(args: argparse.Namespace) -> int:
         f"  Monte Carlo      {res['mc_price']:.4f}  "
         f"(SE {res['mc_se']:.4f}, 95% CI {res['ci_low']:.4f} .. {res['ci_high']:.4f})"
     )
-    print(
-        f"  Black-Scholes    {res['bs_price']:.4f}  "
-        f"(gap {res['error']:.4f} = {res['error_in_se']:.2f} SE)"
-    )
+    if res["error_in_se"] is None:
+        gap_text = (
+            f"gap {res['error']:.4f}, z-score not estimable (SE = 0; "
+            "zero sample variance — increase paths or use a rare-event method)"
+        )
+    else:
+        gap_text = f"gap {res['error']:.4f} = {res['error_in_se']:.2f} SE"
+    print(f"  Black-Scholes    {res['bs_price']:.4f}  ({gap_text})")
     print(
         f"  Greeks           delta {res['delta']:.4f}  gamma {res['gamma']:.4f}  "
         f"vega/1pp {res['vega'] / 100:.4f}  theta/day {res['theta_daily']:.4f}  "

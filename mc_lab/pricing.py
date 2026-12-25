@@ -309,6 +309,25 @@ def price_option(
         prob_itm = float((s_terminal < K).mean())
         intrinsic_value = max(K - S0, 0.0)
 
+    # Parity SE: D_i = discounted (call payoff - put payoff) per path.
+    # Antithetic paths are stored [z, -z] halves, so independent units are
+    # pair means, not individual paths.
+    parity_diffs = discount * (
+        _payoff_from_terminal(s_terminal, K, "call")
+        - _payoff_from_terminal(s_terminal, K, "put")
+    )
+    if antithetic and len(parity_diffs) >= 4:
+        half = len(parity_diffs) // 2
+        parity_units = 0.5 * (parity_diffs[:half] + parity_diffs[half : 2 * half])
+    else:
+        parity_units = parity_diffs
+    parity_se = (
+        float(parity_units.std(ddof=1)) / sqrt(len(parity_units))
+        if len(parity_units) > 1
+        else 0.0
+    )
+    parity_n_eff = int(len(parity_units))
+
     parity_mc_lhs = call_mc - put_mc
     parity_bs_lhs = call_bs - put_bs
     parity_rhs = S0 - K * discount
@@ -333,7 +352,7 @@ def price_option(
         "theta_daily": greeks["theta_daily"],
         "rho": greeks["rho"],
         "error": error,
-        "error_in_se": error / mc_se if mc_se > 0 else 0.0,
+        "error_in_se": error / mc_se if mc_se > 0 else None,
         "ci_low": mc_price - 1.96 * mc_se,
         "ci_high": mc_price + 1.96 * mc_se,
         "prob_itm": prob_itm,
@@ -350,6 +369,8 @@ def price_option(
         "parity_bs_lhs": parity_bs_lhs,
         "parity_rhs": parity_rhs,
         "parity_mc_gap": parity_mc_gap,
+        "parity_se": parity_se,
+        "parity_n_eff": parity_n_eff,
         "elapsed_ms": elapsed_ms,
     }
 
@@ -465,7 +486,13 @@ def build_pricing_handoff(
             "ci_95": [round(res["ci_low"], 6), round(res["ci_high"], 6)],
             "bs_price": round(res["bs_price"], 6),
             "gap_abs": round(res["error"], 6),
-            "gap_in_se": round(res["error_in_se"], 3),
+            "gap_in_se": (
+                round(res["error_in_se"], 3) if res["error_in_se"] is not None else None
+            ),
+            "z_score": (
+                round(res["error_in_se"], 3) if res["error_in_se"] is not None else None
+            ),
+            "z_estimable": res["error_in_se"] is not None,
             "prob_itm": round(res["prob_itm"], 4),
             "greeks": {
                 "delta": round(res["delta"], 5),

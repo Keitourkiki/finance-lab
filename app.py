@@ -19,6 +19,16 @@ try:
 except ModuleNotFoundError:  # Allows dependency-light unit tests without Streamlit
     st = None  # type: ignore[assignment]
 
+from mc_lab.lab_chrome import (
+    CATEGORIES as _REGISTRY_CATEGORIES,
+)
+from mc_lab.lab_chrome import (
+    GUIDED_PATH_CONTRACT,
+    LAB_REGISTRY,
+    get_guided_path_labs,
+    search_labs,
+)
+
 BASE_DIR = Path(__file__).resolve().parent
 try:
     from mc_lab.state_store import LANG_STATE_KEY, set_persisted_lang
@@ -28,8 +38,7 @@ except Exception:  # pragma: no cover
 DEFAULT_PAGES_DIR = BASE_DIR / "pages"
 EXPECTED_LAB_COUNT = 40
 
-BENCHMARK_MC = "10.4205"
-BENCHMARK_BS = "10.4506"
+from mc_lab.lab_chrome import BENCHMARK_BS, BENCHMARK_MC  # noqa: E402,F401
 
 
 @dataclass(frozen=True)
@@ -67,6 +76,19 @@ class LabEntry:
     title_en: str
     title_zh: str
     category_key: str
+    question_en: str = ""
+    question_zh: str = ""
+    keywords: tuple[str, ...] = ()
+
+    def card_question(self, lang: str = "bilingual") -> str:
+        """Verifiable guiding question shown on the home card."""
+        if lang == "en":
+            return self.question_en
+        if lang == "zh":
+            return self.question_zh
+        if self.question_en and self.question_zh:
+            return f"{self.question_en} · {self.question_zh}"
+        return self.question_en or self.question_zh
 
     def display_title(self, lang: str = "bilingual") -> str:
         """Format the lab title according to the active language mode."""
@@ -84,184 +106,64 @@ class LabEntry:
         return f"#{num:02d}"
 
 
-CATEGORIES: tuple[CategorySpec, ...] = (
-    CategorySpec(
-        key="derivatives",
-        icon="📈",
-        name_en="Derivatives & Option Pricing",
-        name_zh="衍生品与期权定价",
-        description_en="Monte Carlo, Greeks, trees, PDEs, stochastic volatility, jumps, exotics, and variance swaps.",
-        description_zh="蒙特卡洛、希腊字母、二叉树、偏微分方程、随机波动率、跳跃扩散、奇异期权与方差互换。",
+# Single metadata source: mc_lab.lab_chrome.LAB_REGISTRY / CATEGORIES.
+# Only bilingual category descriptions (home-page presentation) live here.
+_CATEGORY_DESCRIPTIONS: dict[str, tuple[str, str]] = {
+    "derivatives": (
+        "Monte Carlo, Greeks, trees, PDEs, stochastic volatility, jumps, exotics, and variance swaps.",
+        "蒙特卡洛、希腊字母、二叉树、偏微分方程、随机波动率、跳跃扩散、奇异期权与方差互换。",
     ),
-    CategorySpec(
-        key="fixed_income",
-        icon="🏦",
-        name_en="Fixed Income & Interest Rates",
-        name_zh="固定收益与利率模型",
-        description_en="Bonds, yield curve fitting, swaps, short-rate models, caps/floors, Hull–White, and PCA.",
-        description_zh="债券定价、收益率曲线拟合、利率互换、短期利率模型、利率上下限、Hull-White 与主成分分析。",
+    "fixed_income": (
+        "Bonds, yield curve fitting, swaps, short-rate models, caps/floors, Hull–White, and PCA.",
+        "债券定价、收益率曲线拟合、利率互换、短期利率模型、利率上下限、Hull-White 与主成分分析。",
     ),
-    CategorySpec(
-        key="risk_credit",
-        icon="🛡️",
-        name_en="Risk Management, Credit & Volatility",
-        name_zh="风险管理、信用与波动率",
-        description_en="Portfolio risk, VaR/ES backtesting, GARCH, EVT, Merton credit, CDS, CDO, and portfolio credit risk.",
-        description_zh="组合风险、VaR/ES 回测、GARCH 波动率、极值理论、默顿信用、CDS、CDO 与组合信用风险。",
+    "risk_credit": (
+        "Portfolio risk, VaR/ES backtesting, GARCH, EVT, Merton credit, CDS, CDO, and portfolio credit risk.",
+        "组合风险、VaR/ES 回测、GARCH 波动率、极值理论、默顿信用、CDS、CDO 与组合信用风险。",
     ),
-    CategorySpec(
-        key="portfolio",
-        icon="⚖️",
-        name_en="Portfolio Theory & Asset Pricing",
-        name_zh="投资组合与资产定价",
-        description_en="Efficient frontier, Black-Litterman, Kelly criterion, portfolio insurance, factor attribution, and Merton choice.",
-        description_zh="有效前沿、Black-Litterman、凯利准则、组合保险、多因子归因与默顿最优消费投资组合。",
+    "portfolio": (
+        "Efficient frontier, Black-Litterman, Kelly criterion, portfolio insurance, factor attribution, and Merton choice.",
+        "有效前沿、Black-Litterman、凯利准则、组合保险、多因子归因与默顿最优消费投资组合。",
     ),
-    CategorySpec(
-        key="corporate_valuation",
-        icon="🏢",
-        name_en="Corporate Finance & Valuation",
-        name_zh="公司金融与估值分析",
-        description_en="Real options investment triggers and convertible bond valuation.",
-        description_zh="实物期权投资决策与可转换债券估值。",
+    "corporate_valuation": (
+        "Real options investment triggers and convertible bond valuation.",
+        "实物期权投资决策与可转换债券估值。",
     ),
-    CategorySpec(
-        key="quant_markets",
-        icon="🧮",
-        name_en="Quantitative Methods & Market Analysis",
-        name_zh="量化方法与市场分析",
-        description_en="Pairs trading, futures hedging, regime switching, and optimal execution.",
-        description_zh="协整配对交易、期货套期保值、区制转换与最优算法执行。",
+    "quant_markets": (
+        "Pairs trading, futures hedging, regime switching, and optimal execution.",
+        "协整配对交易、期货套期保值、区制转换与最优算法执行。",
     ),
+}
+_CATEGORY_ORDER = (
+    "derivatives",
+    "fixed_income",
+    "risk_credit",
+    "portfolio",
+    "corporate_valuation",
+    "quant_markets",
+)
+_REGISTRY_CATEGORY_BY_KEY = {c.key: c for c in _REGISTRY_CATEGORIES}
+CATEGORIES: tuple[CategorySpec, ...] = tuple(
+    CategorySpec(
+        key=key,
+        icon=_REGISTRY_CATEGORY_BY_KEY[key].icon,
+        name_en=_REGISTRY_CATEGORY_BY_KEY[key].name_en,
+        name_zh=_REGISTRY_CATEGORY_BY_KEY[key].name_zh,
+        description_en=_CATEGORY_DESCRIPTIONS[key][0],
+        description_zh=_CATEGORY_DESCRIPTIONS[key][1],
+    )
+    for key in _CATEGORY_ORDER
 )
 
 CATEGORY_BY_KEY: dict[str, CategorySpec] = {c.key: c for c in CATEGORIES}
 FALLBACK_CATEGORY_KEY = "quant_markets"
 
-# Canonical English titles match the README 40-lab table verbatim;
-# Chinese titles provide consistent bilingual presentation.
+# Derived from the single registry in mc_lab.lab_chrome (no duplicate titles).
 CANONICAL_LABS: dict[str, CanonicalLabMeta] = {
-    "1_Monte_Carlo_Pricing": CanonicalLabMeta(
-        "Monte Carlo Pricing", "蒙特卡洛期权定价", "derivatives"
-    ),
-    "2_Greeks_Sensitivity": CanonicalLabMeta(
-        "Greeks Sensitivity", "希腊字母敏感度分析", "derivatives"
-    ),
-    "3_Portfolio_Risk": CanonicalLabMeta(
-        "Portfolio Risk", "投资组合风险与 VaR", "risk_credit"
-    ),
-    "4_Bond_Pricing_Yield": CanonicalLabMeta(
-        "Bond Pricing & Yield", "债券定价与到期收益率", "fixed_income"
-    ),
-    "5_Implied_Volatility": CanonicalLabMeta(
-        "Implied Volatility", "隐含波动率与微笑", "derivatives"
-    ),
-    "6_Binomial_Tree": CanonicalLabMeta(
-        "Binomial Tree", "二叉树期权定价", "derivatives"
-    ),
-    "7_Yield_Curve_Fitting": CanonicalLabMeta(
-        "Yield Curve Fitting", "收益率曲线拟合", "fixed_income"
-    ),
-    "8_Option_Strategies": CanonicalLabMeta(
-        "Option Strategies", "多腿期权策略", "derivatives"
-    ),
-    "9_Efficient_Frontier": CanonicalLabMeta(
-        "Efficient Frontier", "马科维茨有效前沿", "portfolio"
-    ),
-    "10_Finite_Difference_PDE": CanonicalLabMeta(
-        "Finite Difference PDE", "有限差分 PDE 定价", "derivatives"
-    ),
-    "11_Exotic_Options": CanonicalLabMeta(
-        "Exotic Options", "奇异期权（亚式与障碍）", "derivatives"
-    ),
-    "12_Interest_Rate_Swaps": CanonicalLabMeta(
-        "Interest Rate Swaps", "利率互换定价", "fixed_income"
-    ),
-    "13_Merton_Credit_Risk": CanonicalLabMeta(
-        "Merton Credit Risk", "默顿结构化信用风险", "risk_credit"
-    ),
-    "14_Heston_Stochastic_Vol": CanonicalLabMeta(
-        "Heston Stochastic Volatility", "Heston 随机波动率模型", "derivatives"
-    ),
-    "15_Black_Litterman": CanonicalLabMeta(
-        "Black-Litterman", "Black-Litterman 资产配置", "portfolio"
-    ),
-    "16_Longstaff_Schwartz": CanonicalLabMeta(
-        "Longstaff-Schwartz", "Longstaff-Schwartz 美式期权", "derivatives"
-    ),
-    "17_Short_Rate_Models": CanonicalLabMeta(
-        "Short-Rate Models", "短期利率模型（Vasicek & CIR）", "fixed_income"
-    ),
-    "18_GARCH_Volatility": CanonicalLabMeta(
-        "GARCH Volatility", "GARCH(1,1) 波动率建模", "risk_credit"
-    ),
-    "19_Risk_Neutral_Density": CanonicalLabMeta(
-        "Risk-Neutral Density", "风险中性密度提取", "derivatives"
-    ),
-    "20_Merton_Jump_Diffusion": CanonicalLabMeta(
-        "Merton Jump-Diffusion", "默顿跳跃扩散模型", "derivatives"
-    ),
-    "21_Gaussian_Copula_CDO": CanonicalLabMeta(
-        "Gaussian Copula CDO", "高斯 Copula 与 CDO 定价", "risk_credit"
-    ),
-    "22_Variance_Swaps": CanonicalLabMeta(
-        "Variance Swaps", "方差互换与波动率凸性", "derivatives"
-    ),
-    "23_SABR_Model": CanonicalLabMeta(
-        "SABR Model", "SABR 波动率模型", "derivatives"
-    ),
-    "24_Kelly_Criterion": CanonicalLabMeta(
-        "Kelly Criterion", "凯利准则与资金管理", "portfolio"
-    ),
-    "25_Pairs_Trading": CanonicalLabMeta(
-        "Pairs Trading", "协整配对交易", "quant_markets"
-    ),
-    "26_Real_Options": CanonicalLabMeta(
-        "Real Options", "实物期权与投资决策", "corporate_valuation"
-    ),
-    "27_Futures_Hedging": CanonicalLabMeta(
-        "Futures Hedging", "期货套期保值", "quant_markets"
-    ),
-    "28_Portfolio_Insurance": CanonicalLabMeta(
-        "Portfolio Insurance", "投资组合保险（CPPI）", "portfolio"
-    ),
-    "29_Convertible_Bonds": CanonicalLabMeta(
-        "Convertible Bonds", "可转换债券定价", "corporate_valuation"
-    ),
-    "30_CDS_Hazard_Rate": CanonicalLabMeta(
-        "CDS Hazard Rate", "CDS 违约强度与曲线拔靴", "risk_credit"
-    ),
-    "31_Interest_Rate_Caps": CanonicalLabMeta(
-        "Interest Rate Caps & Floors", "利率上限与下限期权", "fixed_income"
-    ),
-    "32_Factor_Attribution": CanonicalLabMeta(
-        "Factor Attribution", "多因子归因分析", "portfolio"
-    ),
-    "33_Regime_Switching": CanonicalLabMeta(
-        "Regime Switching", "马尔可夫区制转换", "quant_markets"
-    ),
-    "34_Extreme_Value_Theory": CanonicalLabMeta(
-        "Extreme Value Theory", "极值理论与尾部风险", "risk_credit"
-    ),
-    "35_VaR_Backtesting": CanonicalLabMeta(
-        "VaR Backtesting", "VaR 回测与巴塞尔检验", "risk_credit"
-    ),
-    "36_Optimal_Execution": CanonicalLabMeta(
-        "Optimal Execution", "最优算法执行（Almgren-Chriss）", "quant_markets"
-    ),
-    "37_Hull_White": CanonicalLabMeta(
-        "Hull–White", "Hull-White 利率模型", "fixed_income"
-    ),
-    "38_PCA_Yield_Curve": CanonicalLabMeta(
-        "PCA Yield Curve", "收益率曲线主成分分析", "fixed_income"
-    ),
-    "39_Portfolio_Credit_Risk": CanonicalLabMeta(
-        "Portfolio Credit Risk", "投资组合信用风险", "risk_credit"
-    ),
-    "40_Merton_Portfolio_Choice": CanonicalLabMeta(
-        "Merton Portfolio Choice", "默顿最优消费与投资组合", "portfolio"
-    ),
+    lab.stem: CanonicalLabMeta(lab.title_en, lab.title_zh, lab.category_key)
+    for lab in LAB_REGISTRY
 }
+_REGISTRY_BY_STEM = {lab.stem: lab for lab in LAB_REGISTRY}
 
 _NUMBER_PREFIX_RE = re.compile(r"^(\d+)[_\-\s.]*(.*)$")
 
@@ -301,6 +203,7 @@ def discover_labs(pages_dir: Path = DEFAULT_PAGES_DIR) -> list[LabEntry]:
     for idx, page_path in enumerate(list_page_files(pages_dir), start=1):
         number, fallback_title = _parse_number_and_fallback_title(page_path.stem)
         meta = CANONICAL_LABS.get(page_path.stem)
+        reg = _REGISTRY_BY_STEM.get(page_path.stem)
         if meta is not None:
             title_en = meta.title_en
             title_zh = meta.title_zh
@@ -323,6 +226,9 @@ def discover_labs(pages_dir: Path = DEFAULT_PAGES_DIR) -> list[LabEntry]:
                 title_en=title_en,
                 title_zh=title_zh,
                 category_key=category_key,
+                question_en=reg.question_en if reg else "",
+                question_zh=reg.question_zh if reg else "",
+                keywords=reg.keywords if reg else (),
             )
         )
     return labs
@@ -342,30 +248,20 @@ def filter_labs(
     query: str = "",
     category_key: str | None = None,
 ) -> list[LabEntry]:
-    """Filter labs by optional category key and case-insensitive search query."""
-    needle = query.strip().lower()
-    results: list[LabEntry] = []
-    for lab in labs:
-        if category_key and lab.category_key != category_key:
-            continue
-        if needle:
-            cat = CATEGORY_BY_KEY.get(lab.category_key)
-            haystack = " ".join(
-                [
-                    lab.number_badge,
-                    str(lab.number or lab.index),
-                    lab.filename,
-                    lab.stem,
-                    lab.title_en,
-                    lab.title_zh,
-                    cat.name_en if cat else "",
-                    cat.name_zh if cat else "",
-                ]
-            ).lower()
-            if needle not in haystack:
-                continue
-        results.append(lab)
-    return results
+    """Filter labs via mc_lab.lab_chrome.search_labs precision search.
+
+    Exact numbers match only that lab; whole-word acronyms (VaR) never match
+    longer words (Variance); EN/ZH keywords are supported.
+    """
+    matched_numbers = {
+        lab.number for lab in search_labs(query, category_key=category_key)
+    }
+    return [
+        lab
+        for lab in labs
+        if lab.number in matched_numbers
+        and (not category_key or lab.category_key == category_key)
+    ]
 
 
 def _ui_text(lang: str, en: str, zh: str) -> str:
@@ -391,7 +287,9 @@ def _render_lab_card(st_mod: Any, lab: LabEntry, lang: str) -> None:
             st_mod.page_link(lab.rel_path, label=open_label, icon=icon, width="stretch")
         else:
             st_mod.markdown(f"**{icon} {open_label}**")
-        st_mod.caption(f"`{lab.filename}`")
+        question = lab.card_question(lang)
+        if question:
+            st_mod.caption(question)
 
 
 def _render_sidebar(
@@ -432,6 +330,41 @@ def _render_sidebar(
                 "仅用于金融学习与教学演示，不构成任何投资或理财建议。",
             )
         )
+
+
+def _render_guided_path(st_mod: Any, lang: str) -> None:
+    """3-lab guided path #01 -> #02 -> #05 on one canonical contract."""
+    c = GUIDED_PATH_CONTRACT
+    st_mod.subheader(
+        _ui_text(
+            lang,
+            "Start Here: 3-Lab Guided Path "
+            f"(Same Contract: S=K={c['spot']:.0f}, T={c['maturity']:.0f}, "
+            f"r={float(c['rate']) * 100:.0f}%, σ={float(c['sigma']) * 100:.0f}%)",
+            "推荐入门路径：三步贯通同一期权合约"
+            f"（S=K={c['spot']:.0f}, T={c['maturity']:.0f}, "
+            f"r={float(c['rate']) * 100:.0f}%, σ={float(c['sigma']) * 100:.0f}%）",
+        )
+    )
+    steps_en = (
+        f"Simulate 100k paths → verify {BENCHMARK_MC} MC vs {BENCHMARK_BS} BS.",
+        "Measure sensitivities of the same call → Delta = 0.6368, Gamma = 0.0188.",
+        f"Feed {BENCHMARK_BS} back into bisection / Newton → recover σ = 20.0%.",
+    )
+    steps_zh = (
+        f"模拟 10 万条路径 → 验证 MC {BENCHMARK_MC} 对比 BS {BENCHMARK_BS}。",
+        "测同一看涨期权的敏感度 → Delta = 0.6368，Gamma = 0.0188。",
+        f"把 {BENCHMARK_BS} 代回二分法 / 牛顿法 → 反推 σ = 20.0%。",
+    )
+    cols = st_mod.columns(3)
+    for idx, (lab, col) in enumerate(zip(get_guided_path_labs(), cols, strict=True)):
+        with col, st_mod.container(border=True):
+            label = f"{_ui_text(lang, 'Step', '第')} {idx + 1} · {lab.badge} {lab.catalog_title(lang)}"
+            if hasattr(st_mod, "page_link"):
+                st_mod.page_link(lab.rel_path, label=label, width="stretch")
+            else:
+                st_mod.markdown(f"**{label}**")
+            st_mod.caption(_ui_text(lang, steps_en[idx], steps_zh[idx]))
 
 
 def main() -> None:
@@ -489,6 +422,8 @@ def main() -> None:
         f"{BENCHMARK_MC} / {BENCHMARK_BS}",
     )
 
+    st.divider()
+    _render_guided_path(st, lang_choice)
     st.divider()
 
     search_col, cat_col, view_col = st.columns([2.2, 1.6, 1.2])

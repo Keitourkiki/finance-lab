@@ -32,7 +32,8 @@ dependencies = [
 
 [project.optional-dependencies]
 ui = [
-    "streamlit>=1.40",
+    "streamlit>=1.50.0",
+    "plotly>=5.18.0",
     "pandas>=2.2",
 ]
 dev = [
@@ -52,6 +53,13 @@ version = { attr = "mc_lab.__version__" }
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+markers = [
+    "unit: fast pure-Python/NumPy unit tests (no Streamlit)",
+    "integration: multi-module CLI and math integration tests",
+    "apptest: Streamlit AppTest rendering and verification-panel tests",
+    "revisit: cross-page home -> lab -> home -> lab state-persistence tests",
+    "slow: long-running full-matrix tests",
+]
 
 [tool.ruff]
 line-length = 100

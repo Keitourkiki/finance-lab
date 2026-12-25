@@ -82,7 +82,7 @@ pip install -r requirements.txt
 Optional editable package install (installs the UI extras and registers the `mc-lab` console command):
 
 ```bash
-pip install -e ".[ui]"
+pip install -e ".[ui,dev]"
 ```
 
 ### 2. Run the Streamlit app
