@@ -10,16 +10,18 @@ At sigma=40%, endpoint MC = 18.0072 vs BS = 18.0230.
 
 from __future__ import annotations
 
-from math import erf, exp, isfinite, log, sqrt
+from math import exp, isfinite, log, sqrt
 from time import perf_counter
 from typing import Any
 
 import numpy as np
 
+from mc_lab.stats_helpers import norm_sf
+
 
 def norm_cdf(x: float) -> float:
     """Standard normal cumulative distribution function."""
-    return 0.5 * (1.0 + erf(x / sqrt(2.0)))
+    return norm_sf(-x)
 
 
 def norm_pdf(x: float) -> float:
@@ -100,7 +102,7 @@ def black_scholes_greeks(
         n_neg_d1 = norm_cdf(-d1)
         n_neg_d2 = norm_cdf(-d2)
         price = K * discount * n_neg_d2 - S0 * n_neg_d1
-        delta = norm_cdf(d1) - 1.0
+        delta = -n_neg_d1
         theta = -(S0 * pdf_d1 * sigma) / (2.0 * sqrt_t) + r * K * discount * n_neg_d2
         rho = -K * T * discount * n_neg_d2
 
@@ -406,7 +408,7 @@ def implied_volatility(
         lower = max(K * discount - S0, 0.0)
         upper = K * discount
 
-    if market_price <= lower + 1e-12 or market_price >= upper - 1e-12:
+    if not lower < market_price < upper:
         raise ValueError(
             f"market_price={market_price:.4f} is outside European no-arbitrage "
             f"bounds ({lower:.4f}, {upper:.4f}) for {opt}."

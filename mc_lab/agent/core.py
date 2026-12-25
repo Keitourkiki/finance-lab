@@ -17,8 +17,13 @@ import random
 import re
 from dataclasses import dataclass, replace
 
-from mc_lab.stats_helpers import norm_cdf as _norm_cdf
 from mc_lab.stats_helpers import norm_pdf as _norm_pdf
+from mc_lab.stats_helpers import norm_sf
+
+
+def _norm_cdf(x: float) -> float:
+    """Evaluate Phi(x) without cancellation in the left tail."""
+    return norm_sf(-x)
 
 
 def detect_language(text: str) -> str:
@@ -104,7 +109,7 @@ def black_scholes(p: OptionParams) -> dict:
         theta = (theta_common - r * k * disc * _norm_cdf(d2)) / 365.0
         rho = k * t * disc * _norm_cdf(d2) / 100.0
     else:
-        price, delta = put, _norm_cdf(d1) - 1.0
+        price, delta = put, -_norm_cdf(-d1)
         theta = (theta_common + r * k * disc * _norm_cdf(-d2)) / 365.0
         rho = -k * t * disc * _norm_cdf(-d2) / 100.0
     parity_gap = (call - put) - (s - k * disc)

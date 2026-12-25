@@ -220,3 +220,32 @@ def test_newton_reprices_below_previous_volatility_floor():
     price = pricing.black_scholes_call(*args, 1e-7)[0]
     iv = pricing.implied_volatility(price, *args, tol=1e-10)
     assert abs(pricing.black_scholes_call(*args, iv)[0] - price) <= 1e-10
+
+
+@pytest.mark.parametrize(("spot", "strike", "option_type", "delta"), [
+    (100, 520, "call", 1.923347386670023e-16),
+    (520, 100, "put", -3.612488941031464e-17),
+])
+def test_deep_otm_price_and_delta(spot, strike, option_type, delta):
+    from mc_lab import stats_helpers
+    from mc_lab.agent import core, hosted
+
+    # 70-digit evaluation of the normal integral. At r=0 swapping spot and
+    # strike maps the call to an equal-price put. An absolute tolerance
+    # around 1e-12 would accidentally allow zero or even negative prices.
+    price = 4.485313733366153e-16
+    expected = pytest.approx(price, rel=1e-10, abs=0)
+    expected_delta = pytest.approx(delta, rel=1e-12, abs=0)
+    args = (spot, strike, 1, 0, 0.2, option_type)
+    assert stats_helpers.bs_price(*args) == expected
+    greeks = stats_helpers.bs_greeks(*args)
+    assert greeks.price == expected and greeks.delta == expected_delta
+    for result in (
+        pricing.black_scholes_greeks(*args),
+        core.black_scholes(core.OptionParams(*args)),
+        hosted.black_scholes(hosted.OptionParams(*args)),
+    ):
+        assert result["price"] == expected
+        assert result["delta"] == expected_delta
+    iv = pricing.implied_volatility(price, spot, strike, 1, 0, option_type, tol=1e-25)
+    assert iv == pytest.approx(0.2, abs=1e-10)

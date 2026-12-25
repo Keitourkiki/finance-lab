@@ -11,6 +11,7 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from mc_lab import stats_helpers  # noqa: E402
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 from mc_lab.state_store import NO_DEFAULT, run_with_state_persistence  # noqa: E402
 
@@ -33,14 +34,10 @@ PERSISTED_PARAMS = {
     'active_smile_preset': NO_DEFAULT,
     'smile_initialized': NO_DEFAULT,
 }
-from mc_lab.stats_helpers import norm_cdf, norm_pdf  # noqa: E402
 
 # =============================================================================
 # 1. Mathematical Core: Black-Scholes & Implied Volatility Solvers
 # =============================================================================
-
-SQRT_2 = math.sqrt(2.0)
-SQRT_2PI = math.sqrt(2.0 * math.pi)
 
 
 def no_arbitrage_bounds(S, K, T, r, option_type="call"):
@@ -57,64 +54,25 @@ def no_arbitrage_bounds(S, K, T, r, option_type="call"):
 
 def bs_price(S, K, T, r, sigma, option_type="call"):
     """Black-Scholes-Merton price for a non-dividend-paying European option."""
-    if T <= 0.0:
-        if option_type == "call":
-            return max(0.0, S - K)
-        return max(0.0, K - S)
-
-    disc_k = K * math.exp(-r * T)
-    if sigma <= 0.0:
-        if option_type == "call":
-            return max(0.0, S - disc_k)
-        return max(0.0, disc_k - S)
-
-    sqrt_t = math.sqrt(T)
-    vol_sqrt_t = sigma * sqrt_t
-    d1 = (math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / vol_sqrt_t
-    d2 = d1 - vol_sqrt_t
-
-    if option_type == "call":
-        return S * norm_cdf(d1) - disc_k * norm_cdf(d2)
-    return disc_k * norm_cdf(-d2) - S * norm_cdf(-d1)
+    return stats_helpers.bs_price(S, K, T, r, sigma, option_type)
 
 
 def bs_vega(S, K, T, r, sigma):
     """Black-Scholes Vega (dPrice / dSigma) per 1.00 change in volatility."""
     if T <= 0.0 or sigma <= 0.0 or S <= 0.0 or K <= 0.0:
         return 0.0
-    sqrt_t = math.sqrt(T)
-    vol_sqrt_t = sigma * sqrt_t
-    d1 = (math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / vol_sqrt_t
-    return S * sqrt_t * norm_pdf(d1)
+    return stats_helpers.bs_greeks(S, K, T, r, sigma).vega
 
 
 def bs_greeks(S, K, T, r, sigma, option_type="call"):
     """Compute core Black-Scholes Greeks at a given volatility."""
-    sqrt_t = math.sqrt(T)
-    vol_sqrt_t = sigma * sqrt_t
-    disc_k = K * math.exp(-r * T)
-    d1 = (math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / vol_sqrt_t
-    d2 = d1 - vol_sqrt_t
-    pdf_d1 = norm_pdf(d1)
-
-    gamma = pdf_d1 / (S * vol_sqrt_t)
-    vega = S * sqrt_t * pdf_d1
-
-    if option_type == "call":
-        delta = norm_cdf(d1)
-        theta = -(S * pdf_d1 * sigma) / (2.0 * sqrt_t) - r * disc_k * norm_cdf(d2)
-        rho = K * T * math.exp(-r * T) * norm_cdf(d2)
-    else:
-        delta = norm_cdf(d1) - 1.0
-        theta = -(S * pdf_d1 * sigma) / (2.0 * sqrt_t) + r * disc_k * norm_cdf(-d2)
-        rho = -K * T * math.exp(-r * T) * norm_cdf(-d2)
-
+    greeks = stats_helpers.bs_greeks(S, K, T, r, sigma, option_type)
     return {
-        "delta": delta,
-        "gamma": gamma,
-        "vega": vega,
-        "theta": theta,
-        "rho": rho,
+        "delta": greeks.delta,
+        "gamma": greeks.gamma,
+        "vega": greeks.vega,
+        "theta": greeks.theta,
+        "rho": greeks.rho,
     }
 
 

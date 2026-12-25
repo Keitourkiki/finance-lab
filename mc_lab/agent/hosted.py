@@ -23,7 +23,7 @@ from uuid import uuid4
 
 
 def _norm_cdf(x: float) -> float:
-    return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
+    return 0.5 * math.erfc(-x / math.sqrt(2.0))
 
 
 def _norm_pdf(x: float) -> float:
@@ -113,7 +113,7 @@ def black_scholes(p: OptionParams) -> dict:
         theta = (theta_common - r * k * disc * _norm_cdf(d2)) / 365.0
         rho = k * t * disc * _norm_cdf(d2) / 100.0
     else:
-        price, delta = put, _norm_cdf(d1) - 1.0
+        price, delta = put, -_norm_cdf(-d1)
         theta = (theta_common + r * k * disc * _norm_cdf(-d2)) / 365.0
         rho = -k * t * disc * _norm_cdf(-d2) / 100.0
     parity_gap = (call - put) - (s - k * disc)

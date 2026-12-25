@@ -540,7 +540,7 @@ def solve_implied_volatility(
             hi = mid
 
     raise ValueError(
-        f"IV solver did not converge within {max_iter} bisection steps "
+        f"IV solver did not converge at the bisection limit of {max_iter} "
         f"(price residual {residual:.3g}, tol={tol:g})."
     )
 
