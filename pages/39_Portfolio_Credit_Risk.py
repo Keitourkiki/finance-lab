@@ -13,7 +13,28 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
-from mc_lab.state_store import run_with_state_persistence  # noqa: E402
+from mc_lab.state_store import NO_DEFAULT, run_with_state_persistence  # noqa: E402
+
+# R5 cross-page edit persistence allowlist: session key -> default
+# (NO_DEFAULT = page init/default applies; "*" = dynamic key prefix;
+# language value is carried by canonical flab::lang, default declares style).
+PERSISTED_PARAMS = {
+    'flab::w::lab39::lang': "en",
+    'flab::w::lab39::preset_key': NO_DEFAULT,
+    'flab::w::lab39::n_sims': 20000,
+    'flab::w::lab39::rho': 0.25,
+    'flab::w::lab39::alpha': 0.99,
+    'flab::w::lab39::rf_pct': 3.5,
+    'flab::w::lab39::recovery_pct': 40.0,
+    'flab::w::lab39::reval_mode': 'value',
+    'flab::w::lab39::sel_rating': NO_DEFAULT,
+    'spread_*': NO_DEFAULT,
+    'flab::w::lab39::n_custom': 6,
+    'cust_r_*': NO_DEFAULT,
+    'cust_n_*': NO_DEFAULT,
+    'cust_c_*': NO_DEFAULT,
+    'cust_m_*': NO_DEFAULT,
+}
 from mc_lab.stats_helpers import norm_ppf  # noqa: E402
 from mc_lab.tail_risk import compute_var_es as _exact_var_es  # noqa: E402
 
@@ -1334,7 +1355,7 @@ def main() -> None:
         TEXTS["en"]["lang_label"],
         options=("en", "zh"),
         format_func=lambda x: "English" if x == "en" else "中文",
-        horizontal=True,
+        horizontal=True, key="flab::w::lab39::lang",
     )
     t = TEXTS[lang_choice]
 
@@ -1359,7 +1380,7 @@ def main() -> None:
     preset_key = st.sidebar.selectbox(
         t["preset_label"],
         options=list(preset_options.keys()),
-        format_func=lambda k: preset_options[k],
+        format_func=lambda k: preset_options[k], key="flab::w::lab39::preset_key",
     )
 
     n_sims = int(
@@ -1367,9 +1388,8 @@ def main() -> None:
             t["n_sims_label"],
             min_value=2000,
             max_value=60000,
-            value=20000,
             step=2000,
-            help=t["n_sims_help"],
+            help=t["n_sims_help"], key="flab::w::lab39::n_sims",
         )
     )
 
@@ -1378,9 +1398,8 @@ def main() -> None:
             t["rho_label"],
             min_value=0.00,
             max_value=0.90,
-            value=0.25,
             step=0.05,
-            help=t["rho_help"],
+            help=t["rho_help"], key="flab::w::lab39::rho",
         )
     )
 
@@ -1388,9 +1407,8 @@ def main() -> None:
         st.sidebar.selectbox(
             t["alpha_label"],
             options=(0.95, 0.975, 0.99, 0.995),
-            index=2,
             format_func=lambda a: f"{a * 100.0:.1f}%",
-            help=t["alpha_help"],
+            help=t["alpha_help"], key="flab::w::lab39::alpha",
         )
     )
 
@@ -1399,9 +1417,8 @@ def main() -> None:
             t["rf_label"],
             min_value=0.0,
             max_value=20.0,
-            value=3.5,
             step=0.25,
-            help=t["rf_help"],
+            help=t["rf_help"], key="flab::w::lab39::rf_pct",
         )
     )
     rf = rf_pct / 100.0
@@ -1411,9 +1428,8 @@ def main() -> None:
             t["recovery_label"],
             min_value=0.0,
             max_value=90.0,
-            value=40.0,
             step=5.0,
-            help=t["recovery_help"],
+            help=t["recovery_help"], key="flab::w::lab39::recovery_pct",
         )
     )
     recovery = recovery_pct / 100.0
@@ -1457,8 +1473,7 @@ def main() -> None:
                     t["custom_num_bonds"],
                     min_value=1,
                     max_value=12,
-                    value=6,
-                    step=1,
+                    step=1, key="flab::w::lab39::n_custom",
                 )
             )
             portfolio_list = []
@@ -1725,7 +1740,7 @@ def main() -> None:
             t["reval_mode_label"],
             options=("value", "loss"),
             format_func=lambda m: t["reval_mode_value"] if m == "value" else t["reval_mode_loss"],
-            horizontal=True,
+            horizontal=True, key="flab::w::lab39::reval_mode",
         )
         mat_to_show = val_tables["v1_matrix"] if reval_mode == "value" else val_tables["loss_matrix"]
         reval_rows = []
@@ -1750,7 +1765,7 @@ def main() -> None:
         sel_rating = st.selectbox(
             t["thresh_select_rating"],
             options=NON_DEFAULT_RATINGS,
-            index=3,  # BBB default
+            index=3, key="flab::w::lab39::sel_rating",  # BBB default
         )
         sel_r_idx = RATING_TO_IDX[sel_rating]
 
@@ -2128,4 +2143,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    run_with_state_persistence(main, "lab39")
+    run_with_state_persistence(main, "lab39", PERSISTED_PARAMS)

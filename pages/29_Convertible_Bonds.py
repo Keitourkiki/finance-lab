@@ -22,6 +22,29 @@ if str(_REPO_ROOT) not in sys.path:
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 from mc_lab.state_store import run_with_state_persistence  # noqa: E402
 
+# R5 cross-page edit persistence allowlist: session key -> default
+# (NO_DEFAULT = page init/default applies; "*" = dynamic key prefix;
+# language value is carried by canonical flab::lang, default declares style).
+PERSISTED_PARAMS = {
+    'flab::w::lab29::lang': "English",
+    'flab::w::lab29::face': 100.0,
+    'flab::w::lab29::coupon_pct': 3.0,
+    'flab::w::lab29::freq': 2,
+    'flab::w::lab29::maturity': 5.0,
+    'flab::w::lab29::conv_ratio': 1.0,
+    'flab::w::lab29::s0': 85.0,
+    'flab::w::lab29::sigma_pct': 30.0,
+    'flab::w::lab29::q_pct': 1.0,
+    'flab::w::lab29::r_pct': 4.0,
+    'flab::w::lab29::spread_bps': 250.0,
+    'flab::w::lab29::callable_flag': False,
+    'flab::w::lab29::call_price': 115.0,
+    'flab::w::lab29::puttable_flag': False,
+    'flab::w::lab29::put_price': 95.0,
+    'flab::w::lab29::n_steps': 120,
+    'flab::w::lab29::seed': 42,
+}
+
 # =============================================================================
 # 1. Bilingual Translation Dictionary (English & Chinese)
 #    Every key accessed via t[...] or pt[...] is defined identically in BOTH.
@@ -1232,7 +1255,7 @@ def main() -> None:
     lang_choice = st.sidebar.radio(
         TRANSLATIONS["en"]["lang_label"],
         options=["English", "中文"],
-        horizontal=True,
+        horizontal=True, key="flab::w::lab29::lang",
     )
     lang = "en" if lang_choice == "English" else "zh"
     t = TRANSLATIONS[lang]
@@ -1242,48 +1265,48 @@ def main() -> None:
 
     # Sidebar: Bond Terms
     st.sidebar.markdown(f"### {t['sb_bond_hdr']}")
-    face = st.sidebar.number_input(t["inp_face"], min_value=10.0, max_value=10000.0, value=100.0, step=10.0)
-    coupon_pct = st.sidebar.slider(t["inp_coupon"], min_value=0.0, max_value=12.0, value=3.0, step=0.25)
-    freq = st.sidebar.selectbox(t["inp_freq"], options=[1, 2], index=1)
-    maturity = st.sidebar.slider(t["inp_t"], min_value=1.0, max_value=10.0, value=5.0, step=0.5)
+    face = st.sidebar.number_input(t["inp_face"], min_value=10.0, max_value=10000.0, step=10.0, key="flab::w::lab29::face")
+    coupon_pct = st.sidebar.slider(t["inp_coupon"], min_value=0.0, max_value=12.0, step=0.25, key="flab::w::lab29::coupon_pct")
+    freq = st.sidebar.selectbox(t["inp_freq"], options=[1, 2], key="flab::w::lab29::freq")
+    maturity = st.sidebar.slider(t["inp_t"], min_value=1.0, max_value=10.0, step=0.5, key="flab::w::lab29::maturity")
     conv_ratio = st.sidebar.number_input(
-        t["inp_cr"], min_value=0.05, max_value=100.0, value=1.00, step=0.05, format="%.2f", help=t["help_cr"]
+        t["inp_cr"], min_value=0.05, max_value=100.0, step=0.05, format="%.2f", help=t["help_cr"], key="flab::w::lab29::conv_ratio"
     )
 
     # Sidebar: Equity & Credit Market
     st.sidebar.markdown(f"### {t['sb_mkt_hdr']}")
-    s0 = st.sidebar.number_input(t["inp_s0"], min_value=1.0, max_value=5000.0, value=85.0, step=5.0)
+    s0 = st.sidebar.number_input(t["inp_s0"], min_value=1.0, max_value=5000.0, step=5.0, key="flab::w::lab29::s0")
     k_conv = face / max(conv_ratio, 1e-9)
     st.sidebar.caption(t["sb_conv_px_hint"].format(k_conv=k_conv, parity=conv_ratio * s0))
-    sigma_pct = st.sidebar.slider(t["inp_sigma"], min_value=5.0, max_value=90.0, value=30.0, step=1.0)
-    q_pct = st.sidebar.slider(t["inp_q"], min_value=0.0, max_value=8.0, value=1.0, step=0.25)
-    r_pct = st.sidebar.slider(t["inp_r"], min_value=0.0, max_value=10.0, value=4.0, step=0.25)
+    sigma_pct = st.sidebar.slider(t["inp_sigma"], min_value=5.0, max_value=90.0, step=1.0, key="flab::w::lab29::sigma_pct")
+    q_pct = st.sidebar.slider(t["inp_q"], min_value=0.0, max_value=8.0, step=0.25, key="flab::w::lab29::q_pct")
+    r_pct = st.sidebar.slider(t["inp_r"], min_value=0.0, max_value=10.0, step=0.25, key="flab::w::lab29::r_pct")
     spread_bps = st.sidebar.slider(
-        t["inp_spread"], min_value=0.0, max_value=1000.0, value=250.0, step=25.0, help=t["help_spread"]
+        t["inp_spread"], min_value=0.0, max_value=1000.0, step=25.0, help=t["help_spread"], key="flab::w::lab29::spread_bps"
     )
 
     # Sidebar: Optional Call & Put Features
     st.sidebar.markdown(f"### {t['sb_feat_hdr']}")
-    callable_flag = st.sidebar.checkbox(t["inp_call_on"], value=False, help=t["help_call"])
+    callable_flag = st.sidebar.checkbox(t["inp_call_on"], help=t["help_call"], key="flab::w::lab29::callable_flag")
     call_price = st.sidebar.number_input(
-        t["inp_call_px"], min_value=10.0, max_value=10000.0, value=115.0, step=5.0
+        t["inp_call_px"], min_value=10.0, max_value=10000.0, step=5.0, key="flab::w::lab29::call_price"
     )
     call_prot = st.sidebar.slider(
-        t["inp_call_prot"], min_value=0.0, max_value=float(maturity), value=min(2.0, float(maturity)), step=0.5
+        t["inp_call_prot"], min_value=0.0, max_value=float(maturity), value=min(2.0, float(maturity)), step=0.5, key="flab::w::lab29::call_prot"
     )
-    puttable_flag = st.sidebar.checkbox(t["inp_put_on"], value=False, help=t["help_put"])
+    puttable_flag = st.sidebar.checkbox(t["inp_put_on"], help=t["help_put"], key="flab::w::lab29::puttable_flag")
     put_price = st.sidebar.number_input(
-        t["inp_put_px"], min_value=0.0, max_value=10000.0, value=95.0, step=5.0
+        t["inp_put_px"], min_value=0.0, max_value=10000.0, step=5.0, key="flab::w::lab29::put_price"
     )
     put_start = st.sidebar.slider(
-        t["inp_put_start"], min_value=0.0, max_value=float(maturity), value=min(2.0, float(maturity)), step=0.5
+        t["inp_put_start"], min_value=0.0, max_value=float(maturity), value=min(2.0, float(maturity)), step=0.5, key="flab::w::lab29::put_start"
     )
 
     # Sidebar: Numerical Settings
     st.sidebar.markdown(f"### {t['sb_num_hdr']}")
-    n_steps = st.sidebar.slider(t["inp_n_steps"], min_value=40, max_value=300, value=120, step=20)
+    n_steps = st.sidebar.slider(t["inp_n_steps"], min_value=40, max_value=300, step=20, key="flab::w::lab29::n_steps")
     seed = st.sidebar.number_input(
-        t["inp_seed"], min_value=0, max_value=999999, value=42, step=1, help=t["help_seed"]
+        t["inp_seed"], min_value=0, max_value=999999, step=1, help=t["help_seed"], key="flab::w::lab29::seed"
     )
 
     coupon_rate = coupon_pct / 100.0
@@ -2012,4 +2035,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    run_with_state_persistence(main, "lab29")
+    run_with_state_persistence(main, "lab29", PERSISTED_PARAMS)

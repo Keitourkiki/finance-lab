@@ -11,7 +11,22 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
-from mc_lab.state_store import run_with_state_persistence  # noqa: E402
+from mc_lab.state_store import NO_DEFAULT, run_with_state_persistence  # noqa: E402
+
+# R5 cross-page edit persistence allowlist: session key -> default
+# (NO_DEFAULT = page init/default applies; "*" = dynamic key prefix;
+# language value is carried by canonical flab::lang, default declares style).
+PERSISTED_PARAMS = {
+    'flab::w::lab04::lang': "English",
+    'face': NO_DEFAULT,
+    'coupon_pct': NO_DEFAULT,
+    'maturity': NO_DEFAULT,
+    'ytm_pct': NO_DEFAULT,
+    'freq': NO_DEFAULT,
+    'shock_bps': NO_DEFAULT,
+    'target_price': NO_DEFAULT,
+    'yc_*': NO_DEFAULT,
+}
 
 # ---------------------------------------------------------------------------
 # Page Configuration (must be the first Streamlit call)
@@ -943,7 +958,7 @@ def main():
     lang_choice = st.sidebar.radio(
         "Language / 语言",
         options=["English", "中文"],
-        horizontal=True,
+        horizontal=True, key="flab::w::lab04::lang",
     )
     lang = "en" if lang_choice == "English" else "zh"
     t = TEXT[lang]
@@ -1496,4 +1511,4 @@ def main():
 
 
 if __name__ == "__main__":
-    run_with_state_persistence(main, "lab04")
+    run_with_state_persistence(main, "lab04", PERSISTED_PARAMS)

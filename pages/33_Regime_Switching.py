@@ -24,7 +24,26 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
-from mc_lab.state_store import run_with_state_persistence  # noqa: E402
+from mc_lab.state_store import NO_DEFAULT, run_with_state_persistence  # noqa: E402
+
+# R5 cross-page edit persistence allowlist: session key -> default
+# (NO_DEFAULT = page init/default applies; "*" = dynamic key prefix;
+# language value is carried by canonical flab::lang, default declares style).
+PERSISTED_PARAMS = {
+    'lang': "en",
+    'preset_key': NO_DEFAULT,
+    'n_periods': NO_DEFAULT,
+    'mu_bull': NO_DEFAULT,
+    'sigma_bull': NO_DEFAULT,
+    'p00': NO_DEFAULT,
+    'mu_bear': NO_DEFAULT,
+    'sigma_bear': NO_DEFAULT,
+    'p11': NO_DEFAULT,
+    'max_iter': NO_DEFAULT,
+    'tol_exp': NO_DEFAULT,
+    'trans_tol': NO_DEFAULT,
+    'flab::w::lab33::zoom_start': 1,
+}
 
 # ---------------------------------------------------------------------------
 # Constants & Presets
@@ -1625,8 +1644,7 @@ def main() -> None:
             zoom_start = st.slider(
                 t["states_zoom_slider"],
                 min_value=1,
-                max_value=max_start,
-                value=1,
+                max_value=max_start, key="flab::w::lab33::zoom_start",
             )
         else:
             zoom_start = 1
@@ -2072,4 +2090,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    run_with_state_persistence(main, "lab33")
+    run_with_state_persistence(main, "lab33", PERSISTED_PARAMS)

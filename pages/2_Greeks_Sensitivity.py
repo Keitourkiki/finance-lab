@@ -12,7 +12,24 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
-from mc_lab.state_store import run_with_state_persistence  # noqa: E402
+from mc_lab.state_store import NO_DEFAULT, run_with_state_persistence  # noqa: E402
+
+# R5 cross-page edit persistence allowlist: session key -> default
+# (NO_DEFAULT = page init/default applies; "*" = dynamic key prefix;
+# language value is carried by canonical flab::lang, default declares style).
+PERSISTED_PARAMS = {
+    'flab::w::lab02::lang': "English",
+    'opt_type': NO_DEFAULT,
+    'flab::w::lab02::unit_mode': 'practitioner',
+    'S': NO_DEFAULT,
+    'K': NO_DEFAULT,
+    'T': NO_DEFAULT,
+    'r_pct': NO_DEFAULT,
+    'sigma_pct': NO_DEFAULT,
+    'flab::w::lab02::selected_greek': NO_DEFAULT,
+    'flab::w::lab02::dS': 5.0,
+    'flab::w::lab02::dSig_pct': 0.0,
+}
 from mc_lab.stats_helpers import norm_cdf as _norm_cdf_scalar  # noqa: E402
 from mc_lab.stats_helpers import norm_cdf_array, norm_pdf_array  # noqa: E402
 from mc_lab.stats_helpers import norm_pdf as _norm_pdf_scalar  # noqa: E402
@@ -983,7 +1000,7 @@ def main():
     lang_choice = st.sidebar.radio(
         "Language / 语言",
         options=["English", "中文"],
-        horizontal=True,
+        horizontal=True, key="flab::w::lab02::lang",
     )
     lang = "en" if lang_choice == "English" else "zh"
     t = TEXT[lang]
@@ -1033,7 +1050,7 @@ def main():
     unit_mode = st.sidebar.radio(
         t["unit_mode"],
         options=["practitioner", "calculus"],
-        format_func=lambda x: t["unit_practitioner"] if x == "practitioner" else t["unit_calculus"],
+        format_func=lambda x: t["unit_practitioner"] if x == "practitioner" else t["unit_calculus"], key="flab::w::lab02::unit_mode",
     )
 
     S = st.sidebar.slider(t["slider_S"], min_value=10.0, max_value=250.0, step=1.0, key="S")
@@ -1189,7 +1206,7 @@ def main():
         selected_greek = st.selectbox(
             t["explainer_select"],
             options=GREEK_KEYS,
-            format_func=lambda k: f"{t['greek_names'][k]}  —  {analytic_disp[k]:+.5f} ({units[k]})",
+            format_func=lambda k: f"{t['greek_names'][k]}  —  {analytic_disp[k]:+.5f} ({units[k]})", key="flab::w::lab02::selected_greek",
         )
 
         exp_info = t["explainers"][selected_greek]
@@ -1243,14 +1260,14 @@ def main():
 
         sc1, sc2, sc3 = st.columns(3)
         max_days_shock = max(1, int(T * DAYS_PER_YEAR) - 1)
-        dS = sc1.slider(t["shock_dS"], min_value=-20.0, max_value=20.0, value=5.0, step=0.5)
-        dSig_pct = sc2.slider(t["shock_dSig"], min_value=-10.0, max_value=10.0, value=0.0, step=0.5)
+        dS = sc1.slider(t["shock_dS"], min_value=-20.0, max_value=20.0, step=0.5, key="flab::w::lab02::dS")
+        dSig_pct = sc2.slider(t["shock_dSig"], min_value=-10.0, max_value=10.0, step=0.5, key="flab::w::lab02::dSig_pct")
         dDays = sc3.slider(
             t["shock_dDays"],
             min_value=0,
             max_value=min(60, max_days_shock),
             value=min(5, max_days_shock),
-            step=1,
+            step=1, key="flab::w::lab02::dDays",
         )
 
         new_S = max(0.5, S + dS)
@@ -1445,4 +1462,4 @@ def main():
 
 
 if __name__ == "__main__":
-    run_with_state_persistence(main, "lab02")
+    run_with_state_persistence(main, "lab02", PERSISTED_PARAMS)

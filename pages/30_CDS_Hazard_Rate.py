@@ -20,7 +20,27 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
-from mc_lab.state_store import run_with_state_persistence  # noqa: E402
+from mc_lab.state_store import NO_DEFAULT, run_with_state_persistence  # noqa: E402
+
+# R5 cross-page edit persistence allowlist: session key -> default
+# (NO_DEFAULT = page init/default applies; "*" = dynamic key prefix;
+# language value is carried by canonical flab::lang, default declares style).
+PERSISTED_PARAMS = {
+    'flab::w::lab30::lang': "English",
+    'flab::w::lab30::s1_bps': 60.0,
+    'flab::w::lab30::s3_bps': 95.0,
+    'flab::w::lab30::s5_bps': 130.0,
+    'flab::w::lab30::s7_bps': 155.0,
+    'flab::w::lab30::s10_bps': 175.0,
+    'flab::w::lab30::rec_pct': 40.0,
+    'flab::w::lab30::r_pct': 3.5,
+    'flab::w::lab30::trade_t': 5.0,
+    'flab::w::lab30::coupon_bps': 100.0,
+    'flab::w::lab30::notional_m': 10.0,
+    'flab::w::lab30::side_choice': NO_DEFAULT,
+    'flab::w::lab30::n_paths': 10000,
+    'flab::w::lab30::seed': 42,
+}
 
 # =============================================================================
 # 1. Bilingual Translation Dictionary (English & Chinese)
@@ -1071,7 +1091,7 @@ def main() -> None:
     lang_choice = st.sidebar.radio(
         TRANSLATIONS["en"]["lang_label"],
         options=["English", "中文"],
-        horizontal=True,
+        horizontal=True, key="flab::w::lab30::lang",
     )
     lang = "en" if lang_choice == "English" else "zh"
     t = TRANSLATIONS[lang]
@@ -1081,36 +1101,36 @@ def main() -> None:
 
     # Sidebar: Market Par CDS Curve
     st.sidebar.markdown(f"### {t['sb_curve_hdr']}")
-    s1_bps = st.sidebar.slider(t["inp_s1"], min_value=5.0, max_value=1200.0, value=60.0, step=5.0)
-    s3_bps = st.sidebar.slider(t["inp_s3"], min_value=5.0, max_value=1200.0, value=95.0, step=5.0)
-    s5_bps = st.sidebar.slider(t["inp_s5"], min_value=5.0, max_value=1200.0, value=130.0, step=5.0)
-    s7_bps = st.sidebar.slider(t["inp_s7"], min_value=5.0, max_value=1200.0, value=155.0, step=5.0)
-    s10_bps = st.sidebar.slider(t["inp_s10"], min_value=5.0, max_value=1200.0, value=175.0, step=5.0)
+    s1_bps = st.sidebar.slider(t["inp_s1"], min_value=5.0, max_value=1200.0, step=5.0, key="flab::w::lab30::s1_bps")
+    s3_bps = st.sidebar.slider(t["inp_s3"], min_value=5.0, max_value=1200.0, step=5.0, key="flab::w::lab30::s3_bps")
+    s5_bps = st.sidebar.slider(t["inp_s5"], min_value=5.0, max_value=1200.0, step=5.0, key="flab::w::lab30::s5_bps")
+    s7_bps = st.sidebar.slider(t["inp_s7"], min_value=5.0, max_value=1200.0, step=5.0, key="flab::w::lab30::s7_bps")
+    s10_bps = st.sidebar.slider(t["inp_s10"], min_value=5.0, max_value=1200.0, step=5.0, key="flab::w::lab30::s10_bps")
 
     # Sidebar: Recovery & Interest Rate
     st.sidebar.markdown(f"### {t['sb_mkt_hdr']}")
     rec_pct = st.sidebar.slider(
-        t["inp_rec"], min_value=0.0, max_value=80.0, value=40.0, step=5.0, help=t["help_rec"]
+        t["inp_rec"], min_value=0.0, max_value=80.0, step=5.0, help=t["help_rec"], key="flab::w::lab30::rec_pct"
     )
-    r_pct = st.sidebar.slider(t["inp_r"], min_value=0.0, max_value=10.0, value=3.5, step=0.25)
+    r_pct = st.sidebar.slider(t["inp_r"], min_value=0.0, max_value=10.0, step=0.25, key="flab::w::lab30::r_pct")
 
     # Sidebar: Off-Market CDS Contract
     st.sidebar.markdown(f"### {t['sb_trade_hdr']}")
-    trade_t = st.sidebar.slider(t["inp_trade_t"], min_value=0.5, max_value=10.0, value=5.0, step=0.25)
+    trade_t = st.sidebar.slider(t["inp_trade_t"], min_value=0.5, max_value=10.0, step=0.25, key="flab::w::lab30::trade_t")
     coupon_bps = st.sidebar.slider(
-        t["inp_coupon"], min_value=0.0, max_value=800.0, value=100.0, step=25.0, help=t["help_coupon"]
+        t["inp_coupon"], min_value=0.0, max_value=800.0, step=25.0, help=t["help_coupon"], key="flab::w::lab30::coupon_bps"
     )
     notional_m = st.sidebar.number_input(
-        t["inp_notional"], min_value=1.0, max_value=500.0, value=10.0, step=1.0
+        t["inp_notional"], min_value=1.0, max_value=500.0, step=1.0, key="flab::w::lab30::notional_m"
     )
-    side_choice = st.sidebar.radio(t["inp_side"], options=[t["side_buy"], t["side_sell"]])
+    side_choice = st.sidebar.radio(t["inp_side"], options=[t["side_buy"], t["side_sell"]], key="flab::w::lab30::side_choice")
     is_buyer = side_choice == t["side_buy"]
 
     # Sidebar: Simulation
     st.sidebar.markdown(f"### {t['sb_sim_hdr']}")
-    n_paths = st.sidebar.slider(t["inp_n_paths"], min_value=2000, max_value=30000, value=10000, step=2000)
+    n_paths = st.sidebar.slider(t["inp_n_paths"], min_value=2000, max_value=30000, step=2000, key="flab::w::lab30::n_paths")
     seed = st.sidebar.number_input(
-        t["inp_seed"], min_value=0, max_value=999999, value=42, step=1, help=t["help_seed"]
+        t["inp_seed"], min_value=0, max_value=999999, step=1, help=t["help_seed"], key="flab::w::lab30::seed"
     )
 
     tenors = (1.0, 3.0, 5.0, 7.0, 10.0)
@@ -1750,4 +1770,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    run_with_state_persistence(main, "lab30")
+    run_with_state_persistence(main, "lab30", PERSISTED_PARAMS)

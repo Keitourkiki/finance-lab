@@ -15,6 +15,22 @@ if str(_REPO_ROOT) not in sys.path:
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 from mc_lab.state_store import run_with_state_persistence  # noqa: E402
 
+# R5 cross-page edit persistence allowlist: session key -> default
+# (NO_DEFAULT = page init/default applies; "*" = dynamic key prefix;
+# language value is carried by canonical flab::lang, default declares style).
+PERSISTED_PARAMS = {
+    'flab::w::lab40::lang': "en",
+    'flab::w::lab40::mu_pct': 8.0,
+    'flab::w::lab40::r_pct': 3.0,
+    'flab::w::lab40::sigma_pct': 20.0,
+    'flab::w::lab40::gamma': 3.0,
+    'flab::w::lab40::rho_pct': 4.0,
+    'flab::w::lab40::w0': 100.0,
+    'flab::w::lab40::horizon': 20,
+    'flab::w::lab40::n_paths': 10000,
+    'flab::w::lab40::log_scale': False,
+}
+
 # =============================================================================
 # Configuration & Constants
 # =============================================================================
@@ -1151,7 +1167,7 @@ def main() -> None:
         TEXTS["en"]["lang_label"],
         options=("en", "zh"),
         format_func=lambda x: "English" if x == "en" else "中文",
-        horizontal=True,
+        horizontal=True, key="flab::w::lab40::lang",
     )
     t = TEXTS[lang_choice]
 
@@ -1166,9 +1182,8 @@ def main() -> None:
             t["mu_label"],
             min_value=-5.0,
             max_value=20.0,
-            value=8.0,
             step=0.5,
-            help=t["mu_help"],
+            help=t["mu_help"], key="flab::w::lab40::mu_pct",
         )
     )
     r_pct = float(
@@ -1176,9 +1191,8 @@ def main() -> None:
             t["r_label"],
             min_value=0.0,
             max_value=12.0,
-            value=3.0,
             step=0.25,
-            help=t["r_help"],
+            help=t["r_help"], key="flab::w::lab40::r_pct",
         )
     )
     sigma_pct = float(
@@ -1186,9 +1200,8 @@ def main() -> None:
             t["sigma_label"],
             min_value=8.0,
             max_value=60.0,
-            value=20.0,
             step=1.0,
-            help=t["sigma_help"],
+            help=t["sigma_help"], key="flab::w::lab40::sigma_pct",
         )
     )
     gamma = float(
@@ -1196,9 +1209,8 @@ def main() -> None:
             t["gamma_label"],
             min_value=0.50,
             max_value=10.00,
-            value=3.00,
             step=0.25,
-            help=t["gamma_help"],
+            help=t["gamma_help"], key="flab::w::lab40::gamma",
         )
     )
     rho_pct = float(
@@ -1206,9 +1218,8 @@ def main() -> None:
             t["rho_label"],
             min_value=0.5,
             max_value=15.0,
-            value=4.0,
             step=0.5,
-            help=t["rho_help"],
+            help=t["rho_help"], key="flab::w::lab40::rho_pct",
         )
     )
     w0 = float(
@@ -1216,9 +1227,8 @@ def main() -> None:
             t["w0_label"],
             min_value=10.0,
             max_value=5000.0,
-            value=100.0,
             step=10.0,
-            help=t["w0_help"],
+            help=t["w0_help"], key="flab::w::lab40::w0",
         )
     )
     horizon = int(
@@ -1226,9 +1236,8 @@ def main() -> None:
             t["horizon_label"],
             min_value=1,
             max_value=40,
-            value=20,
             step=1,
-            help=t["horizon_help"],
+            help=t["horizon_help"], key="flab::w::lab40::horizon",
         )
     )
     n_paths = int(
@@ -1236,9 +1245,8 @@ def main() -> None:
             t["n_paths_label"],
             min_value=2000,
             max_value=30000,
-            value=10000,
             step=2000,
-            help=t["n_paths_help"],
+            help=t["n_paths_help"], key="flab::w::lab40::n_paths",
         )
     )
 
@@ -1326,7 +1334,7 @@ def main() -> None:
         with st.expander(t["overview_explainer_title"], expanded=True):
             st.markdown(t["overview_explainer_body"])
 
-        log_scale = st.checkbox(t["log_scale_toggle"], value=False)
+        log_scale = st.checkbox(t["log_scale_toggle"], key="flab::w::lab40::log_scale")
         fig_wealth = plot_wealth_fan_and_comparison(
             time_grid=time_grid,
             policies=policies,
@@ -1719,4 +1727,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    run_with_state_persistence(main, "lab40")
+    run_with_state_persistence(main, "lab40", PERSISTED_PARAMS)

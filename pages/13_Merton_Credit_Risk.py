@@ -12,7 +12,26 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
-from mc_lab.state_store import run_with_state_persistence  # noqa: E402
+from mc_lab.state_store import NO_DEFAULT, run_with_state_persistence  # noqa: E402
+
+# R5 cross-page edit persistence allowlist: session key -> default
+# (NO_DEFAULT = page init/default applies; "*" = dynamic key prefix;
+# language value is carried by canonical flab::lang, default declares style).
+PERSISTED_PARAMS = {
+    'lang': "en",
+    'inp_mode': NO_DEFAULT,
+    'inp_D': NO_DEFAULT,
+    'inp_T': NO_DEFAULT,
+    'inp_r_pct': NO_DEFAULT,
+    'inp_muV_pct': NO_DEFAULT,
+    'inp_max_mat': NO_DEFAULT,
+    'inp_mc_paths': NO_DEFAULT,
+    'inp_E0': NO_DEFAULT,
+    'inp_sigE_pct': NO_DEFAULT,
+    'inp_V0': NO_DEFAULT,
+    'inp_sigV_pct': NO_DEFAULT,
+    'lab_i_initialized': NO_DEFAULT,
+}
 from mc_lab.stats_helpers import norm_cdf, norm_pdf  # noqa: E402
 
 # =============================================================================
@@ -1666,4 +1685,4 @@ def main():
 
 
 if __name__ == "__main__":
-    run_with_state_persistence(main, "lab13")
+    run_with_state_persistence(main, "lab13", PERSISTED_PARAMS)

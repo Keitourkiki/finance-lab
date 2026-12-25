@@ -11,7 +11,23 @@ _REPO_ROOT = str(Path(__file__).resolve().parent.parent)
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
-from mc_lab.state_store import run_with_state_persistence  # noqa: E402
+from mc_lab.state_store import NO_DEFAULT, run_with_state_persistence  # noqa: E402
+
+# R5 cross-page edit persistence allowlist: session key -> default
+# (NO_DEFAULT = page init/default applies; "*" = dynamic key prefix;
+# language value is carried by canonical flab::lang, default declares style).
+PERSISTED_PARAMS = {
+    'lang': "en",
+    'inp_lam_mode': NO_DEFAULT,
+    'inp_verif_noise_bps': NO_DEFAULT,
+    'inp_lam_min': NO_DEFAULT,
+    'inp_lam_max': NO_DEFAULT,
+    'inp_lam_fixed': NO_DEFAULT,
+    'tenor_t_*': NO_DEFAULT,
+    'tenor_y_*': NO_DEFAULT,
+    'active_preset': NO_DEFAULT,
+    'tenors_initialized': NO_DEFAULT,
+}
 
 # =============================================================================
 # 1. Mathematical Core: Nelson-Siegel Model & Pure-NumPy Variable Projection Fit
@@ -1287,4 +1303,4 @@ def main():
 
 
 if __name__ == "__main__":
-    run_with_state_persistence(main, "lab07")
+    run_with_state_persistence(main, "lab07", PERSISTED_PARAMS)

@@ -21,6 +21,27 @@ if str(_REPO_ROOT) not in sys.path:
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 from mc_lab.state_store import run_with_state_persistence  # noqa: E402
+
+# R5 cross-page edit persistence allowlist: session key -> default
+# (NO_DEFAULT = page init/default applies; "*" = dynamic key prefix;
+# language value is carried by canonical flab::lang, default declares style).
+PERSISTED_PARAMS = {
+    'flab::w::lab23::lang': "English",
+    'flab::w::lab23::f0': 1.0,
+    'flab::w::lab23::r_pct': 3.0,
+    'flab::w::lab23::maturity': 1.0,
+    'flab::w::lab23::beta': 0.5,
+    'flab::w::lab23::alpha': 0.2,
+    'flab::w::lab23::rho': -0.35,
+    'flab::w::lab23::nu': 0.45,
+    'flab::w::lab23::n_strikes': 13,
+    'flab::w::lab23::smile_width': 1.5,
+    'flab::w::lab23::noise_bps': 0.0,
+    'flab::w::lab23::noise_seed': 101,
+    'flab::w::lab23::mc_paths': 12000,
+    'flab::w::lab23::mc_steps': 120,
+    'flab::w::lab23::mc_seed': 42,
+}
 from mc_lab.stats_helpers import norm_cdf_array as norm_cdf  # noqa: E402
 from mc_lab.stats_helpers import norm_pdf_array as norm_pdf  # noqa: E402
 
@@ -1159,7 +1180,7 @@ def main() -> None:
     lang_choice = st.sidebar.radio(
         TRANSLATIONS["en"]["lang_label"],
         options=["English", "中文"],
-        horizontal=True,
+        horizontal=True, key="flab::w::lab23::lang",
     )
     lang = "en" if lang_choice == "English" else "zh"
     t = TRANSLATIONS[lang]
@@ -1170,53 +1191,52 @@ def main() -> None:
     # Sidebar: Market & SABR Parameters
     st.sidebar.markdown(f"### {t['sb_model_hdr']}")
     f0 = st.sidebar.number_input(
-        t["inp_f0"], min_value=0.01, max_value=500.0, value=1.00, step=0.25, format="%.2f"
+        t["inp_f0"], min_value=0.01, max_value=500.0, step=0.25, format="%.2f", key="flab::w::lab23::f0"
     )
-    r_pct = st.sidebar.slider(t["inp_r"], min_value=0.0, max_value=10.0, value=3.0, step=0.25)
-    maturity = st.sidebar.slider(t["inp_t"], min_value=0.10, max_value=5.00, value=1.00, step=0.05)
+    r_pct = st.sidebar.slider(t["inp_r"], min_value=0.0, max_value=10.0, step=0.25, key="flab::w::lab23::r_pct")
+    maturity = st.sidebar.slider(t["inp_t"], min_value=0.10, max_value=5.00, step=0.05, key="flab::w::lab23::maturity")
     beta = st.sidebar.slider(
-        t["inp_beta"], min_value=0.00, max_value=1.00, value=0.50, step=0.05, help=t["help_beta"]
+        t["inp_beta"], min_value=0.00, max_value=1.00, step=0.05, help=t["help_beta"], key="flab::w::lab23::beta"
     )
     alpha = st.sidebar.number_input(
         t["inp_alpha"],
         min_value=0.005,
         max_value=50.0,
-        value=0.20,
         step=0.01,
         format="%.4f",
-        help=t["help_alpha"],
+        help=t["help_alpha"], key="flab::w::lab23::alpha",
     )
     approx_atm_pct = (alpha / (max(f0, 1e-6) ** (1.0 - beta))) * 100.0
     st.sidebar.caption(t["sb_atm_hint"].format(atm_pct=approx_atm_pct))
 
     rho = st.sidebar.slider(
-        t["inp_rho"], min_value=-0.90, max_value=0.90, value=-0.35, step=0.05, help=t["help_rho"]
+        t["inp_rho"], min_value=-0.90, max_value=0.90, step=0.05, help=t["help_rho"], key="flab::w::lab23::rho"
     )
     nu = st.sidebar.slider(
-        t["inp_nu"], min_value=0.05, max_value=1.50, value=0.45, step=0.05, help=t["help_nu"]
+        t["inp_nu"], min_value=0.05, max_value=1.50, step=0.05, help=t["help_nu"], key="flab::w::lab23::nu"
     )
 
     # Sidebar: Calibration settings
     st.sidebar.markdown(f"### {t['sb_calib_hdr']}")
-    n_strikes = st.sidebar.slider(t["inp_n_strikes"], min_value=7, max_value=25, value=13, step=2)
+    n_strikes = st.sidebar.slider(t["inp_n_strikes"], min_value=7, max_value=25, step=2, key="flab::w::lab23::n_strikes")
     smile_width = st.sidebar.slider(
-        t["inp_smile_width"], min_value=0.75, max_value=2.50, value=1.50, step=0.25
+        t["inp_smile_width"], min_value=0.75, max_value=2.50, step=0.25, key="flab::w::lab23::smile_width"
     )
     noise_bps = st.sidebar.slider(
-        t["inp_noise_bps"], min_value=0.0, max_value=25.0, value=0.0, step=1.0, help=t["help_noise"]
+        t["inp_noise_bps"], min_value=0.0, max_value=25.0, step=1.0, help=t["help_noise"], key="flab::w::lab23::noise_bps"
     )
     noise_seed = st.sidebar.number_input(
-        t["inp_noise_seed"], min_value=0, max_value=999999, value=101, step=1
+        t["inp_noise_seed"], min_value=0, max_value=999999, step=1, key="flab::w::lab23::noise_seed"
     )
 
     # Sidebar: Monte Carlo settings
     st.sidebar.markdown(f"### {t['sb_mc_hdr']}")
     mc_paths = st.sidebar.slider(
-        t["inp_mc_paths"], min_value=2000, max_value=30000, value=12000, step=2000
+        t["inp_mc_paths"], min_value=2000, max_value=30000, step=2000, key="flab::w::lab23::mc_paths"
     )
-    mc_steps = st.sidebar.slider(t["inp_mc_steps"], min_value=40, max_value=400, value=120, step=20)
+    mc_steps = st.sidebar.slider(t["inp_mc_steps"], min_value=40, max_value=400, step=20, key="flab::w::lab23::mc_steps")
     mc_seed = st.sidebar.number_input(
-        t["inp_mc_seed"], min_value=0, max_value=999999, value=42, step=1
+        t["inp_mc_seed"], min_value=0, max_value=999999, step=1, key="flab::w::lab23::mc_seed"
     )
 
     r = r_pct / 100.0
@@ -1936,4 +1956,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    run_with_state_persistence(main, "lab23")
+    run_with_state_persistence(main, "lab23", PERSISTED_PARAMS)

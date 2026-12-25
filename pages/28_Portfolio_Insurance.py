@@ -21,6 +21,28 @@ if str(_REPO_ROOT) not in sys.path:
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 from mc_lab.state_store import run_with_state_persistence  # noqa: E402
+
+# R5 cross-page edit persistence allowlist: session key -> default
+# (NO_DEFAULT = page init/default applies; "*" = dynamic key prefix;
+# language value is carried by canonical flab::lang, default declares style).
+PERSISTED_PARAMS = {
+    'flab::w::lab28::lang': "English",
+    'flab::w::lab28::w0': 100.0,
+    'flab::w::lab28::floor_pct': 90.0,
+    'flab::w::lab28::r_pct': 3.0,
+    'flab::w::lab28::mu_pct': 8.0,
+    'flab::w::lab28::sigma_pct': 20.0,
+    'flab::w::lab28::maturity': 1.0,
+    'flab::w::lab28::multiplier': 5.0,
+    'flab::w::lab28::use_cap': False,
+    'flab::w::lab28::max_lev': 1.5,
+    'flab::w::lab28::jump_lam': 0.8,
+    'flab::w::lab28::jump_mu_pct': -22.0,
+    'flab::w::lab28::jump_sig_pct': 8.0,
+    'flab::w::lab28::n_paths': 2000,
+    'flab::w::lab28::n_steps': 252,
+    'flab::w::lab28::seed': 42,
+}
 from mc_lab.stats_helpers import norm_cdf as norm_cdf_scalar  # noqa: E402
 from mc_lab.stats_helpers import norm_cdf_array  # noqa: E402
 
@@ -913,7 +935,7 @@ def main() -> None:
     lang_choice = st.sidebar.radio(
         TRANSLATIONS["en"]["lang_label"],
         options=["English", "中文"],
-        horizontal=True,
+        horizontal=True, key="flab::w::lab28::lang",
     )
     lang = "en" if lang_choice == "English" else "zh"
     t = TRANSLATIONS[lang]
@@ -923,36 +945,36 @@ def main() -> None:
 
     # Sidebar: Market & Floor
     st.sidebar.markdown(f"### {t['sb_mkt_hdr']}")
-    w0 = st.sidebar.number_input(t["inp_w0"], min_value=10.0, max_value=10000.0, value=100.0, step=10.0)
+    w0 = st.sidebar.number_input(t["inp_w0"], min_value=10.0, max_value=10000.0, step=10.0, key="flab::w::lab28::w0")
     floor_pct = st.sidebar.slider(
-        t["inp_floor_pct"], min_value=60.0, max_value=98.0, value=90.0, step=1.0, help=t["help_floor"]
+        t["inp_floor_pct"], min_value=60.0, max_value=98.0, step=1.0, help=t["help_floor"], key="flab::w::lab28::floor_pct"
     )
-    r_pct = st.sidebar.slider(t["inp_r"], min_value=0.0, max_value=10.0, value=3.0, step=0.25)
-    mu_pct = st.sidebar.slider(t["inp_mu"], min_value=-5.0, max_value=20.0, value=8.0, step=0.5)
-    sigma_pct = st.sidebar.slider(t["inp_sigma"], min_value=5.0, max_value=60.0, value=20.0, step=1.0)
-    maturity = st.sidebar.slider(t["inp_t"], min_value=0.5, max_value=5.0, value=1.0, step=0.25)
+    r_pct = st.sidebar.slider(t["inp_r"], min_value=0.0, max_value=10.0, step=0.25, key="flab::w::lab28::r_pct")
+    mu_pct = st.sidebar.slider(t["inp_mu"], min_value=-5.0, max_value=20.0, step=0.5, key="flab::w::lab28::mu_pct")
+    sigma_pct = st.sidebar.slider(t["inp_sigma"], min_value=5.0, max_value=60.0, step=1.0, key="flab::w::lab28::sigma_pct")
+    maturity = st.sidebar.slider(t["inp_t"], min_value=0.5, max_value=5.0, step=0.25, key="flab::w::lab28::maturity")
 
     # Sidebar: CPPI & Jumps
     st.sidebar.markdown(f"### {t['sb_cppi_hdr']}")
     multiplier = st.sidebar.slider(
-        t["inp_m"], min_value=1.0, max_value=10.0, value=5.0, step=0.5, help=t["help_m"]
+        t["inp_m"], min_value=1.0, max_value=10.0, step=0.5, help=t["help_m"], key="flab::w::lab28::multiplier"
     )
-    use_cap = st.sidebar.checkbox(t["inp_cap_toggle"], value=False, help=t["help_cap"])
+    use_cap = st.sidebar.checkbox(t["inp_cap_toggle"], help=t["help_cap"], key="flab::w::lab28::use_cap")
     max_lev = st.sidebar.slider(
-        t["inp_max_lev"], min_value=0.5, max_value=3.0, value=1.5, step=0.25, disabled=not use_cap
+        t["inp_max_lev"], min_value=0.5, max_value=3.0, step=0.25, disabled=not use_cap, key="flab::w::lab28::max_lev"
     )
     jump_lam = st.sidebar.slider(
-        t["inp_jump_lam"], min_value=0.1, max_value=3.0, value=0.8, step=0.1, help=t["help_jump"]
+        t["inp_jump_lam"], min_value=0.1, max_value=3.0, step=0.1, help=t["help_jump"], key="flab::w::lab28::jump_lam"
     )
-    jump_mu_pct = st.sidebar.slider(t["inp_jump_mu"], min_value=-45.0, max_value=-5.0, value=-22.0, step=1.0)
-    jump_sig_pct = st.sidebar.slider(t["inp_jump_sig"], min_value=1.0, max_value=25.0, value=8.0, step=1.0)
+    jump_mu_pct = st.sidebar.slider(t["inp_jump_mu"], min_value=-45.0, max_value=-5.0, step=1.0, key="flab::w::lab28::jump_mu_pct")
+    jump_sig_pct = st.sidebar.slider(t["inp_jump_sig"], min_value=1.0, max_value=25.0, step=1.0, key="flab::w::lab28::jump_sig_pct")
 
     # Sidebar: Simulation
     st.sidebar.markdown(f"### {t['sb_sim_hdr']}")
-    n_paths = st.sidebar.slider(t["inp_n_paths"], min_value=500, max_value=5000, value=2000, step=500)
-    n_steps = st.sidebar.slider(t["inp_n_steps"], min_value=52, max_value=504, value=252, step=21)
+    n_paths = st.sidebar.slider(t["inp_n_paths"], min_value=500, max_value=5000, step=500, key="flab::w::lab28::n_paths")
+    n_steps = st.sidebar.slider(t["inp_n_steps"], min_value=52, max_value=504, step=21, key="flab::w::lab28::n_steps")
     seed = st.sidebar.number_input(
-        t["inp_seed"], min_value=0, max_value=999999, value=42, step=1, help=t["help_seed"]
+        t["inp_seed"], min_value=0, max_value=999999, step=1, help=t["help_seed"], key="flab::w::lab28::seed"
     )
 
     r = r_pct / 100.0
@@ -1661,4 +1683,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    run_with_state_persistence(main, "lab28")
+    run_with_state_persistence(main, "lab28", PERSISTED_PARAMS)

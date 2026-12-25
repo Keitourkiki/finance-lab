@@ -22,6 +22,25 @@ if str(_REPO_ROOT) not in sys.path:
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 from mc_lab.state_store import run_with_state_persistence  # noqa: E402
 
+# R5 cross-page edit persistence allowlist: session key -> default
+# (NO_DEFAULT = page init/default applies; "*" = dynamic key prefix;
+# language value is carried by canonical flab::lang, default declares style).
+PERSISTED_PARAMS = {
+    'flab::w::lab26::lang': "English",
+    'flab::w::lab26::v0': 115.0,
+    'flab::w::lab26::capex': 100.0,
+    'flab::w::lab26::r_pct': 4.0,
+    'flab::w::lab26::delta_pct': 6.0,
+    'flab::w::lab26::sigma_pct': 30.0,
+    'flab::w::lab26::maturity': 3.0,
+    'flab::w::lab26::exp_mult': 1.4,
+    'flab::w::lab26::exp_cost': 45.0,
+    'flab::w::lab26::salvage': 80.0,
+    'flab::w::lab26::n_steps': 150,
+    'flab::w::lab26::seed': 42,
+    'flab::w::lab26::n_vis': 5,
+}
+
 # =============================================================================
 # 1. Bilingual Translation Dictionary (English & Chinese)
 #    Every key accessed via t[...] or pt[...] is defined identically in BOTH.
@@ -1141,7 +1160,7 @@ def main() -> None:
     lang_choice = st.sidebar.radio(
         TRANSLATIONS["en"]["lang_label"],
         options=["English", "中文"],
-        horizontal=True,
+        horizontal=True, key="flab::w::lab26::lang",
     )
     lang = "en" if lang_choice == "English" else "zh"
     t = TRANSLATIONS[lang]
@@ -1151,30 +1170,30 @@ def main() -> None:
 
     # Sidebar: Project & Market
     st.sidebar.markdown(f"### {t['sb_proj_hdr']}")
-    v0 = st.sidebar.number_input(t["inp_v0"], min_value=5.0, max_value=1000.0, value=115.0, step=5.0)
-    capex = st.sidebar.number_input(t["inp_capex"], min_value=5.0, max_value=1000.0, value=100.0, step=5.0)
-    r_pct = st.sidebar.slider(t["inp_r"], min_value=0.0, max_value=12.0, value=4.0, step=0.25)
+    v0 = st.sidebar.number_input(t["inp_v0"], min_value=5.0, max_value=1000.0, step=5.0, key="flab::w::lab26::v0")
+    capex = st.sidebar.number_input(t["inp_capex"], min_value=5.0, max_value=1000.0, step=5.0, key="flab::w::lab26::capex")
+    r_pct = st.sidebar.slider(t["inp_r"], min_value=0.0, max_value=12.0, step=0.25, key="flab::w::lab26::r_pct")
     delta_pct = st.sidebar.slider(
-        t["inp_delta"], min_value=0.0, max_value=15.0, value=6.0, step=0.25, help=t["help_delta"]
+        t["inp_delta"], min_value=0.0, max_value=15.0, step=0.25, help=t["help_delta"], key="flab::w::lab26::delta_pct"
     )
-    sigma_pct = st.sidebar.slider(t["inp_sigma"], min_value=0.0, max_value=90.0, value=30.0, step=1.0)
-    maturity = st.sidebar.slider(t["inp_t"], min_value=0.5, max_value=10.0, value=3.0, step=0.5)
+    sigma_pct = st.sidebar.slider(t["inp_sigma"], min_value=0.0, max_value=90.0, step=1.0, key="flab::w::lab26::sigma_pct")
+    maturity = st.sidebar.slider(t["inp_t"], min_value=0.5, max_value=10.0, step=0.5, key="flab::w::lab26::maturity")
 
     # Sidebar: Expansion & Abandonment
     st.sidebar.markdown(f"### {t['sb_flex_hdr']}")
     exp_mult = st.sidebar.slider(
-        t["inp_exp_mult"], min_value=1.10, max_value=2.50, value=1.40, step=0.05, help=t["help_exp_mult"]
+        t["inp_exp_mult"], min_value=1.10, max_value=2.50, step=0.05, help=t["help_exp_mult"], key="flab::w::lab26::exp_mult"
     )
-    exp_cost = st.sidebar.number_input(t["inp_exp_cost"], min_value=1.0, max_value=500.0, value=45.0, step=5.0)
+    exp_cost = st.sidebar.number_input(t["inp_exp_cost"], min_value=1.0, max_value=500.0, step=5.0, key="flab::w::lab26::exp_cost")
     salvage = st.sidebar.number_input(
-        t["inp_salvage"], min_value=0.0, max_value=500.0, value=80.0, step=5.0, help=t["help_salvage"]
+        t["inp_salvage"], min_value=0.0, max_value=500.0, step=5.0, help=t["help_salvage"], key="flab::w::lab26::salvage"
     )
 
     # Sidebar: Lattice & Simulation
     st.sidebar.markdown(f"### {t['sb_num_hdr']}")
-    n_steps = st.sidebar.slider(t["inp_n_steps"], min_value=25, max_value=400, value=150, step=25)
+    n_steps = st.sidebar.slider(t["inp_n_steps"], min_value=25, max_value=400, step=25, key="flab::w::lab26::n_steps")
     seed = st.sidebar.number_input(
-        t["inp_seed"], min_value=0, max_value=999999, value=42, step=1, help=t["help_seed"]
+        t["inp_seed"], min_value=0, max_value=999999, step=1, help=t["help_seed"], key="flab::w::lab26::seed"
     )
 
     r = r_pct / 100.0
@@ -1593,7 +1612,7 @@ def main() -> None:
         ]
         st.markdown(markdown_table([t["col_sym"], t["col_val"], t["col_desc"]], lat_rows))
 
-        n_vis = st.slider(t["tree_steps_lbl"], min_value=3, max_value=6, value=5, step=1)
+        n_vis = st.slider(t["tree_steps_lbl"], min_value=3, max_value=6, step=1, key="flab::w::lab26::n_vis")
         tree = build_coarse_deferral_tree(v0, capex, r, delta, sigma, maturity, n_vis)
 
         fig_tr, ax_tr = plt.subplots(figsize=(9.5, 4.6))
@@ -1937,4 +1956,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    run_with_state_persistence(main, "lab26")
+    run_with_state_persistence(main, "lab26", PERSISTED_PARAMS)

@@ -11,7 +11,26 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
-from mc_lab.state_store import run_with_state_persistence  # noqa: E402
+from mc_lab.state_store import NO_DEFAULT, run_with_state_persistence  # noqa: E402
+
+# R5 cross-page edit persistence allowlist: session key -> default
+# (NO_DEFAULT = page init/default applies; "*" = dynamic key prefix;
+# language value is carried by canonical flab::lang, default declares style).
+PERSISTED_PARAMS = {
+    'lang': "en",
+    'inp_curve_mode': NO_DEFAULT,
+    'inp_direction': NO_DEFAULT,
+    'inp_notional': NO_DEFAULT,
+    'inp_maturity': NO_DEFAULT,
+    'inp_freq': NO_DEFAULT,
+    'inp_fixed_rate_pct': NO_DEFAULT,
+    'inp_fra_t1': NO_DEFAULT,
+    'inp_fra_t2': NO_DEFAULT,
+    'inp_fra_rate_pct': NO_DEFAULT,
+    'inp_shock_vol': NO_DEFAULT,
+    'curve_r_*': NO_DEFAULT,
+    'curve_initialized': NO_DEFAULT,
+}
 
 # =============================================================================
 # 1. Mathematical Core: Yield Curve Bootstrapping, IRS Valuation, DV01 & FRA
@@ -1758,4 +1777,4 @@ def main():
 
 
 if __name__ == "__main__":
-    run_with_state_persistence(main, "lab12")
+    run_with_state_persistence(main, "lab12", PERSISTED_PARAMS)

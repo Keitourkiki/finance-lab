@@ -31,10 +31,25 @@ from mc_lab.lab_chrome import (
 
 BASE_DIR = Path(__file__).resolve().parent
 try:
-    from mc_lab.state_store import LANG_STATE_KEY, set_persisted_lang
+    from mc_lab.state_store import (
+        LANG_STATE_KEY,
+        run_with_state_persistence,
+        set_persisted_lang,
+    )
 except Exception:  # pragma: no cover
     LANG_STATE_KEY = "flab::lang"  # type: ignore[assignment]
+    run_with_state_persistence = None  # type: ignore[assignment]
     set_persisted_lang = None  # type: ignore[assignment]
+
+# R5 cross-page edit persistence allowlist (see mc_lab.state_store).
+# Language value is carried by canonical flab::lang; the default declares the
+# home widget's option style and its bilingual first-visit choice.
+PERSISTED_PARAMS = {
+    "flab::w::home::lang": "bilingual",
+    "flab::w::home::search": "",
+    "flab::w::home::category": None,
+    "flab::w::home::view_mode": "grouped",
+}
 DEFAULT_PAGES_DIR = BASE_DIR / "pages"
 EXPECTED_LAB_COUNT = 40
 
@@ -384,15 +399,13 @@ def main() -> None:
 
     header_col, lang_col = st.columns([3, 1.4])
     with lang_col:
-        _saved_lang = st.session_state.get(LANG_STATE_KEY)
-        _lang_index = {"en": 1, "zh": 2}.get(_saved_lang, 0)
         lang_choice = st.radio(
             "Language / 语言",
             options=("bilingual", "en", "zh"),
-            index=_lang_index,
             format_func=lambda k: {"bilingual": "双语 / Bilingual", "en": "English", "zh": "中文"}[k],
             horizontal=True,
             label_visibility="collapsed",
+            key="flab::w::home::lang",
         )
 
     if lang_choice in ("en", "zh") and set_persisted_lang is not None:
@@ -435,6 +448,7 @@ def main() -> None:
                 "Search by number, English/Chinese name, or topic (e.g. 01, Monte Carlo, VaR, 债券)...",
                 "按编号、中英文名称或主题搜索（如 01、Monte Carlo、VaR、债券）...",
             ),
+            key="flab::w::home::search",
         )
 
     category_options: list[str | None] = [None] + [
@@ -452,6 +466,7 @@ def main() -> None:
             _ui_text(lang_choice, "Category", "按分类筛选"),
             options=category_options,
             format_func=format_category,
+            key="flab::w::home::category",
         )
 
     with view_col:
@@ -463,6 +478,7 @@ def main() -> None:
                 if m == "grouped"
                 else _ui_text(lang_choice, "Numeric Index", "按编号顺序")
             ),
+            key="flab::w::home::view_mode",
         )
 
     filtered = filter_labs(labs, query=query, category_key=selected_category)
@@ -516,4 +532,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    if run_with_state_persistence is not None:
+        run_with_state_persistence(main, "home", PERSISTED_PARAMS)
+    else:  # pragma: no cover
+        main()

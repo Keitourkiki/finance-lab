@@ -20,7 +20,33 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
-from mc_lab.state_store import run_with_state_persistence  # noqa: E402
+from mc_lab.state_store import NO_DEFAULT, run_with_state_persistence  # noqa: E402
+
+# R5 cross-page edit persistence allowlist: session key -> default
+# (NO_DEFAULT = page init/default applies; "*" = dynamic key prefix;
+# language value is carried by canonical flab::lang, default declares style).
+PERSISTED_PARAMS = {
+    'flab::w::lab24::lang': "English",
+    'flab::w::lab24::p': 0.55,
+    'flab::w::lab24::b': 1.0,
+    'flab::w::lab24::mu_pct': 10.0,
+    'flab::w::lab24::rf_pct': 3.0,
+    'flab::w::lab24::sigma_pct': 20.0,
+    'flab::w::lab24::horizon_bets': 300,
+    'flab::w::lab24::horizon_yrs': 10.0,
+    'flab::w::lab24::steps_per_yr': 52,
+    'flab::w::lab24::n_paths': 2000,
+    'flab::w::lab24::seed': 42,
+    'flab::w::lab24::rho12': NO_DEFAULT,
+    'flab::w::lab24::rho13': NO_DEFAULT,
+    'flab::w::lab24::rho23': NO_DEFAULT,
+    'flab::w::lab24::mu1': NO_DEFAULT,
+    'flab::w::lab24::vol1': NO_DEFAULT,
+    'flab::w::lab24::mu2': NO_DEFAULT,
+    'flab::w::lab24::vol2': NO_DEFAULT,
+    'flab::w::lab24::mu3': NO_DEFAULT,
+    'flab::w::lab24::vol3': NO_DEFAULT,
+}
 
 # =============================================================================
 # 1. Bilingual Translation Dictionary (English & Chinese)
@@ -1055,7 +1081,7 @@ def main() -> None:
     lang_choice = st.sidebar.radio(
         TRANSLATIONS["en"]["lang_label"],
         options=["English", "中文"],
-        horizontal=True,
+        horizontal=True, key="flab::w::lab24::lang",
     )
     lang = "en" if lang_choice == "English" else "zh"
     t = TRANSLATIONS[lang]
@@ -1066,30 +1092,30 @@ def main() -> None:
     # Sidebar: Binary Bet
     st.sidebar.markdown(f"### {t['sb_bin_hdr']}")
     p = st.sidebar.slider(
-        t["inp_p"], min_value=0.05, max_value=0.95, value=0.55, step=0.01, help=t["help_p"]
+        t["inp_p"], min_value=0.05, max_value=0.95, step=0.01, help=t["help_p"], key="flab::w::lab24::p"
     )
     b = st.sidebar.slider(
-        t["inp_b"], min_value=0.25, max_value=5.00, value=1.00, step=0.05, help=t["help_b"]
+        t["inp_b"], min_value=0.25, max_value=5.00, step=0.05, help=t["help_b"], key="flab::w::lab24::b"
     )
 
     # Sidebar: Normal Returns
     st.sidebar.markdown(f"### {t['sb_norm_hdr']}")
     mu_pct = st.sidebar.slider(
-        t["inp_mu"], min_value=-5.0, max_value=30.0, value=10.0, step=0.5, help=t["help_mu"]
+        t["inp_mu"], min_value=-5.0, max_value=30.0, step=0.5, help=t["help_mu"], key="flab::w::lab24::mu_pct"
     )
-    rf_pct = st.sidebar.slider(t["inp_rf"], min_value=0.0, max_value=10.0, value=3.0, step=0.25)
+    rf_pct = st.sidebar.slider(t["inp_rf"], min_value=0.0, max_value=10.0, step=0.25, key="flab::w::lab24::rf_pct")
     sigma_pct = st.sidebar.slider(
-        t["inp_sigma"], min_value=5.0, max_value=80.0, value=20.0, step=1.0, help=t["help_sigma"]
+        t["inp_sigma"], min_value=5.0, max_value=80.0, step=1.0, help=t["help_sigma"], key="flab::w::lab24::sigma_pct"
     )
 
     # Sidebar: Simulation settings (Default seed = 42)
     st.sidebar.markdown(f"### {t['sb_sim_hdr']}")
-    horizon_bets = st.sidebar.slider(t["inp_horizon_bets"], min_value=50, max_value=1000, value=300, step=50)
-    horizon_yrs = st.sidebar.slider(t["inp_horizon_yrs"], min_value=1.0, max_value=30.0, value=10.0, step=1.0)
-    steps_per_yr = st.sidebar.slider(t["inp_steps_yr"], min_value=12, max_value=252, value=52, step=12)
-    n_paths = st.sidebar.slider(t["inp_n_paths"], min_value=500, max_value=5000, value=2000, step=500)
+    horizon_bets = st.sidebar.slider(t["inp_horizon_bets"], min_value=50, max_value=1000, step=50, key="flab::w::lab24::horizon_bets")
+    horizon_yrs = st.sidebar.slider(t["inp_horizon_yrs"], min_value=1.0, max_value=30.0, step=1.0, key="flab::w::lab24::horizon_yrs")
+    steps_per_yr = st.sidebar.slider(t["inp_steps_yr"], min_value=12, max_value=252, step=12, key="flab::w::lab24::steps_per_yr")
+    n_paths = st.sidebar.slider(t["inp_n_paths"], min_value=500, max_value=5000, step=500, key="flab::w::lab24::n_paths")
     seed = st.sidebar.number_input(
-        t["inp_seed"], min_value=0, max_value=999999, value=42, step=1, help=t["help_seed"]
+        t["inp_seed"], min_value=0, max_value=999999, step=1, help=t["help_seed"], key="flab::w::lab24::seed"
     )
 
     mu = mu_pct / 100.0
@@ -1501,17 +1527,17 @@ def main() -> None:
 
         mc1, mc2, mc3 = st.columns(3)
         with mc1:
-            mu1 = st.slider(t["inp_a_mu"].format(name=a_names[0]), -2.0, 20.0, 9.0, 0.5) / 100.0
-            vol1 = st.slider(t["inp_a_vol"].format(name=a_names[0]), 3.0, 50.0, 18.0, 1.0) / 100.0
-            rho12 = st.slider(t["inp_rho12"], -0.90, 0.90, -0.20, 0.05)
+            mu1 = st.slider(t["inp_a_mu"].format(name=a_names[0]), -2.0, 20.0, 9.0, 0.5, key="flab::w::lab24::mu1") / 100.0
+            vol1 = st.slider(t["inp_a_vol"].format(name=a_names[0]), 3.0, 50.0, 18.0, 1.0, key="flab::w::lab24::vol1") / 100.0
+            rho12 = st.slider(t["inp_rho12"], -0.90, 0.90, -0.20, 0.05, key="flab::w::lab24::rho12")
         with mc2:
-            mu2 = st.slider(t["inp_a_mu"].format(name=a_names[1]), -2.0, 20.0, 5.0, 0.5) / 100.0
-            vol2 = st.slider(t["inp_a_vol"].format(name=a_names[1]), 3.0, 50.0, 7.0, 1.0) / 100.0
-            rho13 = st.slider(t["inp_rho13"], -0.90, 0.90, 0.25, 0.05)
+            mu2 = st.slider(t["inp_a_mu"].format(name=a_names[1]), -2.0, 20.0, 5.0, 0.5, key="flab::w::lab24::mu2") / 100.0
+            vol2 = st.slider(t["inp_a_vol"].format(name=a_names[1]), 3.0, 50.0, 7.0, 1.0, key="flab::w::lab24::vol2") / 100.0
+            rho13 = st.slider(t["inp_rho13"], -0.90, 0.90, 0.25, 0.05, key="flab::w::lab24::rho13")
         with mc3:
-            mu3 = st.slider(t["inp_a_mu"].format(name=a_names[2]), -2.0, 20.0, 7.0, 0.5) / 100.0
-            vol3 = st.slider(t["inp_a_vol"].format(name=a_names[2]), 3.0, 50.0, 22.0, 1.0) / 100.0
-            rho23 = st.slider(t["inp_rho23"], -0.90, 0.90, 0.05, 0.05)
+            mu3 = st.slider(t["inp_a_mu"].format(name=a_names[2]), -2.0, 20.0, 7.0, 0.5, key="flab::w::lab24::mu3") / 100.0
+            vol3 = st.slider(t["inp_a_vol"].format(name=a_names[2]), 3.0, 50.0, 22.0, 1.0, key="flab::w::lab24::vol3") / 100.0
+            rho23 = st.slider(t["inp_rho23"], -0.90, 0.90, 0.05, 0.05, key="flab::w::lab24::rho23")
 
         mu_vec = np.array([mu1, mu2, mu3], dtype=float)
         vol_vec = np.array([vol1, vol2, vol3], dtype=float)
@@ -1991,4 +2017,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    run_with_state_persistence(main, "lab24")
+    run_with_state_persistence(main, "lab24", PERSISTED_PARAMS)

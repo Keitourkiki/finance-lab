@@ -11,7 +11,25 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
-from mc_lab.state_store import run_with_state_persistence  # noqa: E402
+from mc_lab.state_store import NO_DEFAULT, run_with_state_persistence  # noqa: E402
+
+# R5 cross-page edit persistence allowlist: session key -> default
+# (NO_DEFAULT = page init/default applies; "*" = dynamic key prefix;
+# language value is carried by canonical flab::lang, default declares style).
+PERSISTED_PARAMS = {
+    'flab::w::lab38::lang': "en",
+    'flab::w::lab38::n_days': 2500,
+    'flab::w::lab38::tau_ns': 2.5,
+    'flab::w::lab38::sigma1': 20.0,
+    'flab::w::lab38::sigma2': 8.0,
+    'flab::w::lab38::sigma3': 4.0,
+    'flab::w::lab38::sigma_id': 0.6,
+    'flab::w::lab38::selected_port': NO_DEFAULT,
+    'flab::w::lab38::port_scale': 1.0,
+    'flab::w::lab38::h1_idx': NO_DEFAULT,
+    'flab::w::lab38::h2_idx': NO_DEFAULT,
+    'flab::w::lab38::h3_idx': NO_DEFAULT,
+}
 
 SEED = 42
 
@@ -929,7 +947,7 @@ def main() -> None:
         "Language / 语言",
         options=["en", "zh"],
         format_func=lambda code: "English" if code == "en" else "中文",
-        horizontal=True,
+        horizontal=True, key="flab::w::lab38::lang",
     )
     t = TRANSLATIONS[lang_choice]
 
@@ -942,12 +960,12 @@ def main() -> None:
     st.sidebar.header(t["sidebar_controls"])
 
     st.sidebar.subheader(t["sec_sim"])
-    n_days = st.sidebar.slider(t["n_days_label"], min_value=250, max_value=5000, value=2500, step=250)
-    tau_ns = st.sidebar.slider(t["tau_ns_label"], min_value=0.75, max_value=6.0, value=2.5, step=0.25, format="%.2f")
-    sigma1 = st.sidebar.slider(t["sigma1_label"], min_value=5.0, max_value=40.0, value=20.0, step=0.5, format="%.1f")
-    sigma2 = st.sidebar.slider(t["sigma2_label"], min_value=2.0, max_value=20.0, value=8.0, step=0.5, format="%.1f")
-    sigma3 = st.sidebar.slider(t["sigma3_label"], min_value=1.0, max_value=10.0, value=4.0, step=0.25, format="%.2f")
-    sigma_id = st.sidebar.slider(t["sigma_id_label"], min_value=0.0, max_value=2.0, value=0.60, step=0.05, format="%.2f")
+    n_days = st.sidebar.slider(t["n_days_label"], min_value=250, max_value=5000, step=250, key="flab::w::lab38::n_days")
+    tau_ns = st.sidebar.slider(t["tau_ns_label"], min_value=0.75, max_value=6.0, step=0.25, format="%.2f", key="flab::w::lab38::tau_ns")
+    sigma1 = st.sidebar.slider(t["sigma1_label"], min_value=5.0, max_value=40.0, step=0.5, format="%.1f", key="flab::w::lab38::sigma1")
+    sigma2 = st.sidebar.slider(t["sigma2_label"], min_value=2.0, max_value=20.0, step=0.5, format="%.1f", key="flab::w::lab38::sigma2")
+    sigma3 = st.sidebar.slider(t["sigma3_label"], min_value=1.0, max_value=10.0, step=0.25, format="%.2f", key="flab::w::lab38::sigma3")
+    sigma_id = st.sidebar.slider(t["sigma_id_label"], min_value=0.0, max_value=2.0, step=0.05, format="%.2f", key="flab::w::lab38::sigma_id")
     st.sidebar.caption(t["seed_note"])
 
     st.sidebar.subheader(t["sec_port"])
@@ -961,20 +979,20 @@ def main() -> None:
     selected_port = st.sidebar.selectbox(
         t["port_preset_label"],
         options=port_keys,
-        format_func=lambda k: port_labels[k],
+        format_func=lambda k: port_labels[k], key="flab::w::lab38::selected_port",
     )
-    port_scale = st.sidebar.slider(t["port_scale_label"], min_value=0.25, max_value=5.0, value=1.0, step=0.25, format="%.2f")
+    port_scale = st.sidebar.slider(t["port_scale_label"], min_value=0.25, max_value=5.0, step=0.25, format="%.2f", key="flab::w::lab38::port_scale")
 
     st.sidebar.subheader(t["sec_hedge"])
     idx_options = list(range(len(TENORS)))
     h1_idx = st.sidebar.selectbox(
-        t["hedge1_label"], options=idx_options, index=3, format_func=lambda i: TENOR_LABELS[i]
+        t["hedge1_label"], options=idx_options, index=3, format_func=lambda i: TENOR_LABELS[i], key="flab::w::lab38::h1_idx"
     )  # Default 2Y
     h2_idx = st.sidebar.selectbox(
-        t["hedge2_label"], options=idx_options, index=7, format_func=lambda i: TENOR_LABELS[i]
+        t["hedge2_label"], options=idx_options, index=7, format_func=lambda i: TENOR_LABELS[i], key="flab::w::lab38::h2_idx"
     )  # Default 10Y
     h3_idx = st.sidebar.selectbox(
-        t["hedge3_label"], options=idx_options, index=10, format_func=lambda i: TENOR_LABELS[i]
+        t["hedge3_label"], options=idx_options, index=10, format_func=lambda i: TENOR_LABELS[i], key="flab::w::lab38::h3_idx"
     )  # Default 30Y
 
     # ------------------------------------------------------------------
@@ -1649,4 +1667,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    run_with_state_persistence(main, "lab38")
+    run_with_state_persistence(main, "lab38", PERSISTED_PARAMS)

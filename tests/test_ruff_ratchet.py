@@ -30,6 +30,17 @@ import shutil
 import subprocess
 import sys
 import unittest
+
+try:
+    import pytest
+except ModuleNotFoundError:  # unittest-only fallback: marker decorator is a no-op
+    class _MarkStub:
+        apptest = staticmethod(lambda obj: obj)
+
+    class _PytestStub:
+        mark = _MarkStub()
+
+    pytest = _PytestStub()  # type: ignore[assignment]
 from pathlib import Path
 
 try:
@@ -289,6 +300,7 @@ class TestRuffRatchetConfigAndStaticAudit(unittest.TestCase):
     os.environ.get("SKIP_ALL40_APPTEST") == "1",
     "Skipped via SKIP_ALL40_APPTEST=1",
 )
+@pytest.mark.apptest
 class TestAll40PagesRuffRatchetAppTest(unittest.TestCase):
     def test_all_40_pages_render_and_pass_verification_panels_en_and_zh(self) -> None:
         if not PAGES_DIR.is_dir():

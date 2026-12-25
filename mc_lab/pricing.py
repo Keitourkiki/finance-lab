@@ -411,15 +411,20 @@ def implied_volatility(
             f"bounds ({lower:.4f}, {upper:.4f}) for {opt}."
         )
 
+    # Dynamic upper-bracket expansion to max_vol = 100.0 (R4): never silently
+    # cap at 500% (S=K=100, T=1/365, r=0, price=12 -> 576.85%).
     low, high = 1e-6, 5.0
     while black_scholes_greeks(S0, K, T, r, high, opt)["price"] < market_price:
-        high *= 2.0
-        if high > 20.0:
-            raise ValueError("Implied volatility exceeds 2000%; check inputs.")
+        if high >= 100.0:
+            raise ValueError("Implied volatility exceeds 10000%; check inputs.")
+        low = high
+        high = min(high * 2.0, 100.0)
 
     # Brenner-Subrahmanyam / Manaster-Koehler initial guess clamped inside bracket
     guess = sqrt(2.0 * abs(log(S0 / (K * discount))) / T)
     sigma = min(max(guess, 0.05), min(1.5, high * 0.5))
+    if not low < sigma < high:  # bracket was expanded past the usual guess
+        sigma = 0.5 * (low + high)
 
     for _ in range(max_iter):
         g = black_scholes_greeks(S0, K, T, r, sigma, opt)
@@ -443,7 +448,14 @@ def implied_volatility(
             sigma = 0.5 * (low + high)
 
         if high - low < tol:
-            return 0.5 * (low + high)
+            # Mandatory pricing-residual verification before returning (R4).
+            mid = 0.5 * (low + high)
+            residual = abs(
+                black_scholes_greeks(S0, K, T, r, mid, opt)["price"] - market_price
+            )
+            if residual <= max(tol * 100.0, 1e-5):
+                return mid
+            sigma = mid
 
     raise ValueError(
         f"implied volatility did not converge within {max_iter} iterations "

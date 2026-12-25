@@ -16,6 +16,8 @@ from mc_lab.agent.core import (
     parse_request,
     price_report,
     price_with_state,
+    solve_implied_volatility,
+    tutor_note,
 )
 
 __all__ = [
@@ -28,4 +30,6 @@ __all__ = [
     "parse_request",
     "price_report",
     "price_with_state",
+    "solve_implied_volatility",
+    "tutor_note",
 ]

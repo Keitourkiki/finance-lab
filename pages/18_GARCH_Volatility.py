@@ -12,7 +12,21 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
-from mc_lab.state_store import run_with_state_persistence  # noqa: E402
+from mc_lab.state_store import NO_DEFAULT, run_with_state_persistence  # noqa: E402
+
+# R5 cross-page edit persistence allowlist: session key -> default
+# (NO_DEFAULT = page init/default applies; "*" = dynamic key prefix;
+# language value is carried by canonical flab::lang, default declares style).
+PERSISTED_PARAMS = {
+    'lang': "en",
+    'inp_omega_e5': NO_DEFAULT,
+    'inp_alpha': NO_DEFAULT,
+    'inp_beta': NO_DEFAULT,
+    'inp_n_obs': NO_DEFAULT,
+    'inp_seed': NO_DEFAULT,
+    'inp_horizon': NO_DEFAULT,
+    'lab_n_initialized': NO_DEFAULT,
+}
 
 # =============================================================================
 # 1. Mathematical Core: GARCH(1,1) Simulation, Pure-NumPy MLE & Forecasting
@@ -1411,4 +1425,4 @@ def main():
 
 
 if __name__ == "__main__":
-    run_with_state_persistence(main, "lab18")
+    run_with_state_persistence(main, "lab18", PERSISTED_PARAMS)

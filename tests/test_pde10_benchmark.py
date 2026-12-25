@@ -17,6 +17,17 @@ import inspect
 import re
 import sys
 import unittest
+
+try:
+    import pytest
+except ModuleNotFoundError:  # unittest-only fallback: marker decorator is a no-op
+    class _MarkStub:
+        apptest = staticmethod(lambda obj: obj)
+
+    class _PytestStub:
+        mark = _MarkStub()
+
+    pytest = _PytestStub()  # type: ignore[assignment]
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -187,6 +198,7 @@ class TestPDE10DefaultBenchmark(unittest.TestCase):
             f"CN put error {put_err:.6f} must be < {CN_BADGE_TOL} at M={CN_BENCH_M}, N={CN_BENCH_N}",
         )
 
+    @pytest.mark.apptest
     @unittest.skipIf(AppTest is None, "streamlit is not installed in this environment")
     def test_page10_apptest_panel_passes_3_of_3_in_en_and_zh(self) -> None:
         if not PAGE_10_PATH.is_file():

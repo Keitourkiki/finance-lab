@@ -14,6 +14,10 @@ from time import perf_counter
 from typing import Any
 
 from mc_lab.pricing import black_scholes_greeks
+from mc_lab.review_helpers import (
+    evaluate_mc_vs_analytic,
+    explain_option_payoff_and_greeks,
+)
 
 
 def _moneyness(S0: float, K: float, option_type: str) -> str:
@@ -139,6 +143,12 @@ def tutor_explain_rulebased(
     )["price"]
     time_value_gap = res["bs_price"] - half_time_price
     ci_contains_bs = res["ci_low"] <= res["bs_price"] <= res["ci_high"]
+    # Shared R4 helpers: zero-variance wording + separate Call/Put templates
+    # (put intrinsic max(K - S, 0), non-positive delta, payoff bounded by K).
+    comp = evaluate_mc_vs_analytic(res["mc_price"], res["bs_price"], res["mc_se"])
+    explanation = explain_option_payoff_and_greeks(
+        opt, S0, K, res["bs_price"], res["delta"]
+    )
 
     if not res.get("antithetic") and n_paths <= 50_000:
         try_key = "try_av"
@@ -201,12 +211,14 @@ def tutor_explain_rulebased(
             f"时间方面，如果只剩一半到期时间，解析价格会{time_delta_word}约 {half_time_price:.4f}（日均 Theta ≈ {res['theta_daily']:.4f}）。\n\n"
             f"**误差条怎么读？** 蒙特卡洛与解析解差距为 {res['error']:.4f}，"
             + (
-                "但样本方差为零（未采样到实值路径），标准化差距不可估计；请增加路径数或改用稀有事件方法。"
-                if res["error_in_se"] is None
-                else f"约为 {res['error_in_se']:.2f} 个标准误。"
+                f"但样本方差为零（未采样到实值路径），标准化 z 值{comp.z_label_zh}；"
+                f"绝对误差 {comp.abs_diff:.4f}，请增加路径数或改用稀有事件方法。"
+                if not comp.estimable
+                else f"约为 {comp.z_score:.2f} 个标准误。"
             )
             + ci_text
             + f"{av_note}\n\n"
+            f"**内在价值、Delta 与收益上限：** {explanation.summary_zh}\n\n"
             f"**试试这个：** {try_text}"
         )
 
@@ -245,7 +257,7 @@ def tutor_explain_rulebased(
     try_text = {
         "try_av": "Flip on 'Antithetic variates' in the sidebar and open the Convergence tab: watch the 95% error band tighten at the exact same path count.",
         "try_paths": "Raise paths to 100,000 and watch the 95% confidence cone shrink like 1/√N around the Black-Scholes line.",
-        "try_vol": "Drag volatility up to 40%: both calls and puts jump in price because upside is uncapped while losses stop at zero.",
+        "try_vol": "Drag volatility up to 40%: both calls and puts jump in price because losses stop at the premium while favorable moves pay off (a put's payoff is bounded above by K; a call's upside is unbounded).",
         "try_otm": "Push the strike 20% out of the money: the probability of finishing in the money drops sharply, yet time value keeps the price above zero.",
         "try_time": "Switch to a Put and check the Parity & IV tab to verify that C − P matches S0 − K·e^(-rT).",
     }[try_key]
@@ -259,13 +271,15 @@ def tutor_explain_rulebased(
         f"With only half the time left, the analytic price would {time_verb} to {half_time_price:.4f} (daily Theta ≈ {res['theta_daily']:.4f}).\n\n"
         f"**How to read the error bar.** The Monte Carlo gap vs Black-Scholes is {res['error']:.4f} "
         + (
-            "(z-score not estimable: zero sample variance, no ITM paths sampled; "
-            "increase paths or use a rare-event method). "
-            if res["error_in_se"] is None
-            else f"({res['error_in_se']:.2f} standard errors). "
+            f"({comp.z_label_en}: zero sample variance, no ITM paths sampled; "
+            f"absolute diff = {comp.abs_diff:.4f}; increase paths or use a "
+            "rare-event method). "
+            if not comp.estimable
+            else f"({comp.z_score:.2f} standard errors). "
         )
         + ci_text
         + f"{av_note}\n\n"
+        f"**Intrinsic value, delta & payoff bound:** {explanation.summary_en}\n\n"
         f"**Try this:** {try_text}"
     )
 
@@ -310,11 +324,16 @@ def tutor_explain_llm(
         f"MC={res['mc_price']:.4f} (SE {res['mc_se']:.4f}, 95% CI [{res['ci_low']:.4f}, {res['ci_high']:.4f}]), "
         f"Black-Scholes={res['bs_price']:.4f}, "
         + (
-            "gap z-score not estimable (SE=0), "
+            "gap z-score Not estimable (SE = 0), "
             if res["error_in_se"] is None
             else f"gap={res['error_in_se']:.2f} SE, "
         )
-        + f"P(ITM)={res['prob_itm']:.1%}, Delta={res['delta']:.3f}, "
+        + "Reference (keep call/put intrinsic, delta sign and payoff bound "
+        + "exactly as stated): "
+        + explain_option_payoff_and_greeks(
+            opt, S0, K, res["bs_price"], res["delta"]
+        ).summary_en
+        + f" P(ITM)={res['prob_itm']:.1%}, Delta={res['delta']:.3f}, "
         f"Vega/+1pp={res['vega']/100:.4f}, Theta/day={res['theta_daily']:.4f}. "
         "Cover: moneyness, volatility & time effects, reading the error bar, and one concrete 'Try this' experiment."
     )

@@ -46,10 +46,24 @@ from mc_lab.pricing import (  # noqa: F401 (re-exported for backwards compatibil
 )
 from mc_lab.review_helpers import (
     append_session_feedback,
+    bs_no_arbitrage_bounds,
     evaluate_mc_vs_analytic,
     feedback_entries_to_csv_bytes,
+    solve_implied_volatility,
 )
-from mc_lab.state_store import run_with_state_persistence, sanitize_seed  # noqa: E402
+from mc_lab.state_store import (  # noqa: E402
+    parse_strict_ascii_int,
+    sanitize_seed,
+    validate_finite_float,
+)
+
+try:
+    from mc_lab.state_store import run_with_state_persistence  # noqa: E402
+except ImportError:  # persistence wrapper not landed yet; page must still run
+
+    def run_with_state_persistence(main_fn, namespace):  # type: ignore[no-redef]
+        """Fallback until state_store ships the persistence wrapper."""
+        main_fn()
 from mc_lab.tutor import run_tutor_agent
 
 # Feedback must reach the maintainer, not just the visitor's own browser
@@ -133,22 +147,24 @@ def _cached_display_paths(
 
 
 def _clamp_float(raw: str | None, lo: float, hi: float, default: float) -> float:
+    """Parse a query float; NaN/±Inf/garbage fall back to ``default`` (R3).
+
+    Finite out-of-range values are clamped to the widget range as before.
+    """
     if raw is None:
         return default
-    try:
-        val = float(raw)
-        return min(max(val, lo), hi)
-    except ValueError:
+    ok, val = validate_finite_float(raw)
+    if not ok or val is None:
         return default
+    return min(max(val, lo), hi)
 
 
 def _parse_int(raw: str | None, default: int) -> int:
+    """Parse a query int strictly (ASCII digits only; ``"²"`` -> default)."""
     if raw is None:
         return default
-    try:
-        return int(raw)
-    except ValueError:
-        return default
+    ok, val = parse_strict_ascii_int(raw)
+    return val if ok and val is not None else default
 
 
 def _nearest_path_option(n: int) -> int:
@@ -159,8 +175,25 @@ def _init_state_from_query_params() -> None:
     if st.session_state.get("_initialized"):
         return
     qp = st.query_params
-    st.session_state["lang_choice"] = "中文" if qp.get("lang") == "zh" else "English"
+    if qp.get("lang") in ("zh", "en"):
+        st.session_state["lang_choice"] = "中文" if qp.get("lang") == "zh" else "English"
+    elif st.session_state.get("flab::lang") in ("zh", "en"):
+        st.session_state["lang_choice"] = (
+            "中文" if st.session_state["flab::lang"] == "zh" else "English"
+        )
+    elif st.session_state.get("lang_choice") not in ("中文", "English"):
+        st.session_state["lang_choice"] = "English"
     st.session_state["option_type"] = "put" if qp.get("type") == "put" else "call"
+    # NaN/±Inf (or otherwise non-finite) query values fall back to defaults
+    # with a bilingual warning instead of crashing the pricer (R3).
+    invalid_query: list[str] = []
+    for _name in ("S0", "K", "T", "r", "sigma"):
+        _raw = qp.get(_name)
+        if _raw is not None and not validate_finite_float(_raw)[0]:
+            invalid_query.append(f"{_name}={_raw}")
+    if qp.get("paths") is not None and not parse_strict_ascii_int(qp.get("paths"))[0]:
+        invalid_query.append(f"paths={qp.get('paths')}")
+    st.session_state["_query_warning"] = invalid_query or None
     st.session_state["S0"] = _clamp_float(qp.get("S0"), 10.0, 500.0, 100.0)
     st.session_state["K"] = _clamp_float(qp.get("K"), 10.0, 500.0, 100.0)
     st.session_state["T"] = _clamp_float(qp.get("T"), 0.05, 3.0, 1.0)
@@ -271,6 +304,14 @@ def main() -> None:
     _seed_warn = st.session_state.pop("_seed_warning", None)
     if _seed_warn is not None:
         st.sidebar.warning(_seed_warn.warning_zh if lang == "zh" else _seed_warn.warning_en)
+    _query_warn = st.session_state.pop("_query_warning", None)
+    if _query_warn:
+        _joined = ", ".join(_query_warn)
+        st.sidebar.warning(
+            f"链接参数 {_joined} 不是有限数值，已恢复默认值。"
+            if lang == "zh"
+            else f"Link parameter(s) {_joined} are not finite numbers; defaults restored."
+        )
     antithetic = st.sidebar.toggle(
         t["antithetic"], help=t["antithetic_help"], key="antithetic"
     )
@@ -478,30 +519,52 @@ def main() -> None:
         st.subheader(f"🔍 {t['iv_title']}")
         st.caption(t["iv_desc"])
         iv_col1, iv_col2 = st.columns([1, 1])
+        # Sub-cent quotes (e.g. deep-OTM default 0.0048) are legal: floor 0,
+        # fine step, exact no-arbitrage bounds shown + warning, no crash (R3).
+        iv_lb, iv_ub = bs_no_arbitrage_bounds(S0, K, T, r, option_type)
         with iv_col1:
             iv_key = f"iv_px_{option_type}_{S0:g}_{K:g}_{T:g}_{r_pct:g}_{sigma_pct:g}"
             market_px = st.number_input(
                 t["iv_input"],
-                min_value=0.01,
+                min_value=0.0,
                 value=float(round(res["bs_price"], 4)),
-                step=0.25,
+                step=0.0001,
                 format="%.4f",
                 key=iv_key,
             )
+            st.caption(
+                f"无套利价格区间：({iv_lb:.4f}, {iv_ub:.4f})"
+                if lang == "zh"
+                else f"Valid no-arbitrage range: ({iv_lb:.4f}, {iv_ub:.4f})"
+            )
         with iv_col2:
-            try:
-                iv = implied_volatility(
-                    market_px, S0, K, T, r, option_type=option_type
+            if not (iv_lb < market_px < iv_ub):
+                st.warning(
+                    f"市价 {market_px:.4f} 超出无套利价格区间 "
+                    f"({iv_lb:.4f}, {iv_ub:.4f})，不存在有效隐含波动率。"
+                    if lang == "zh"
+                    else f"Quote {market_px:.4f} is outside the valid no-arbitrage "
+                    f"range ({iv_lb:.4f}, {iv_ub:.4f}); no implied volatility exists."
                 )
-                diff_pp = (iv - sigma) * 100.0
-                st.metric(
-                    t["iv_result"],
-                    f"{iv * 100.0:.2f}%",
-                    delta=f"{diff_pp:+.2f} pp ({t['iv_diff']})",
-                    delta_color="off",
-                )
-            except ValueError as exc:
-                st.warning(str(exc))
+            else:
+                try:
+                    iv_res = solve_implied_volatility(
+                        market_px, S0, K, T, r, option_type
+                    )
+                    diff_pp = (iv_res.iv - sigma) * 100.0
+                    st.metric(
+                        t["iv_result"],
+                        f"{iv_res.iv * 100.0:.2f}%",
+                        delta=f"{diff_pp:+.2f} pp ({t['iv_diff']})",
+                        delta_color="off",
+                    )
+                    st.caption(
+                        f"定价残差 |BS(IV) − 市价| = {iv_res.residual:.2e}"
+                        if lang == "zh"
+                        else f"Pricing residual |BS(IV) − quote| = {iv_res.residual:.2e}"
+                    )
+                except ValueError as exc:
+                    st.warning(str(exc))
 
     with st.expander(f"📘 {t['how']}"):
         st.markdown(t["how_body"])

@@ -32,6 +32,17 @@ from pathlib import Path
 
 import numpy as np
 
+try:
+    import pytest
+except ModuleNotFoundError:  # unittest-only fallback: marker decorator is a no-op
+    class _MarkStub:
+        apptest = staticmethod(lambda obj: obj)
+
+    class _PytestStub:
+        mark = _MarkStub()
+
+    pytest = _PytestStub()  # type: ignore[assignment]
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PAGES_DIR = REPO_ROOT / "pages"
 README_PATH = REPO_ROOT / "README.md"
@@ -362,6 +373,7 @@ class TestReadmeLongstaffSchwartzAndStaticAudit(unittest.TestCase):
 
 
 @unittest.skipIf(AppTest is None, "streamlit is not installed in this environment")
+@pytest.mark.apptest
 class TestSfPpfAndLsPagesAppTest(unittest.TestCase):
     def _assert_all_pass_en_zh(self, page_path: Path) -> None:
         if not page_path.is_file():

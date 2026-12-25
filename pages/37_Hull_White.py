@@ -11,7 +11,26 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
-from mc_lab.state_store import run_with_state_persistence  # noqa: E402
+from mc_lab.state_store import NO_DEFAULT, run_with_state_persistence  # noqa: E402
+
+# R5 cross-page edit persistence allowlist: session key -> default
+# (NO_DEFAULT = page init/default applies; "*" = dynamic key prefix;
+# language value is carried by canonical flab::lang, default declares style).
+PERSISTED_PARAMS = {
+    'flab::w::lab37::lang': "en",
+    'flab::w::lab37::selected_preset': NO_DEFAULT,
+    'flab::w::lab37::a': 0.1,
+    'flab::w::lab37::sigma': 0.012,
+    'flab::w::lab37::swaption_type': 'payer',
+    'flab::w::lab37::T0': 2.0,
+    'flab::w::lab37::tenor': 5.0,
+    'flab::w::lab37::freq': 2,
+    'flab::w::lab37::use_atm': True,
+    'flab::w::lab37::notional': 1000000.0,
+    'flab::w::lab37::use_atm_bond': True,
+    'flab::w::lab37::n_paths': 20000,
+    'flab::w::lab37::n_steps': 40,
+}
 from mc_lab.stats_helpers import norm_cdf  # noqa: E402
 
 SEED = 42
@@ -1256,7 +1275,7 @@ def main() -> None:
         "Language / 语言",
         options=["en", "zh"],
         format_func=lambda code: "English" if code == "en" else "中文",
-        horizontal=True,
+        horizontal=True, key="flab::w::lab37::lang",
     )
     t = TRANSLATIONS[lang_choice]
 
@@ -1278,54 +1297,53 @@ def main() -> None:
     selected_preset = st.sidebar.selectbox(
         t["preset_label"],
         options=preset_keys,
-        format_func=lambda k: preset_labels[k],
+        format_func=lambda k: preset_labels[k], key="flab::w::lab37::selected_preset",
     )
     def_b0, def_b1, def_b2, def_tau = CURVE_PRESETS[selected_preset]
 
     st.sidebar.subheader(t["sec_ns"])
     beta0 = st.sidebar.slider(
-        t["beta0_label"], min_value=-0.01, max_value=0.12, value=def_b0, step=0.001, format="%.3f"
+        t["beta0_label"], min_value=-0.01, max_value=0.12, value=def_b0, step=0.001, format="%.3f", key="flab::w::lab37::beta0"
     )
     beta1 = st.sidebar.slider(
-        t["beta1_label"], min_value=-0.08, max_value=0.08, value=def_b1, step=0.001, format="%.3f"
+        t["beta1_label"], min_value=-0.08, max_value=0.08, value=def_b1, step=0.001, format="%.3f", key="flab::w::lab37::beta1"
     )
     beta2 = st.sidebar.slider(
-        t["beta2_label"], min_value=-0.08, max_value=0.08, value=def_b2, step=0.001, format="%.3f"
+        t["beta2_label"], min_value=-0.08, max_value=0.08, value=def_b2, step=0.001, format="%.3f", key="flab::w::lab37::beta2"
     )
     tau = st.sidebar.slider(
-        t["tau_label"], min_value=0.25, max_value=8.0, value=def_tau, step=0.05, format="%.2f"
+        t["tau_label"], min_value=0.25, max_value=8.0, value=def_tau, step=0.05, format="%.2f", key="flab::w::lab37::tau"
     )
 
     st.sidebar.subheader(t["sec_hw"])
     a = st.sidebar.slider(
-        t["a_label"], min_value=0.005, max_value=2.0, value=0.10, step=0.005, format="%.3f"
+        t["a_label"], min_value=0.005, max_value=2.0, step=0.005, format="%.3f", key="flab::w::lab37::a"
     )
     sigma = st.sidebar.slider(
-        t["sigma_label"], min_value=0.0005, max_value=0.040, value=0.012, step=0.0005, format="%.4f"
+        t["sigma_label"], min_value=0.0005, max_value=0.040, step=0.0005, format="%.4f", key="flab::w::lab37::sigma"
     )
 
     st.sidebar.subheader(t["sec_swaption"])
     swaption_type = st.sidebar.radio(
         t["swaption_type_label"],
         options=["payer", "receiver"],
-        format_func=lambda k: t["type_payer"] if k == "payer" else t["type_receiver"],
+        format_func=lambda k: t["type_payer"] if k == "payer" else t["type_receiver"], key="flab::w::lab37::swaption_type",
     )
     T0 = st.sidebar.slider(
-        t["expiry_label"], min_value=0.5, max_value=10.0, value=2.0, step=0.5, format="%.1f"
+        t["expiry_label"], min_value=0.5, max_value=10.0, step=0.5, format="%.1f", key="flab::w::lab37::T0"
     )
     tenor = st.sidebar.slider(
-        t["tenor_label"], min_value=1.0, max_value=15.0, value=5.0, step=1.0, format="%.1f"
+        t["tenor_label"], min_value=1.0, max_value=15.0, step=1.0, format="%.1f", key="flab::w::lab37::tenor"
     )
     freq = st.sidebar.selectbox(
         t["freq_label"],
         options=[1, 2, 4],
-        index=1,
-        format_func=lambda f: t[f"freq_{f}"],
+        format_func=lambda f: t[f"freq_{f}"], key="flab::w::lab37::freq",
     )
     pay_dates, accruals = swap_schedule(T0, tenor, freq)
     atm_par = par_swap_rate(T0, pay_dates, accruals, beta0, beta1, beta2, tau)
 
-    use_atm = st.sidebar.checkbox(t["use_atm_label"], value=True)
+    use_atm = st.sidebar.checkbox(t["use_atm_label"], key="flab::w::lab37::use_atm")
     if use_atm:
         K_swap = max(0.0005, atm_par)
         st.sidebar.caption(f"K_swap = {K_swap * 100.0:.3f}%")
@@ -1336,11 +1354,11 @@ def main() -> None:
             max_value=0.150,
             value=max(0.005, min(0.145, round(atm_par, 4))),
             step=0.0005,
-            format="%.4f",
+            format="%.4f", key="flab::w::lab37::K_swap",
         )
 
     notional = st.sidebar.number_input(
-        t["notional_label"], min_value=1000.0, max_value=1e9, value=1_000_000.0, step=100_000.0
+        t["notional_label"], min_value=1000.0, max_value=1e9, step=100_000.0, key="flab::w::lab37::notional"
     )
 
     st.sidebar.subheader(t["sec_zcb_opt"])
@@ -1350,12 +1368,12 @@ def main() -> None:
         max_value=float(T0 + 15.0),
         value=float(T0 + 3.0),
         step=0.5,
-        format="%.1f",
+        format="%.1f", key="flab::w::lab37::T_bond",
     )
     fwd_bond_atm = float(
         ns_bond_price(T_bond, beta0, beta1, beta2, tau) / ns_bond_price(T0, beta0, beta1, beta2, tau)
     )
-    use_atm_bond = st.sidebar.checkbox(t["use_atm_bond_label"], value=True)
+    use_atm_bond = st.sidebar.checkbox(t["use_atm_bond_label"], key="flab::w::lab37::use_atm_bond")
     if use_atm_bond:
         K_bond = fwd_bond_atm
         st.sidebar.caption(f"K_bond = {K_bond:.5f}")
@@ -1366,12 +1384,12 @@ def main() -> None:
             max_value=1.20,
             value=max(0.15, min(1.15, round(fwd_bond_atm, 4))),
             step=0.005,
-            format="%.4f",
+            format="%.4f", key="flab::w::lab37::K_bond",
         )
 
     st.sidebar.subheader(t["sec_mc"])
-    n_paths = st.sidebar.slider(t["mc_paths_label"], min_value=2000, max_value=40000, value=20000, step=2000)
-    n_steps = st.sidebar.slider(t["mc_steps_label"], min_value=10, max_value=120, value=40, step=10)
+    n_paths = st.sidebar.slider(t["mc_paths_label"], min_value=2000, max_value=40000, step=2000, key="flab::w::lab37::n_paths")
+    n_steps = st.sidebar.slider(t["mc_steps_label"], min_value=10, max_value=120, step=10, key="flab::w::lab37::n_steps")
     st.sidebar.caption(t["mc_seed_note"])
 
     # ------------------------------------------------------------------
@@ -1994,4 +2012,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    run_with_state_persistence(main, "lab37")
+    run_with_state_persistence(main, "lab37", PERSISTED_PARAMS)

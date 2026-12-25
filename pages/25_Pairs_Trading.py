@@ -20,7 +20,10 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
-from mc_lab.review_helpers import run_causal_pairs_backtest  # noqa: E402
+from mc_lab.review_helpers import (  # noqa: E402
+    run_causal_pairs_backtest,
+    run_pairs_cost_scan,
+)
 from mc_lab.state_store import run_with_state_persistence  # noqa: E402
 
 # =============================================================================
@@ -49,25 +52,28 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "inp_spread_std": "Spread Stationary Std ($)",
         "inp_seed": "Random Seed (Default 42)",
         "inp_adf_lags": "ADF Augmentation Lags (p)",
-        "inp_z_window": "Rolling Z-Score Window (Days)",
+        "inp_roll_window": "Rolling Estimation Window (Days)",
+        "inp_train_size": "Training Window (Days, Frozen OOS)",
         "inp_z_entry": "Entry Z-Score Threshold",
         "inp_z_exit": "Exit Z-Score Threshold",
-        "inp_z_stop": "Stop-Loss Z-Score Threshold",
-        "inp_tc_bps": "Transaction Cost (bps / side)",
+                "inp_tc_bps": "Transaction Cost (bps / side)",
         "inp_leverage": "Gross Exposure Multiple",
         "help_beta": "True long-run equilibrium slope linking Asset A to Asset B: P_A = alpha + beta*P_B + S_t.",
         "help_hl": "Expected days for a spread deviation to decay halfway back to zero.",
         "help_seed": "Fixed seed (default 42) guarantees reproducible price series and backtests.",
         "help_lags": "Number of lagged difference terms delta(y_{t-j}) included in the ADF regression.",
         "help_tc": "Proportional cost charged on traded gross notional on every entry and exit.",
+        "help_roll": "Prior days used each day to re-estimate the hedge ratio, spread mean and spread std (rolling mode only).",
+        "help_train": "Initial days used once to fit the hedge ratio, spread mean and spread std, then frozen out-of-sample (train-freeze mode only).",
         # Validation & warnings
         "val_err_hdr": "Please adjust the highlighted input settings:",
         "val_n_days": "Trading days N must be at least 120.",
         "val_beta_pos": "True hedge ratio beta must be strictly positive.",
         "val_hl_pos": "Spread half-life must be strictly positive.",
         "val_std_pos": "Spread stationary standard deviation must be strictly positive.",
-        "val_z_window": "Rolling z-score window must be at least 10 and less than N / 2.",
-        "val_z_order": "Z-score thresholds must satisfy: 0 <= Exit < Entry < Stop-Loss.",
+        "val_z_window": "Rolling estimation window must be at least 10 and less than N / 2.",
+        "val_train_size": "Training window must leave at least 30 out-of-sample days (train size <= N - 30).",
+        "val_z_order": "Z-score thresholds must satisfy: 0 <= Exit < Entry.",
         "val_tc_nonneg": "Transaction cost must be non-negative.",
         "val_lev_pos": "Gross exposure multiple must be strictly positive.",
         "warn_price_floor": (
@@ -174,15 +180,17 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "col_aic": "AIC",
         "col_n_eff": "Effective Obs",
         # Tab 3: Backtest
-        "t3_hdr": "Causal Rolling Z-Score Backtest with Transaction Costs",
+        "t3_hdr": "Causal Z-Score Backtest with Transaction Costs",
         "t3_plain_hdr": "Plain-Language Intuition: How Z-Score Entry, Exit & Costs Work",
         "t3_plain_body": (
-            "Each day, the strategy converts the current spread into a rolling z-score measuring how "
-            "many standard deviations it sits away from its recent average. When the spread rises "
+            "Each day, the strategy converts the current spread into a z-score measuring how many "
+            "standard deviations it sits away from its estimated average. In train-freeze mode the "
+            "hedge ratio, spread mean and spread std are fit once on the training window and frozen; "
+            "in rolling mode they are re-estimated each day from prior days only. When the spread rises "
             "above +z_entry, we short the spread (short A, long beta_hat B); when it falls below "
             "-z_entry, we go long the spread (long A, short beta_hat B). Positions close when the "
-            "spread reverts inside +/- z_exit (or if it breaches +/- z_stop). Every share traded "
-            "pays proportional transaction costs directly out of cash."
+            "spread reverts inside +/- z_exit. Gross notional at entry equals the leverage multiple "
+            "times current equity, and every share traded pays proportional transaction costs."
         ),
         "t3_perf_hdr": "Backtest Performance Comparison (Initial Equity = $100,000, TC = {tc:.1f} bps/side)",
         "col_strategy": "Strategy / Benchmark",
@@ -198,7 +206,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strat_bh_pair": "Buy-and-Hold (50/50 Pair)",
         "strat_bh_a": "Buy-and-Hold Asset A",
         "strat_bh_b": "Buy-and-Hold Asset B",
-        "plt_z_title": "Rolling Z-Score & Trading Regimes",
+        "plt_z_title_roll": "Rolling Z-Score (window = {window} prior days) & Trading Regimes",
+        "plt_z_title_freeze": "Train-Freeze Z-Score (train = {train} days, eval from day {eval_start}) & Trading Regimes",
         "plt_z_x": "Trading Day",
         "plt_z_y": "Rolling Z-Score",
         "plt_z_line": "Z-Score",
@@ -227,6 +236,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "pos_flat": "Flat",
         "pos_long": "Long Spread",
         "pos_short": "Short Spread",
+        "ledger_caption": "Trade ledger: {completed} completed round trips, win rate {win}, total fees ${fees:,.2f}.",
+        "open_position": "Open position at final bar (not counted as completed): {direction} spread, entered day {entry}, unrealized PnL ${pnl:,.2f}.",
+        "no_open_position": "No open position at final bar.",
         # Tab 4: Verification Panel
         "t4_hdr": "Numerical & Mathematical Verification Panel",
         "t4_plain": (
@@ -255,6 +267,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "chk3_crit": "Max |Err| <= {tol:.0e}",
         "chk4_name": "4. Pairs Strategy Sharpe Exceeds Buy-and-Hold Pair Sharpe",
         "chk4_crit": "Sharpe_pairs > Sharpe_BH",
+        "chk6_name": "6. Cost-Curve Point at Current Fee Equals Main Sharpe (Single Causal Entry)",
+        "chk7_name": "7. Trade Ledger Fees & Completed/Open Separation",
         "plt_ver_ols_title": "Verification: OLS Hedge Ratio Error Shrinks with Sample Length N",
         "plt_ver_ols_x": "Sample Length N (Trading Days)",
         "plt_ver_ols_y": "|beta_hat - beta_true| (log scale)",
@@ -311,25 +325,28 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "inp_spread_std": "价差平稳标准差 ($)",
         "inp_seed": "固定随机种子（默认 42）",
         "inp_adf_lags": "ADF 滞后阶数 (p)",
-        "inp_z_window": "滚动 Z-Score 窗口（天）",
+        "inp_roll_window": "滚动估计窗口（天）",
+        "inp_train_size": "训练窗口（天，样本外冻结）",
         "inp_z_entry": "开仓 Z-Score 阈值",
         "inp_z_exit": "平仓 Z-Score 阈值",
-        "inp_z_stop": "止损 Z-Score 阈值",
-        "inp_tc_bps": "单边交易成本 (bps)",
+                "inp_tc_bps": "单边交易成本 (bps)",
         "inp_leverage": "总敞口杠杆倍数",
         "help_beta": "连接资产 A 与资产 B 的长期均衡斜率：P_A = alpha + beta*P_B + S_t。",
         "help_hl": "价差偏离均值后衰减至一半所需的预期交易天数。",
         "help_seed": "固定种子（默认 42）保证模拟价格与回测结果完全可复现。",
         "help_lags": "ADF 回归中包含的滞后差分项 delta(y_{t-j}) 个数。",
         "help_tc": "每次开平仓按成交总名义金额比例扣除的交易费用。",
+        "help_roll": "滚动模式下，每日仅用此前该天数的数据重新估计对冲比率、价差均值与标准差。",
+        "help_train": "训练冻结模式下，仅用最初该天数的数据拟合对冲比率、价差均值与标准差，样本外冻结不变。",
         # Validation & warnings
         "val_err_hdr": "请修正以下输入参数后再运行：",
         "val_n_days": "交易天数 N 至少为 120 天。",
         "val_beta_pos": "真实对冲比率 beta 必须严格大于 0。",
         "val_hl_pos": "价差半衰期必须严格大于 0。",
         "val_std_pos": "价差平稳标准差必须严格大于 0。",
-        "val_z_window": "滚动 Z-Score 窗口须至少为 10 且小于 N / 2。",
-        "val_z_order": "Z-Score 阈值必须满足：0 <= 平仓阈值 < 开仓阈值 < 止损阈值。",
+        "val_z_window": "滚动估计窗口须至少为 10 且小于 N / 2。",
+        "val_train_size": "训练窗口须至少留出 30 天样本外区间（训练天数 <= N - 30）。",
+        "val_z_order": "Z-Score 阈值必须满足：0 <= 平仓阈值 < 开仓阈值。",
         "val_tc_nonneg": "交易成本不能为负数。",
         "val_lev_pos": "总敞口杠杆倍数必须严格大于 0。",
         "warn_price_floor": (
@@ -429,13 +446,14 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "col_aic": "AIC 信息准则",
         "col_n_eff": "有效样本量",
         # Tab 3: Backtest
-        "t3_hdr": "因果滚动 Z-Score 配对回测与交易成本分析",
+        "t3_hdr": "因果 Z-Score 配对回测与交易成本分析",
         "t3_plain_hdr": "通俗理解：Z-Score 开平仓信号与资金核算如何运作？",
         "t3_plain_body": (
-            "每个交易日，策略将当日价差转化为相对过去窗口均值与标准差的 Z-Score。"
+            "每个交易日，策略将当日价差转化为相对估计均值与标准差的 Z-Score。训练冻结模式下，"
+            "对冲比率、价差均值与标准差仅用训练窗口拟合一次并在样本外冻结；滚动模式下，每日仅用此前数据重新估计。"
             "当 Z-Score 升破 +开仓阈值时做空价差（卖空 A、买入 beta_hat 份 B）；当跌破 -开仓阈值时做多价差"
-            "（买入 A、卖空 beta_hat 份 B）。当价差回归至 +/-平仓阈值以内（或触及止损线）时平仓。"
-            "每笔换手均按成交总名义金额扣除双边比例交易成本，并精确记入现金账户。"
+            "（买入 A、卖空 beta_hat 份 B）。当价差回归至 +/-平仓阈值以内时平仓。开仓总名义金额严格等于"
+            "杠杆倍数乘以当时权益，每笔换手均按成交总额扣除比例交易成本，并精确记入现金账户。"
         ),
         "t3_perf_hdr": "回测绩效对比（初始资金 = $100,000，单边交易成本 = {tc:.1f} bps）",
         "col_strategy": "策略 / 基准",
@@ -451,7 +469,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strat_bh_pair": "买入持有（50/50 配对）",
         "strat_bh_a": "买入持有资产 A",
         "strat_bh_b": "买入持有资产 B",
-        "plt_z_title": "滚动 Z-Score 与多空持仓区间",
+        "plt_z_title_roll": "滚动 Z-Score（窗口 = 此前 {window} 天）与多空持仓区间",
+        "plt_z_title_freeze": "训练冻结 Z-Score（训练 = {train} 天，样本外自第 {eval_start} 天）与多空持仓区间",
         "plt_z_x": "交易日",
         "plt_z_y": "滚动 Z-Score",
         "plt_z_line": "Z-Score",
@@ -480,6 +499,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "pos_flat": "空仓",
         "pos_long": "做多价差",
         "pos_short": "做空价差",
+        "ledger_caption": "交易台账：完整往返交易 {completed} 笔，胜率 {win}，累计费用 ${fees:,.2f}。",
+        "open_position": "当前持仓未平仓（期末未平仓，不计入完整交易）：{direction}价差，第 {entry} 天开仓，未实现盈亏 ${pnl:,.2f}。",
+        "no_open_position": "期末无未平仓持仓。",
         # Tab 4: Verification Panel
         "t4_hdr": "数值与数学基准验证面板",
         "t4_plain": (
@@ -507,6 +529,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "chk3_crit": "最大绝对误差 <= {tol:.0e}",
         "chk4_name": "4. 配对策略夏普比率高于买入持有配对基准",
         "chk4_crit": "Sharpe_pairs > Sharpe_BH",
+        "chk6_name": "6. 成本曲线在当前费率处与主策略夏普完全一致（单一因果入口）",
+        "chk7_name": "7. 交易台账费用核对与已平仓/未平仓分离",
         "plt_ver_ols_title": "验证：OLS 对冲比率估计误差随样本长度 N 收敛",
         "plt_ver_ols_x": "样本长度 N（交易日）",
         "plt_ver_ols_y": "|beta_hat - beta_true|（对数坐标）",
@@ -817,7 +841,12 @@ def backtest_pairs_zscore(
     leverage: float = 1.0,
     initial_capital: float = 100000.0,
 ) -> dict[str, Any]:
-    """Causal rolling z-score pairs backtest with exact share/cash/cost accounting."""
+    """Legacy fixed-parameter z-score accounting exercise (unit-tested helper).
+
+    NOT used by the page strategy or the cost-sensitivity curve: both go
+    through ``run_causal_pairs_backtest`` / ``run_pairs_cost_scan`` only, so
+    no full-sample OLS estimate can leak into displayed results.
+    """
     n = len(p_a)
     spread = p_a - (alpha_hat + beta_hat * p_b)
     tc_rate = tc_bps / 10000.0
@@ -1021,15 +1050,20 @@ def validate_inputs(
     beta_true: float,
     half_life: float,
     spread_std: float,
-    z_window: int,
+    mode: str,
+    train_size: int,
+    roll_window: int,
     z_entry: float,
     z_exit: float,
-    z_stop: float,
     tc_bps: float,
     leverage: float,
     t: dict[str, str],
 ) -> list[str]:
-    """Return localized validation errors (empty list if valid)."""
+    """Return localized validation errors (empty list if valid).
+
+    Only the active estimation control is validated: ``train_size`` in
+    train-freeze mode, ``roll_window`` in rolling mode.
+    """
     errs: list[str] = []
     if n_days < 120:
         errs.append(t["val_n_days"])
@@ -1039,9 +1073,11 @@ def validate_inputs(
         errs.append(t["val_hl_pos"])
     if spread_std <= 0.0:
         errs.append(t["val_std_pos"])
-    if z_window < 10 or z_window >= n_days // 2:
+    if mode == "rolling" and (roll_window < 10 or roll_window >= n_days // 2):
         errs.append(t["val_z_window"])
-    if not (0.0 <= z_exit < z_entry < z_stop):
+    if mode == "train_freeze" and train_size > n_days - 30:
+        errs.append(t["val_train_size"])
+    if not (0.0 <= z_exit < z_entry):
         errs.append(t["val_z_order"])
     if tc_bps < 0.0:
         errs.append(t["val_tc_nonneg"])
@@ -1099,14 +1135,6 @@ def main() -> None:
     adf_lags = st.sidebar.slider(
         t["inp_adf_lags"], min_value=0, max_value=5, value=1, step=1, help=t["help_lags"]
     )
-    z_window = st.sidebar.slider(t["inp_z_window"], min_value=15, max_value=120, value=40, step=5)
-    z_entry = st.sidebar.slider(t["inp_z_entry"], min_value=0.75, max_value=3.00, value=1.50, step=0.10)
-    z_exit = st.sidebar.slider(t["inp_z_exit"], min_value=0.00, max_value=1.20, value=0.20, step=0.05)
-    z_stop = st.sidebar.slider(t["inp_z_stop"], min_value=2.25, max_value=6.00, value=4.00, step=0.25)
-    tc_bps = st.sidebar.slider(
-        t["inp_tc_bps"], min_value=0.0, max_value=40.0, value=5.0, step=1.0, help=t["help_tc"]
-    )
-    leverage = st.sidebar.slider(t["inp_leverage"], min_value=0.25, max_value=2.00, value=1.00, step=0.25)
     bt_mode_label = st.sidebar.radio(
         "Backtest mode / 回测模式",
         options=["train_freeze", "rolling"],
@@ -1117,6 +1145,37 @@ def main() -> None:
         ),
         key="bt_mode",
     )
+    # Render ONLY the active estimation control: the rolling window is hidden
+    # in train-freeze mode and the training window is hidden in rolling mode.
+    # The inactive value stays at its default and is never displayed.
+    train_size = 378
+    roll_window = 40
+    if bt_mode_label == "train_freeze":
+        train_size = st.sidebar.slider(
+            t["inp_train_size"],
+            min_value=50,
+            max_value=1200,
+            value=train_size,
+            step=1,
+            help=t["help_train"],
+            key="lab25_train_size",
+        )
+    else:
+        roll_window = st.sidebar.slider(
+            t["inp_roll_window"],
+            min_value=15,
+            max_value=120,
+            value=roll_window,
+            step=5,
+            help=t["help_roll"],
+            key="lab25_roll_window",
+        )
+    z_entry = st.sidebar.slider(t["inp_z_entry"], min_value=0.75, max_value=3.00, value=1.50, step=0.10)
+    z_exit = st.sidebar.slider(t["inp_z_exit"], min_value=0.00, max_value=1.20, value=0.20, step=0.05)
+    tc_bps = st.sidebar.slider(
+        t["inp_tc_bps"], min_value=0.0, max_value=40.0, value=5.0, step=1.0, help=t["help_tc"]
+    )
+    leverage = st.sidebar.slider(t["inp_leverage"], min_value=0.25, max_value=2.00, value=1.00, step=0.25)
 
     trend_vol = trend_vol_pct / 100.0
     trend_drift = trend_drift_pct / 100.0
@@ -1127,7 +1186,18 @@ def main() -> None:
 
     # Validation
     val_errs = validate_inputs(
-        n_days, beta_true, half_life, spread_std, z_window, z_entry, z_exit, z_stop, tc_bps, leverage, t
+        n_days,
+        beta_true,
+        half_life,
+        spread_std,
+        bt_mode_label,
+        int(train_size),
+        int(roll_window),
+        z_entry,
+        z_exit,
+        tc_bps,
+        leverage,
+        t,
     )
     if val_errs:
         st.error(t["val_err_hdr"])
@@ -1151,41 +1221,102 @@ def main() -> None:
 
     # Backtest & Benchmarks
     initial_capital = 100000.0
-    # Causal backtest (Item 2): full-sample OLS above is a fit demo only;
-    # trading parameters come from training/prior data, never the future.
-    _causal = run_causal_pairs_backtest(
+    # Single causal entry point (R1/R2): full-sample OLS above is a fit demo
+    # only; trading parameters come from training/prior data, never the
+    # future. The live rolling window is passed through exactly (no floor),
+    # and leverage is the exact gross-notional multiple (no extra halving).
+    res = run_causal_pairs_backtest(
         p_a,
         p_b,
         mode=bt_mode_label,
-        train_size=max(n_days // 2, 60),
-        rolling_window=max(int(z_window), 60),
+        train_size=int(train_size),
+        rolling_window=int(roll_window),
         entry_z=z_entry,
         exit_z=z_exit,
-        z_stop=z_stop,
         initial_capital=initial_capital,
-        notional_fraction=min(0.5 * leverage, 1.0),
+        leverage=leverage,
         cost_bps=tc_bps,
     )
-    eval_start = _causal.eval_start
-    _pos = _causal.position
-    _entries = int(np.sum((_pos[1:] != 0) & (_pos[:-1] == 0)))
-    _perf = compute_performance_metrics(
-        _causal.strategy_nav[eval_start:], _entries, float("nan"), 0.0
+    eval_start = res.eval_start
+    # Cost sensitivity through the SAME entry point, replacing fee only; the
+    # current fee is inserted into the grid so the curve point at tc_bps
+    # equals res.sharpe bit-for-bit in both modes.
+    cost_points = run_pairs_cost_scan(
+        p_a,
+        p_b,
+        current_cost_bps=tc_bps,
+        cost_grid_bps=(0.0, 2.0, 5.0, 10.0, 20.0, 30.0, 50.0),
+        mode=bt_mode_label,
+        train_size=int(train_size),
+        rolling_window=int(roll_window),
+        entry_z=z_entry,
+        exit_z=z_exit,
+        initial_capital=initial_capital,
+        leverage=leverage,
     )
-    _perf["dd_series"] = np.concatenate(
-        [np.zeros(eval_start), _perf["dd_series"]]
+    cost_point_current = next(pt for pt in cost_points if pt.cost_bps == float(tc_bps))
+    cost_scan_matches = bool(cost_point_current.sharpe == res.sharpe)
+    # Ledger reconciliation: total fees are exactly the completed trades'
+    # entry+exit fees plus the open trade's entry fee (open != completed).
+    ledger_fees = sum(
+        tr.entry_fee + tr.exit_fee for tr in res.completed_trades
+    ) + (res.open_trade.entry_fee if res.open_trade is not None else 0.0)
+    ledger_ok = bool(
+        abs(ledger_fees - res.total_fees) <= 1e-9
+        and res.n_completed_trades == len(res.completed_trades)
+        and (res.open_trade is None or res.open_trade not in res.completed_trades)
+    )
+
+    def _oos_perf(
+        nav_oos: np.ndarray,
+        total_return: float,
+        n_round_trips: int,
+        win_rate: float,
+        total_costs: float,
+        sharpe: float | None = None,
+    ) -> dict[str, Any]:
+        """OOS metrics with total/annual return on the initial-capital base."""
+        perf = compute_performance_metrics(nav_oos, n_round_trips, win_rate, total_costs)
+        years = max((len(nav_oos) - 1) / 252.0, 1.0 / 252.0)
+        perf["total_return"] = total_return
+        perf["ann_return"] = (max(1.0 + total_return, 1e-12) ** (1.0 / years)) - 1.0
+        if sharpe is not None:
+            perf["sharpe"] = sharpe
+        perf["dd_series"] = np.concatenate([np.zeros(eval_start), perf["dd_series"]])
+        return perf
+
+    _perf = _oos_perf(
+        res.strategy_nav[eval_start:],
+        res.total_return,
+        res.n_completed_trades,
+        res.win_rate if res.win_rate is not None else float("nan"),
+        res.total_fees,
+        sharpe=res.sharpe,
     )
     bt = {
-        "spread": _causal.spread,
-        "z_score": _causal.zscore,
-        "regime": _pos,
-        "cash": _causal.cash,
-        "holdings": _causal.shares_y * p_a + _causal.shares_x * p_b,
-        "equity": _causal.strategy_nav,
-        "max_bs_err": _causal.balance_sheet_max_err,
-        "max_flow_err": _causal.flow_accounting_max_err,
+        "spread": res.spread,
+        "z_score": res.zscore,
+        "regime": res.position,
+        "cash": res.cash,
+        "holdings": res.shares_y * p_a + res.shares_x * p_b,
+        "equity": res.strategy_nav,
+        "max_bs_err": res.balance_sheet_max_err,
+        "max_flow_err": res.flow_accounting_max_err,
         "perf": _perf,
         "eval_start": eval_start,
+    }
+
+    # 50/50 buy-and-hold from the same result: entry fee charged once on
+    # eval_start, return denominator exactly initial_capital (no double fee).
+    bh_pair = {
+        "equity": res.buy_hold_nav,
+        "perf": _oos_perf(
+            res.buy_hold_nav[eval_start:],
+            res.buy_hold_return,
+            1,
+            float(res.buy_hold_nav[-1] > initial_capital),
+            res.buy_hold_entry_fee,
+        ),
     }
 
     def _bh_oos(w_a: float, w_b: float) -> dict[str, Any]:
@@ -1195,33 +1326,40 @@ def main() -> None:
         equity = np.concatenate(
             [np.full(eval_start, initial_capital), raw["equity"]]
         )
-        perf = compute_performance_metrics(
-            raw["equity"], 1, float(raw["equity"][-1] > initial_capital),
+        # Denominator is initial capital, not the post-fee investable amount.
+        total_return = float(raw["equity"][-1] / initial_capital - 1.0)
+        perf = _oos_perf(
+            raw["equity"],
+            total_return,
+            1,
+            float(raw["equity"][-1] > initial_capital),
             raw["perf"]["total_costs"],
-        )
-        perf["dd_series"] = np.concatenate(
-            [np.zeros(eval_start), perf["dd_series"]]
         )
         return {"equity": equity, "perf": perf}
 
-    bh_pair = _bh_oos(0.5, 0.5)
     bh_a = _bh_oos(1.0, 0.0)
     bh_b = _bh_oos(0.0, 1.0)
     # Causality self-check: shock future prices, past must not move.
     _cutoff = (eval_start + n_days) // 2
     _shocked_a = p_a.copy()
+    _shocked_b = p_b.copy()
     _shocked_a[_cutoff + 1:] += 5.0
+    _shocked_b[_cutoff + 1:] -= 2.0
     _causal_shocked = run_causal_pairs_backtest(
-        _shocked_a, p_b, mode=bt_mode_label,
-        train_size=max(n_days // 2, 60),
-        rolling_window=max(int(z_window), 60),
-        entry_z=z_entry, exit_z=z_exit, z_stop=z_stop,
+        _shocked_a,
+        _shocked_b,
+        mode=bt_mode_label,
+        train_size=int(train_size),
+        rolling_window=int(roll_window),
+        entry_z=z_entry,
+        exit_z=z_exit,
         initial_capital=initial_capital,
-        notional_fraction=min(0.5 * leverage, 1.0), cost_bps=tc_bps,
+        leverage=leverage,
+        cost_bps=tc_bps,
     )
     causality_ok = bool(
-        np.array_equal(_causal.position[:_cutoff + 1], _causal_shocked.position[:_cutoff + 1])
-        and np.array_equal(_causal.strategy_nav[:_cutoff + 1], _causal_shocked.strategy_nav[:_cutoff + 1])
+        np.array_equal(res.position[:_cutoff + 1], _causal_shocked.position[:_cutoff + 1])
+        and np.array_equal(res.strategy_nav[:_cutoff + 1], _causal_shocked.strategy_nav[:_cutoff + 1])
     )
 
     # Verification sweeps
@@ -1232,7 +1370,7 @@ def main() -> None:
     # Non-fatal advisories
     if sim["hit_floor"]:
         st.warning(t["warn_price_floor"])
-    if int(bt["perf"]["n_round_trips"]) == 0:
+    if res.n_completed_trades == 0 and res.open_trade is None:
         st.warning(t["warn_no_trades"].format(entry=z_entry))
 
     # Top KPI Strip
@@ -1510,21 +1648,37 @@ def main() -> None:
                 r"E_t = \mathrm{Cash}_t + q_{A,t}P_{A,t} + q_{B,t}P_{B,t}"
             )
 
+        if bt_mode_label == "rolling":
+            _mode_caption_en = (
+                f"Rolling estimation window = {res.rolling_window} prior days; "
+                f"out-of-sample evaluation [{res.eval_start}, {n_days})."
+            )
+            _mode_caption_zh = (
+                f"滚动估计窗口 = 此前 {res.rolling_window} 天；"
+                f"样本外回测 [{res.eval_start}, {n_days})。"
+            )
+        else:
+            _mode_caption_en = (
+                f"Train-freeze: fit on [0, {res.train_size}), frozen thereafter; "
+                f"out-of-sample evaluation [{res.eval_start}, {n_days})."
+            )
+            _mode_caption_zh = (
+                f"训练冻结：在 [0, {res.train_size}) 上拟合后冻结；"
+                f"样本外回测 [{res.eval_start}, {n_days})。"
+            )
         st.caption(
             "Signal & Execution Timing: At close of day t, z-score z[t] is computed "
             "using only prices \u2264 t and determines target position pos[t], executed "
-            "at close t to earn the price change from t to t+1. "
-            f"In-Sample Training [0, {eval_start}) / Out-of-Sample Evaluation "
-            f"[{eval_start}, {n_days})."
+            "at close t to earn the price change from t to t+1. " + _mode_caption_en
             if lang == "en"
             else "信号与执行时序：第 t 日收盘时仅使用 \u2264 t 的历史价格计算 z[t] "
             "并决定目标仓位 pos[t]，于 t 日收盘成交并承担 t 至 t+1 的价差变动。"
-            f"样本内拟合 [0, {eval_start}) / 样本外回测 [{eval_start}, {n_days})。"
+            + _mode_caption_zh
         )
         st.markdown(f"#### {t['t3_perf_hdr'].format(tc=tc_bps)}")
 
         def _fmt_perf_row(name: str, pdict: dict[str, Any]) -> list[str]:
-            wr_s = f"{pdict['win_rate'] * 100.0:.1f}%" if math.isfinite(pdict["win_rate"]) else "—"
+            wr_s = f"{pdict['win_rate'] * 100.0:.1f}%" if math.isfinite(pdict["win_rate"]) else "N/A"
             return [
                 name,
                 f"{pdict['total_return'] * 100.0:+.2f}%",
@@ -1534,7 +1688,7 @@ def main() -> None:
                 f"{pdict['max_dd'] * 100.0:.2f}%",
                 f"{int(pdict['n_round_trips'])}",
                 wr_s,
-                f"${pdict['total_costs']:,.0f}",
+                f"${pdict['total_costs']:,.2f}",
             ]
 
         perf_tbl = [
@@ -1560,6 +1714,28 @@ def main() -> None:
             )
         )
 
+        _win_s = f"{res.win_rate * 100.0:.1f}%" if res.win_rate is not None else "N/A"
+        st.caption(
+            t["ledger_caption"].format(
+                completed=res.n_completed_trades, win=_win_s, fees=res.total_fees
+            )
+        )
+        if res.open_trade is not None:
+            _dir_s = (
+                ("Long" if lang == "en" else "做多")
+                if res.open_trade.direction > 0
+                else ("Short" if lang == "en" else "做空")
+            )
+            st.caption(
+                t["open_position"].format(
+                    direction=_dir_s,
+                    entry=res.open_trade.entry_idx,
+                    pnl=float(res.open_trade.unrealized_pnl or 0.0),
+                )
+            )
+        else:
+            st.caption(t["no_open_position"])
+
         # Plots: Z-Score + Equity Curve
         col_bt1, col_bt2 = st.columns(2)
         with col_bt1:
@@ -1570,7 +1746,7 @@ def main() -> None:
             ax_z.axhline(z_exit, color="#2ca02c", ls=":", lw=1.2, label=pt["plt_z_exit"].format(z=z_exit))
             ax_z.axhline(-z_exit, color="#2ca02c", ls=":", lw=1.2)
             ax_z.axhline(0.0, color="#444444", lw=0.8)
-            y_lim = max(z_stop * 1.1, 4.2)
+            y_lim = max(z_entry * 2.5, 4.2)
             ax_z.fill_between(
                 days_x,
                 -y_lim,
@@ -1590,7 +1766,13 @@ def main() -> None:
                 label=pt["plt_z_short"],
             )
             ax_z.set_ylim(-y_lim, y_lim)
-            ax_z.set_title(pt["plt_z_title"])
+            ax_z.set_title(
+                pt["plt_z_title_roll"].format(window=res.rolling_window)
+                if bt_mode_label == "rolling"
+                else pt["plt_z_title_freeze"].format(
+                    train=res.train_size, eval_start=res.eval_start
+                )
+            )
             ax_z.set_xlabel(pt["plt_z_x"])
             ax_z.set_ylabel(pt["plt_z_y"])
             ax_z.grid(alpha=0.25)
@@ -1649,27 +1831,21 @@ def main() -> None:
             plt.close(fig_dd)
 
         with col_bt4:
-            tc_grid = np.linspace(0.0, 40.0, 17)
-            tc_sharpes = []
-            for tc_v in tc_grid:
-                bt_v = backtest_pairs_zscore(
-                    p_a,
-                    p_b,
-                    ols_res["alpha_hat"],
-                    ols_res["beta_hat"],
-                    z_window,
-                    z_entry,
-                    z_exit,
-                    z_stop,
-                    float(tc_v),
-                    leverage,
-                    initial_capital,
-                )
-                tc_sharpes.append(bt_v["perf"]["sharpe"])
+            tc_grid = [pt.cost_bps for pt in cost_points]
+            tc_sharpes = [pt.sharpe for pt in cost_points]
             fig_tc, ax_tc = plt.subplots(figsize=(6.2, 3.6))
             ax_tc.plot(tc_grid, tc_sharpes, marker="o", ms=4.0, lw=2.0, color="#1f77b4", label=pt["plt_tc_pairs"])
             ax_tc.axhline(sr_bh, color="#ff7f0e", ls="--", lw=1.5, label=pt["plt_tc_bh"])
-            ax_tc.scatter([tc_bps], [sr_pairs], color="#d62728", s=65, zorder=6, label=pt["plt_tc_cur"].format(tc=tc_bps))
+            # Red dot plotted from the scan point itself; the current fee was
+            # inserted into the grid, so this equals res.sharpe bit-for-bit.
+            ax_tc.scatter(
+                [cost_point_current.cost_bps],
+                [cost_point_current.sharpe],
+                color="#d62728",
+                s=65,
+                zorder=6,
+                label=pt["plt_tc_cur"].format(tc=tc_bps),
+            )
             ax_tc.axhline(0.0, color="#555555", ls=":", lw=1.0)
             ax_tc.set_title(pt["plt_tc_title"])
             ax_tc.set_xlabel(pt["plt_tc_x"])
@@ -1733,8 +1909,10 @@ def main() -> None:
         chk3b_ok = bt["max_flow_err"] <= tol_acct
         chk4_ok = sr_pairs > sr_bh
         chk5_ok = causality_ok
+        chk6_ok = cost_scan_matches
+        chk7_ok = ledger_ok
 
-        checks_list = [chk1_ok, chk2a_ok, chk2b_ok, chk3a_ok, chk3b_ok, chk4_ok, chk5_ok]
+        checks_list = [chk1_ok, chk2a_ok, chk2b_ok, chk3a_ok, chk3b_ok, chk4_ok, chk5_ok, chk6_ok, chk7_ok]
         n_pass = sum(checks_list)
         n_tot = len(checks_list)
         if n_pass == n_tot:
@@ -1801,6 +1979,25 @@ def main() -> None:
                 "0",
                 "bit-for-bit",
                 badge(chk5_ok),
+            ],
+            [
+                t["chk6_name"],
+                f"{res.sharpe:.6f} (main, {tc_bps:.1f} bps)",
+                f"{cost_point_current.sharpe:.6f} (curve)",
+                f"{cost_point_current.sharpe - res.sharpe:+.2e}",
+                "bit-for-bit",
+                badge(chk6_ok),
+            ],
+            [
+                t["chk7_name"],
+                f"${res.total_fees:,.2f} (total fees)",
+                f"${ledger_fees:,.2f} (ledger sum)",
+                (
+                    f"{res.n_completed_trades} completed, "
+                    f"{'1 open' if res.open_trade is not None else '0 open'}"
+                ),
+                "|ledger - total| <= 1e-9",
+                badge(chk7_ok),
             ],
         ]
         st.markdown(
@@ -1940,6 +2137,40 @@ def main() -> None:
                         tolerance="bit-for-bit",
                         detail_en=f"mode={bt_mode_label}, eval_start={eval_start}, cutoff={_cutoff}",
                         detail_zh=f"模式={bt_mode_label}，样本外起点={eval_start}，冲击截点={_cutoff}",
+                    ),
+                    VerificationCheck(
+                        name_en="Cost-curve point at current fee equals main Sharpe",
+                        name_zh="成本曲线在当前费率处与主策略夏普完全一致",
+                        passed=bool(chk6_ok),
+                        expected=float(res.sharpe),
+                        actual=float(cost_point_current.sharpe),
+                        tolerance="bit-for-bit",
+                        detail_en=(
+                            f"mode={bt_mode_label}, current fee {tc_bps:.1f} bps "
+                            f"inserted into scan grid"
+                        ),
+                        detail_zh=(
+                            f"模式={bt_mode_label}，当前费率 {tc_bps:.1f} bps "
+                            f"已插入扫描网格"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Trade ledger fees and completed/open separation",
+                        name_zh="交易台账费用核对与已平仓/未平仓分离",
+                        passed=bool(chk7_ok),
+                        expected=float(res.total_fees),
+                        actual=float(ledger_fees),
+                        tolerance=1e-9,
+                        detail_en=(
+                            f"{res.n_completed_trades} completed, "
+                            f"{'1 open (excluded)' if res.open_trade is not None else '0 open'}, "
+                            f"win rate {_win_s}"
+                        ),
+                        detail_zh=(
+                            f"已平仓 {res.n_completed_trades} 笔，"
+                            f"{'未平仓 1 笔（不计入）' if res.open_trade is not None else '未平仓 0 笔'}，"
+                            f"胜率 {_win_s}"
+                        ),
                     ),
                 ],
                 lang=lang,

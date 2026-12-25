@@ -38,25 +38,29 @@ class OptionParams:
     def validate(self, lang: str = "en") -> list[str]:
         errors: list[str] = []
         if lang == "zh":
-            if self.spot <= 0:
-                errors.append(f"标的价格 (S={self.spot:g}) 必须大于 0")
-            if self.strike <= 0:
-                errors.append(f"行权价 (K={self.strike:g}) 必须大于 0")
-            if self.maturity <= 0:
-                errors.append(f"到期时间 (T={self.maturity:g}) 必须大于 0")
-            if self.vol <= 0:
-                errors.append(f"波动率 (σ={self.vol:.2%}) 必须大于 0")
+            if not math.isfinite(self.spot) or self.spot <= 0:
+                errors.append(f"标的价格 (S={self.spot:g}) 必须为有限数且大于 0")
+            if not math.isfinite(self.strike) or self.strike <= 0:
+                errors.append(f"行权价 (K={self.strike:g}) 必须为有限数且大于 0")
+            if not math.isfinite(self.maturity) or self.maturity <= 0:
+                errors.append(f"到期时间 (T={self.maturity:g}) 必须为有限数且大于 0")
+            if not math.isfinite(self.rate):
+                errors.append(f"无风险利率 (r={self.rate:g}) 必须为有限数")
+            if not math.isfinite(self.vol) or self.vol <= 0:
+                errors.append(f"波动率 (σ={self.vol:.2%}) 必须为有限数且大于 0")
             if self.option_type not in ("call", "put"):
                 errors.append("期权类型必须是看涨 (call) 或看跌 (put)")
         else:
-            if self.spot <= 0:
-                errors.append(f"spot (S={self.spot:g}) must be positive")
-            if self.strike <= 0:
-                errors.append(f"strike (K={self.strike:g}) must be positive")
-            if self.maturity <= 0:
-                errors.append(f"maturity (T={self.maturity:g}) must be positive")
-            if self.vol <= 0:
-                errors.append(f"volatility ({self.vol:.2%}) must be positive")
+            if not math.isfinite(self.spot) or self.spot <= 0:
+                errors.append(f"spot (S={self.spot:g}) must be finite and positive")
+            if not math.isfinite(self.strike) or self.strike <= 0:
+                errors.append(f"strike (K={self.strike:g}) must be finite and positive")
+            if not math.isfinite(self.maturity) or self.maturity <= 0:
+                errors.append(f"maturity (T={self.maturity:g}) must be finite and positive")
+            if not math.isfinite(self.rate):
+                errors.append(f"rate (r={self.rate:g}) must be finite")
+            if not math.isfinite(self.vol) or self.vol <= 0:
+                errors.append(f"volatility ({self.vol:.2%}) must be finite and positive")
             if self.option_type not in ("call", "put"):
                 errors.append("option type must be call or put")
         return errors
@@ -169,21 +173,93 @@ def implied_vol_bounds(p: OptionParams) -> tuple[float, float]:
     return max(p.strike * disc - p.spot, 0.0), p.strike * disc
 
 
-def implied_vol(p: OptionParams, market_price: float) -> float | None:
-    """Bisection implied volatility; None when the price breaks no-arbitrage bounds."""
+@dataclass(frozen=True)
+class ImpliedVolResult:
+    """Dynamic-bracket implied-vol inversion with pricing-residual check (R4)."""
+
+    iv: float
+    repriced: float
+    residual: float
+    upper_bracket_used: float
+    iterations: int
+
+
+def solve_implied_volatility(
+    p: OptionParams, market_price: float
+) -> ImpliedVolResult | None:
+    """Invert Black-Scholes with dynamic upper-bracket expansion (R4).
+
+    The upper bracket doubles from 500% up to ``max_vol = 100.0`` instead of
+    silently capping at 500% (S=K=100, T=1/365, r=0, price=12 -> 576.85%).
+    Returns ``None`` when the quote breaks no-arbitrage bounds, is
+    non-finite, exceeds ``max_vol``, or fails the mandatory residual check
+    ``abs(BS(iv) - market_price) <= max(tol * 100, 1e-5)`` with tol=1e-8.
+    Mirrors ``mc_lab.review_helpers.solve_implied_volatility``; duplicated
+    here so the hosted agent stays single-file / standard-library only.
+    """
+    if not math.isfinite(market_price):
+        return None
+    if (
+        not math.isfinite(p.spot)
+        or not math.isfinite(p.strike)
+        or not math.isfinite(p.maturity)
+        or not math.isfinite(p.rate)
+        or p.spot <= 0
+        or p.strike <= 0
+        or p.maturity <= 0
+        or p.option_type not in ("call", "put")
+    ):
+        return None
     lower, upper = implied_vol_bounds(p)
     if not (lower < market_price < upper):
         return None
-    lo, hi = 1e-4, 5.0
+
     probe = OptionParams(p.spot, p.strike, p.maturity, p.rate, 0.2, p.option_type)
-    for _ in range(80):
+
+    def price_at(vol: float) -> float:
+        probe.vol = vol
+        return black_scholes(probe)["price"]
+
+    lo, hi = 1e-8, 5.0
+    p_hi = price_at(hi)
+    while p_hi < market_price and hi < 100.0:
+        lo = hi
+        hi = min(hi * 2.0, 100.0)
+        p_hi = price_at(hi)
+    if p_hi < market_price:
+        return None
+
+    upper_used = hi
+    mid = 0.5 * (lo + hi)
+    p_mid = price_at(mid)
+    iterations = 0
+    for _iteration in range(1, 201):
+        iterations = _iteration
         mid = 0.5 * (lo + hi)
-        probe.vol = mid
-        if black_scholes(probe)["price"] < market_price:
+        p_mid = price_at(mid)
+        if abs(p_mid - market_price) <= 1e-10 or (hi - lo) <= 1e-13:
+            break
+        if p_mid < market_price:
             lo = mid
         else:
             hi = mid
-    return 0.5 * (lo + hi)
+
+    residual = abs(p_mid - market_price)
+    if residual > max(1e-8 * 100.0, 1e-5):
+        return None
+    return ImpliedVolResult(
+        iv=mid,
+        repriced=p_mid,
+        residual=residual,
+        upper_bracket_used=upper_used,
+        iterations=iterations,
+    )
+
+
+def implied_vol(p: OptionParams, market_price: float) -> float | None:
+    """Implied volatility; None when no valid IV exists (see solver above)."""
+    result = solve_implied_volatility(p, market_price)
+    return result.iv if result is not None else None
 
 
 _NUM = r"(-?\d+(?:\.\d+)?)"
@@ -332,35 +408,72 @@ def parse_request(
 def tutor_note(p: OptionParams, bs: dict, mc: dict, lang: str = "en") -> str:
     """Plain-language teaching note tailored to the computed numbers."""
     moneyness = p.spot / p.strike
-    intrinsic = (
-        max(p.spot - p.strike, 0.0)
-        if p.option_type == "call"
-        else max(p.strike - p.spot, 0.0)
-    )
-    time_value = max(bs["price"] - intrinsic, 0.0)
-    gap_se = abs(mc["price"] - bs["price"]) / mc["se"] if mc["se"] > 0 else 0.0
+    is_call = p.option_type == "call"
+    # Separate Call/Put intrinsic formulas; time value keeps its sign so a
+    # deep-ITM European put at r > 0 can show negative time value (R4).
+    intrinsic = max(p.spot - p.strike, 0.0) if is_call else max(p.strike - p.spot, 0.0)
+    time_value = bs["price"] - intrinsic
+    abs_diff = abs(mc["price"] - bs["price"])
+    estimable = math.isfinite(mc["se"]) and mc["se"] > 0
+    gap_se = abs_diff / mc["se"] if estimable else None
     delta_abs = abs(bs["delta"])
 
     if lang == "zh":
         if 0.97 <= moneyness <= 1.03:
             pos = f"平值附近（ATM），当前价格 {bs['price']:.4f} 几乎全部是时间价值（{time_value:.4f}），对波动率最敏感"
-        elif (p.option_type == "call" and moneyness > 1.03) or (
-            p.option_type == "put" and moneyness < 0.97
-        ):
+        elif (is_call and moneyness > 1.03) or (not is_call and moneyness < 0.97):
             pos = f"实值（ITM），价格由内在价值 {intrinsic:.4f} 和时间价值 {time_value:.4f} 组成"
         else:
             pos = f"虚值（OTM），内在价值为 0，全部 {bs['price']:.4f} 都是时间价值"
 
-        direction = "上涨" if p.option_type == "call" else "下跌"
+        if is_call:
+            expl = (
+                f"内在价值 = max(S − K, 0) = {intrinsic:.4f}，"
+                f"时间价值 = 期权价格 − 内在价值 = {time_value:.4f}。"
+                f"Delta = {bs['delta']:+.4f}（非负）：标的上涨时看涨期权价值上升，"
+                f"标的每上涨 1 元价格大约上升 {delta_abs:.2f} 元。"
+                f"到期收益 max(S_T − K, 0) 下行损失以期权费为限，上行收益理论无上限。"
+            )
+            myth = (
+                "常见误区：波动率变大并不会让看涨期权“更危险所以更便宜”——"
+                "下行损失以权利金为限、上行收益理论无上限，波动率上升会推高看涨期权价格。"
+            )
+        else:
+            neg_tv = (
+                "（正利率下深度实值欧式看跌期权因行权价折现可出现负时间价值）"
+                if time_value < 0
+                else ""
+            )
+            expl = (
+                f"内在价值 = max(K − S, 0) = {intrinsic:.4f}，"
+                f"时间价值 = 期权价格 − 内在价值 = {time_value:.4f}{neg_tv}。"
+                f"Delta = {bs['delta']:+.4f}（非正）：标的上涨时看跌期权价值下降，"
+                f"标的下跌时价值上升，标的每上涨 1 元价格大约下降 {delta_abs:.2f} 元。"
+                f"到期收益 max(K − S_T, 0) 存在上限，最高不超过行权价 K = {p.strike:.2f}"
+                f"（当 S_T = 0 时达到），并非无上限。"
+            )
+            myth = (
+                "常见误区：波动率变大并不会让看跌期权“更危险所以更便宜”——"
+                "到期收益虽存在上限（最高不超过行权价 K），但买方下行损失以权利金为限，"
+                "收益结构的凸性仍使波动率上升推高看跌期权价格。"
+            )
+
+        if gap_se is None:
+            gap_text = (
+                f"蒙特卡洛结果 {mc['price']:.4f} 与 Black-Scholes 解析解 {bs['price']:.4f} "
+                f"绝对误差 {abs_diff:.4f}；样本方差为零，标准化 z 值不可估计（标准误为 0），"
+                f"请增加路径数或改用稀有事件方法，不要把零标准误读成完全吻合。"
+            )
+        else:
+            gap_text = (
+                f"蒙特卡洛结果 {mc['price']:.4f} 与 Black-Scholes 解析解 {bs['price']:.4f} 相差 "
+                f"{gap_se:.2f} 个标准误（绝对误差 {abs_diff:.4f}），这属于正常抽样噪声"
+                f"（增加路径数会按 1/√N 缩小）。"
+            )
         return (
-            f"**直觉讲解**：这笔{'看涨' if p.option_type == 'call' else '看跌'}期权处于{pos}。"
-            f"Delta = {bs['delta']:.4f} 意味着标的每变动 1 元，期权价格大约同向变动 {delta_abs:.2f} 元（{direction}受益），"
-            f"也可以粗略理解为到期实值的风险中性概率约为 {delta_abs:.0%}；"
+            f"**直觉讲解**：这笔{'看涨' if is_call else '看跌'}期权处于{pos}。{expl}"
             f"Theta = {bs['theta_per_day']:.4f}/天 表示在其他条件不变时，每天流逝的时间价值。\n"
-            f"**误差与纠偏**：蒙特卡洛结果 {mc['price']:.4f} 与 Black-Scholes 解析解 {bs['price']:.4f} 相差 "
-            f"{gap_se:.2f} 个标准误，这属于正常抽样噪声（增加路径数会按 1/√N 缩小）。"
-            f"常见误区：波动率变大并不会让期权“更危险所以更便宜”——因为期权亏损封顶（最多亏掉权利金）、收益不封顶，"
-            f"波动率上升会同时推高看涨和看跌期权的价格。"
+            f"**误差与纠偏**：{gap_text}{myth}"
         )
 
     if 0.97 <= moneyness <= 1.03:
@@ -368,9 +481,7 @@ def tutor_note(p: OptionParams, bs: dict, mc: dict, lang: str = "en") -> str:
             f"at-the-money (ATM), where almost all of the {bs['price']:.4f} price "
             f"is time value ({time_value:.4f}) and sensitivity to volatility is highest"
         )
-    elif (p.option_type == "call" and moneyness > 1.03) or (
-        p.option_type == "put" and moneyness < 0.97
-    ):
+    elif (is_call and moneyness > 1.03) or (not is_call and moneyness < 0.97):
         pos = (
             f"in-the-money (ITM): {intrinsic:.4f} intrinsic value plus "
             f"{time_value:.4f} time value"
@@ -381,16 +492,60 @@ def tutor_note(p: OptionParams, bs: dict, mc: dict, lang: str = "en") -> str:
             f"{bs['price']:.4f} price is time value"
         )
 
+    if is_call:
+        expl = (
+            f"Intrinsic value = max(S - K, 0) = {intrinsic:.4f}, "
+            f"time value = price - intrinsic = {time_value:.4f}. "
+            f"Delta = {bs['delta']:+.4f} (>= 0): call value rises as spot rises. "
+            f"Expiry payoff max(S_T - K, 0) has downside capped at the premium "
+            f"and unbounded upside."
+        )
+        myth = (
+            "Common misconception: higher volatility does not make a call cheaper "
+            "for being 'riskier' — downside is capped at the premium while upside "
+            "is unbounded, so higher volatility raises the call price."
+        )
+    else:
+        neg_tv = (
+            " (negative time value can occur for deep ITM European puts when "
+            "r > 0 due to discounting K)"
+            if time_value < 0
+            else ""
+        )
+        expl = (
+            f"Intrinsic value = max(K - S, 0) = {intrinsic:.4f}, "
+            f"time value = price - intrinsic = {time_value:.4f}{neg_tv}. "
+            f"Delta = {bs['delta']:+.4f} (<= 0): put value falls as spot rises "
+            f"and rises as spot falls. "
+            f"Expiry payoff max(K - S_T, 0) is bounded above by K = {p.strike:.2f} "
+            f"(reached if S_T = 0), not unbounded."
+        )
+        myth = (
+            "Common misconception: higher volatility does not make a put cheaper "
+            "for being 'riskier' — the payoff is bounded above by K, but the "
+            "buyer's downside is capped at the premium and the convex payoff "
+            "still makes higher volatility raise the put price."
+        )
+
+    if gap_se is None:
+        gap_text = (
+            f"The Monte Carlo estimate {mc['price']:.4f} vs Black-Scholes "
+            f"{bs['price']:.4f}: absolute diff = {abs_diff:.4f}, standardized "
+            f"z-score Not estimable (SE = 0) because sample variance is zero; "
+            f"increase paths or use a rare-event method instead of reading "
+            f"zero SE as perfect agreement."
+        )
+    else:
+        gap_text = (
+            f"The Monte Carlo estimate {mc['price']:.4f} sits {gap_se:.2f} "
+            f"standard errors from Black-Scholes {bs['price']:.4f} "
+            f"(absolute diff = {abs_diff:.4f}) — sampling noise that shrinks "
+            f"as 1/sqrt(N), not a pricing bug."
+        )
     return (
-        f"**Tutor note**: This {p.option_type} is {pos}. "
-        f"Delta ({bs['delta']:.4f}) means a +1 move in spot shifts the option by roughly "
-        f"{bs['delta']:+.2f} (and roughly tracks a {delta_abs:.0%} risk-neutral chance of "
-        f"finishing in-the-money); Theta ({bs['theta_per_day']:.4f}/day) is the daily time decay.\n"
-        f"**MC vs BS & misconception check**: The Monte Carlo estimate {mc['price']:.4f} sits "
-        f"{gap_se:.2f} standard errors from Black-Scholes {bs['price']:.4f} — sampling noise that "
-        f"shrinks as 1/sqrt(N), not a pricing bug. Common misconception: higher volatility does not "
-        f"make an option cheaper for being 'riskier' — because payoffs are convex (downside capped "
-        f"at 0, upside open), higher volatility raises both calls and puts."
+        f"**Tutor note**: This {p.option_type} is {pos}. {expl} "
+        f"Theta ({bs['theta_per_day']:.4f}/day) is the daily time decay.\n"
+        f"**MC vs BS & misconception check**: {gap_text} {myth}"
     )
 
 
@@ -532,14 +687,19 @@ def price_with_state(
                 )
             else:
                 mp = extras["market_price"]
-                iv = implied_vol(p, mp)
+                iv_res = solve_implied_volatility(p, mp)
                 lo, hi = implied_vol_bounds(p)
-                if iv is None:
+                if iv_res is None:
                     lines.append(
                         f"- 隐含波动率：市价 {mp:g} 超出无套利区间 ({lo:.4f}, {hi:.4f})，不存在有效隐含波动率。"
+                        if not (lo < mp < hi)
+                        else f"- 隐含波动率：市价 {mp:g} 在无套利区间内，但求解未通过定价残差校验。"
                     )
                 else:
-                    lines.append(f"- 隐含波动率（按市价 {mp:g} 反推）：**{iv:.2%}**")
+                    lines.append(
+                        f"- 隐含波动率（按市价 {mp:g} 反推）：**{iv_res.iv:.2%}**"
+                        f"（定价残差 {iv_res.residual:.2e}）"
+                    )
         lines += ["", tutor_note(p, bs, mc, lang="zh")]
         lines += [
             "",
@@ -571,16 +731,20 @@ def price_with_state(
                 )
             else:
                 mp = extras["market_price"]
-                iv = implied_vol(p, mp)
+                iv_res = solve_implied_volatility(p, mp)
                 lo, hi = implied_vol_bounds(p)
-                if iv is None:
+                if iv_res is None:
                     lines.append(
                         f"- Implied vol: market price {mp:g} breaks no-arbitrage bounds "
                         f"({lo:.4f}, {hi:.4f}), so no implied vol exists."
+                        if not (lo < mp < hi)
+                        else f"- Implied vol: market price {mp:g} is inside the "
+                        f"no-arbitrage bounds but failed residual verification."
                     )
                 else:
                     lines.append(
-                        f"- Implied vol from market price {mp:g}: **{iv:.2%}**"
+                        f"- Implied vol from market price {mp:g}: **{iv_res.iv:.2%}** "
+                        f"(pricing residual {iv_res.residual:.2e})"
                     )
         lines += ["", tutor_note(p, bs, mc, lang="en")]
         lines += [

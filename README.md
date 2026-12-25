@@ -16,7 +16,7 @@
 * **Headless CLI (`mc_lab` / `mc-lab`) / 命令行接口**：Run European option pricing, implied volatility inversion, and preset listings directly from the terminal with JSON output support.
 * **Deterministic & Seed-Fixed / 固定种子可复现**：Monte Carlo and stochastic experiments use fixed seeds so every benchmark can be independently verified.
 * **Zero API Keys / 零外部密钥**：No external LLM keys, paid market-data tokens, or cloud accounts are needed to run the app, CLI, or test suite.
-* **Automated Verification / 自动化测试校验**：Backed by 201 tests verifying core financial math and benchmarks, plus home-catalog and README consistency checks.
+* **Automated Verification / 自动化测试校验**：Backed by 258 tests verifying core financial math and benchmarks, plus home-catalog and README consistency checks.
 
 ## 40-Lab Catalog · 40 个实验总览
 

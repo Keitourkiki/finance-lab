@@ -20,7 +20,30 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
-from mc_lab.state_store import run_with_state_persistence  # noqa: E402
+from mc_lab.state_store import NO_DEFAULT, run_with_state_persistence  # noqa: E402
+
+# R5 cross-page edit persistence allowlist: session key -> default
+# (NO_DEFAULT = page init/default applies; "*" = dynamic key prefix;
+# language value is carried by canonical flab::lang, default declares style).
+PERSISTED_PARAMS = {
+    'flab::w::lab31::lang': "English",
+    'flab::w::lab31::b0_pct': 4.5,
+    'flab::w::lab31::b1_pct': -1.2,
+    'flab::w::lab31::b2_pct': 1.5,
+    'flab::w::lab31::lam': 2.0,
+    'flab::w::lab31::maturity': 5.0,
+    'flab::w::lab31::freq_label': NO_DEFAULT,
+    'flab::w::lab31::strike_pct': 4.25,
+    'flab::w::lab31::notional_m': 10.0,
+    'flab::w::lab31::vol_a': 0.02,
+    'flab::w::lab31::vol_b': 0.22,
+    'flab::w::lab31::vol_c': 0.65,
+    'flab::w::lab31::vol_d': 0.14,
+    'flab::w::lab31::flat_vol_pct': 20.0,
+    'flab::w::lab31::cal_mode': NO_DEFAULT,
+    'flab::w::lab31::mc_paths': 6000,
+    'flab::w::lab31::seed': 42,
+}
 from mc_lab.stats_helpers import norm_cdf_array as norm_cdf  # noqa: E402
 from mc_lab.stats_helpers import norm_pdf_array as norm_pdf  # noqa: E402
 
@@ -1042,7 +1065,7 @@ def main() -> None:
     lang_choice = st.sidebar.radio(
         TRANSLATIONS["en"]["lang_label"],
         options=["English", "中文"],
-        horizontal=True,
+        horizontal=True, key="flab::w::lab31::lang",
     )
     lang = "en" if lang_choice == "English" else "zh"
     t = TRANSLATIONS[lang]
@@ -1053,20 +1076,20 @@ def main() -> None:
     # Sidebar: Nelson-Siegel Curve
     st.sidebar.markdown(f"### {t['sb_ns_hdr']}")
     b0_pct = st.sidebar.slider(
-        t["inp_b0"], min_value=1.0, max_value=10.0, value=4.50, step=0.25, help=t["help_ns"]
+        t["inp_b0"], min_value=1.0, max_value=10.0, step=0.25, help=t["help_ns"], key="flab::w::lab31::b0_pct"
     )
-    b1_pct = st.sidebar.slider(t["inp_b1"], min_value=-4.0, max_value=4.0, value=-1.20, step=0.20)
-    b2_pct = st.sidebar.slider(t["inp_b2"], min_value=-4.0, max_value=4.0, value=1.50, step=0.20)
-    lam = st.sidebar.slider(t["inp_lam"], min_value=0.5, max_value=5.0, value=2.0, step=0.25)
+    b1_pct = st.sidebar.slider(t["inp_b1"], min_value=-4.0, max_value=4.0, step=0.20, key="flab::w::lab31::b1_pct")
+    b2_pct = st.sidebar.slider(t["inp_b2"], min_value=-4.0, max_value=4.0, step=0.20, key="flab::w::lab31::b2_pct")
+    lam = st.sidebar.slider(t["inp_lam"], min_value=0.5, max_value=5.0, step=0.25, key="flab::w::lab31::lam")
 
     # Sidebar: Cap / Floor Contract
     st.sidebar.markdown(f"### {t['sb_cap_hdr']}")
-    maturity = st.sidebar.slider(t["inp_mat"], min_value=1.0, max_value=10.0, value=5.0, step=0.5)
-    freq_label = st.sidebar.selectbox(t["inp_freq"], options=[t["freq_q"], t["freq_s"]], index=0)
+    maturity = st.sidebar.slider(t["inp_mat"], min_value=1.0, max_value=10.0, step=0.5, key="flab::w::lab31::maturity")
+    freq_label = st.sidebar.selectbox(t["inp_freq"], options=[t["freq_q"], t["freq_s"]], index=0, key="flab::w::lab31::freq_label")
     freq = 4 if freq_label == t["freq_q"] else 2
-    strike_pct = st.sidebar.slider(t["inp_strike"], min_value=0.50, max_value=10.00, value=4.25, step=0.25)
+    strike_pct = st.sidebar.slider(t["inp_strike"], min_value=0.50, max_value=10.00, step=0.25, key="flab::w::lab31::strike_pct")
     notional_m = st.sidebar.number_input(
-        t["inp_notional"], min_value=1.0, max_value=500.0, value=10.0, step=1.0
+        t["inp_notional"], min_value=1.0, max_value=500.0, step=1.0, key="flab::w::lab31::notional_m"
     )
 
     beta0 = b0_pct / 100.0
@@ -1083,14 +1106,14 @@ def main() -> None:
     # Sidebar: Parametric Volatility Hump & Calibration
     st.sidebar.markdown(f"### {t['sb_vol_hdr']}")
     vol_a = st.sidebar.slider(
-        t["inp_vol_a"], min_value=-0.05, max_value=0.20, value=0.02, step=0.01, help=t["help_hump"]
+        t["inp_vol_a"], min_value=-0.05, max_value=0.20, step=0.01, help=t["help_hump"], key="flab::w::lab31::vol_a"
     )
-    vol_b = st.sidebar.slider(t["inp_vol_b"], min_value=0.00, max_value=0.50, value=0.22, step=0.02)
-    vol_c = st.sidebar.slider(t["inp_vol_c"], min_value=0.10, max_value=2.00, value=0.65, step=0.05)
-    vol_d = st.sidebar.slider(t["inp_vol_d"], min_value=0.05, max_value=0.40, value=0.14, step=0.01)
-    flat_vol_pct = st.sidebar.slider(t["inp_flat_vol"], min_value=5.0, max_value=80.0, value=20.0, step=1.0)
+    vol_b = st.sidebar.slider(t["inp_vol_b"], min_value=0.00, max_value=0.50, step=0.02, key="flab::w::lab31::vol_b")
+    vol_c = st.sidebar.slider(t["inp_vol_c"], min_value=0.10, max_value=2.00, step=0.05, key="flab::w::lab31::vol_c")
+    vol_d = st.sidebar.slider(t["inp_vol_d"], min_value=0.05, max_value=0.40, step=0.01, key="flab::w::lab31::vol_d")
+    flat_vol_pct = st.sidebar.slider(t["inp_flat_vol"], min_value=5.0, max_value=80.0, step=1.0, key="flab::w::lab31::flat_vol_pct")
     cal_mode = st.sidebar.radio(
-        t["inp_cal_mode"], options=[t["cal_mode_hump"], t["cal_mode_custom"]], help=t["help_cal"]
+        t["inp_cal_mode"], options=[t["cal_mode_hump"], t["cal_mode_custom"]], help=t["help_cal"], key="flab::w::lab31::cal_mode"
     )
 
     # Default custom target price near the humped cap price
@@ -1108,14 +1131,14 @@ def main() -> None:
         max_value=500000000.0,
         value=float(max(1.0, default_custom_px)),
         step=5000.0,
-        disabled=(cal_mode == t["cal_mode_hump"]),
+        disabled=(cal_mode == t["cal_mode_hump"]), key="flab::w::lab31::custom_px_dlr",
     )
 
     # Sidebar: Forward-Measure MC Cross-Check
     st.sidebar.markdown(f"### {t['sb_mc_hdr']}")
-    mc_paths = st.sidebar.slider(t["inp_mc_paths"], min_value=1000, max_value=20000, value=6000, step=1000)
+    mc_paths = st.sidebar.slider(t["inp_mc_paths"], min_value=1000, max_value=20000, step=1000, key="flab::w::lab31::mc_paths")
     seed = st.sidebar.number_input(
-        t["inp_seed"], min_value=0, max_value=999999, value=42, step=1, help=t["help_seed"]
+        t["inp_seed"], min_value=0, max_value=999999, step=1, help=t["help_seed"], key="flab::w::lab31::seed"
     )
 
     # Title
@@ -1881,4 +1904,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    run_with_state_persistence(main, "lab31")
+    run_with_state_persistence(main, "lab31", PERSISTED_PARAMS)

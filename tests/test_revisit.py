@@ -1,16 +1,14 @@
-"""Parametrized cross-page revisit acceptance tests across all 40 Finance Lab pages.
+"""Parametrized cross-page revisit & continuous user-edit tests across all 40 pages.
 
-Marked with ``@pytest.mark.revisit`` for test layering (and runnable directly
-via stdlib ``unittest`` as well).
-
-Verifies Item 5 acceptance criteria:
-1. All 40 pages survive ``home -> lab -> home -> lab`` navigation with zero
-   exceptions, zero ``st.error`` banners, and identical widget values before
-   and after revisit (specifically catching the #01 ``spot/strike 100 -> 10``
-   reset bug and the 15/40 state-drift + 7/40 error pages).
-2. Language preference (English / 中文) carries cleanly across home <-> lab.
-3. Invalid ``seed=-1`` (via URL query parameter or widget input) never triggers
-   an unhandled ``ValueError``.
+Fixes Review Round 2 R5 & R6:
+- Module-level ``pytestmark = pytest.mark.revisit`` guarantees the fast CI
+  command ``pytest -m "not apptest and not revisit"`` collects ZERO tests from
+  this file (fixing the R6 revisit-fallback leakage bug!).
+- ``TestRevisitFallbackUnittest`` skips its 40-page AppTest loop when executed
+  under ``pytest`` (avoiding duplicate 40-page runs alongside parametrized tests).
+- Adds continuous ``edit -> cross-page -> return -> language`` acceptance test
+  verifying ``Home (中文) -> #01 (中文, edit spot=123) -> Home (中文) -> #01
+  (spot==123 & 中文)`` (R5).
 """
 
 from __future__ import annotations
@@ -39,6 +37,9 @@ try:
 except ModuleNotFoundError:
     AppTest = None  # type: ignore[assignment]
 
+if pytest is not None:
+    pytestmark = pytest.mark.revisit
+
 ALL_40_LABS: tuple[lab_chrome.LabMeta, ...] = lab_chrome.LAB_REGISTRY
 
 
@@ -56,6 +57,21 @@ def _snapshot_widget_values(at) -> dict[str, list[object]]:
     }
 
 
+def _find_language_radio(at):
+    for radio in (*at.sidebar.radio, *at.radio):
+        if any("中文" in str(opt) for opt in radio.options):
+            return radio
+    return None
+
+
+def _select_zh_on_page(at) -> str:
+    radio = _find_language_radio(at)
+    assert radio is not None, "Language toggle radio not found on page"
+    zh_opt = next(opt for opt in radio.options if "中文" in str(opt))
+    radio.set_value(zh_opt).run(timeout=45)
+    return str(zh_opt)
+
+
 def _assert_single_lab_revisit(lab: lab_chrome.LabMeta) -> None:
     """Run ``home -> lab -> home -> lab`` in a shared session and assert state invariance."""
     page_path = PAGES_DIR / lab.filename
@@ -65,17 +81,14 @@ def _assert_single_lab_revisit(lab: lab_chrome.LabMeta) -> None:
     at = AppTest.from_file(str(APP_PATH)).run(timeout=45)
     assert len(at.exception) == 0, f"Home initial run raised: {at.exception}"
 
-    # First visit: home -> lab
     at.switch_page(str(page_path)).run(timeout=45)
     assert len(at.exception) == 0, f"{lab.filename} first visit raised: {at.exception}"
     assert len(at.error) == 0, f"{lab.filename} first visit error banners: {[e.value for e in at.error]}"
     first_snapshot = _snapshot_widget_values(at)
 
-    # Return to home
     at.switch_page(str(APP_PATH)).run(timeout=45)
     assert len(at.exception) == 0, f"Return to home from {lab.filename} raised: {at.exception}"
 
-    # Revisit: home -> lab (must preserve every widget value with zero errors)
     at.switch_page(str(page_path)).run(timeout=45)
     assert len(at.exception) == 0, f"{lab.filename} revisit raised: {at.exception}"
     assert len(at.error) == 0, f"{lab.filename} revisit error banners: {[e.value for e in at.error]}"
@@ -100,35 +113,80 @@ if pytest is not None:
     @pytest.mark.revisit
     @pytest.mark.skipif(AppTest is None, reason="streamlit is not installed")
     @pytest.mark.skipif(os.environ.get("SKIP_REVISIT") == "1", reason="Skipped via SKIP_REVISIT=1")
-    def test_lab01_revisit_keeps_spot_strike_100_and_handles_negative_seed_url() -> None:
+    def test_continuous_edit_cross_page_return_and_language_carry() -> None:
+        """R5 acceptance: Home (ZH) -> #01 (ZH, edit spot=123) -> Home (ZH) -> #01 (spot=123 & ZH)."""
+        page_01 = PAGES_DIR / "1_Monte_Carlo_Pricing.py"
+        assert page_01.is_file() and APP_PATH.is_file()
+
+        at = AppTest.from_file(str(APP_PATH)).run(timeout=45)
+        assert len(at.exception) == 0
+        _select_zh_on_page(at)
+        assert len(at.exception) == 0
+
+        at.switch_page(str(page_01)).run(timeout=45)
+        assert len(at.exception) == 0
+        assert len(at.error) == 0
+        lang_radio_01 = _find_language_radio(at)
+        assert lang_radio_01 is not None
+        assert "中文" in str(lang_radio_01.value), (
+            f"Expected Home ZH -> #01 ZH, but #01 language was {lang_radio_01.value!r}"
+        )
+
+        spot_widget = next(
+            (
+                w
+                for w in (*at.sidebar.number_input, *at.number_input)
+                if "spot" in w.label.lower() or "标的" in w.label or "现价" in w.label or "股价" in w.label or "S0" in w.label
+            ),
+            None,
+        )
+        assert spot_widget is not None, "Could not locate spot number_input on #01"
+        spot_widget.set_value(123.0).run(timeout=45)
+        assert len(at.exception) == 0
+
+        at.switch_page(str(APP_PATH)).run(timeout=45)
+        assert len(at.exception) == 0
+        home_radio = _find_language_radio(at)
+        assert home_radio is not None and ("中文" in str(home_radio.value) or str(home_radio.value) == "zh")
+
+        at.switch_page(str(page_01)).run(timeout=45)
+        assert len(at.exception) == 0
+        assert len(at.error) == 0
+        revisit_radio = _find_language_radio(at)
+        assert revisit_radio is not None and "中文" in str(revisit_radio.value)
+
+        revisit_spot = next(
+            (
+                w
+                for w in (*at.sidebar.number_input, *at.number_input)
+                if "spot" in w.label.lower() or "标的" in w.label or "现价" in w.label or "股价" in w.label or "S0" in w.label
+            ),
+            None,
+        )
+        assert revisit_spot is not None
+        assert abs(float(revisit_spot.value) - 123.0) < 1e-6, (
+            f"User edit spot=123.0 was lost on revisit; got {revisit_spot.value!r}"
+        )
+
+    @pytest.mark.revisit
+    @pytest.mark.skipif(AppTest is None, reason="streamlit is not installed")
+    @pytest.mark.skipif(os.environ.get("SKIP_REVISIT") == "1", reason="Skipped via SKIP_REVISIT=1")
+    def test_lab01_invalid_url_inputs_seed_superscript_and_nan_do_not_crash() -> None:
+        """R3 + R5 acceptance: ?seed=-1, ?seed=², ?spot=NaN, ?price=0.0048 never crash #01."""
         page_01 = PAGES_DIR / "1_Monte_Carlo_Pricing.py"
         assert page_01.is_file()
-
-        # Negative seed via URL must not crash with unhandled ValueError
-        at = AppTest.from_file(str(page_01))
-        at.query_params["seed"] = "-1"
-        at.run(timeout=45)
-        assert len(at.exception) == 0, f"seed=-1 URL crashed #01: {at.exception}"
-
-        # Revisit preserves spot=100, strike=100 (does not reset to 10)
-        at2 = AppTest.from_file(str(APP_PATH)).run(timeout=45)
-        at2.switch_page(str(page_01)).run(timeout=45)
-        at2.switch_page(str(APP_PATH)).run(timeout=45)
-        at2.switch_page(str(page_01)).run(timeout=45)
-        assert len(at2.exception) == 0
-        all_nums = [w.value for w in at2.number_input] + [w.value for w in at2.sidebar.number_input]
-        assert any(abs(float(v) - 100.0) < 1e-6 for v in all_nums), (
-            f"Expected spot/strike 100 preserved on #01 revisit, got numeric inputs: {all_nums}"
-        )
+        for bad_query in ({"seed": "-1"}, {"seed": "²"}, {"spot": "NaN"}, {"price": "0.0048"}):
+            at = AppTest.from_file(str(page_01))
+            for k, v in bad_query.items():
+                at.query_params[k] = v
+            at.run(timeout=45)
+            assert len(at.exception) == 0, f"Query {bad_query} crashed #01: {at.exception}"
 
 
 class TestRevisitFallbackUnittest(unittest.TestCase):
-    """Stdlib unittest entry point for environments without pytest."""
+    """Stdlib unittest fallback (skipped under pytest to prevent marker/double-run leakage)."""
 
-    def test_registry_lists_40_labs_for_revisit_parametrization(self) -> None:
-        self.assertEqual(len(ALL_40_LABS), 40)
-        self.assertEqual([lab.number for lab in ALL_40_LABS], list(range(1, 41)))
-
+    @unittest.skipIf("pytest" in sys.modules, "Covered by parametrized pytest.mark.revisit tests")
     @unittest.skipIf(AppTest is None, "streamlit is not installed in this environment")
     @unittest.skipIf(os.environ.get("SKIP_REVISIT") == "1", "Skipped via SKIP_REVISIT=1")
     def test_all_40_labs_revisit_unittest(self) -> None:

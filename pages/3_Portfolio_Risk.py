@@ -12,7 +12,23 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
-from mc_lab.state_store import run_with_state_persistence  # noqa: E402
+from mc_lab.state_store import NO_DEFAULT, run_with_state_persistence  # noqa: E402
+
+# R5 cross-page edit persistence allowlist: session key -> default
+# (NO_DEFAULT = page init/default applies; "*" = dynamic key prefix;
+# language value is carried by canonical flab::lang, default declares style).
+PERSISTED_PARAMS = {
+    'flab::w::lab03::lang': "English",
+    'n_assets': NO_DEFAULT,
+    'W0': NO_DEFAULT,
+    'T': NO_DEFAULT,
+    'n_paths': NO_DEFAULT,
+    'seed': NO_DEFAULT,
+    'w_*': NO_DEFAULT,
+    'mu_*': NO_DEFAULT,
+    'sig_*': NO_DEFAULT,
+    'corr_*': NO_DEFAULT,
+}
 from mc_lab.stats_helpers import norm_cdf as _norm_cdf_scalar  # noqa: E402
 from mc_lab.stats_helpers import (  # noqa: E402
     norm_cdf_array,
@@ -1044,7 +1060,7 @@ def main():
     lang_choice = st.sidebar.radio(
         "Language / 语言",
         options=["English", "中文"],
-        horizontal=True,
+        horizontal=True, key="flab::w::lab03::lang",
     )
     lang = "en" if lang_choice == "English" else "zh"
     t = TEXT[lang]
@@ -1576,4 +1592,4 @@ def main():
 
 
 if __name__ == "__main__":
-    run_with_state_persistence(main, "lab03")
+    run_with_state_persistence(main, "lab03", PERSISTED_PARAMS)

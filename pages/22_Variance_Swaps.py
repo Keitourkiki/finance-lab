@@ -20,6 +20,31 @@ if str(_REPO_ROOT) not in sys.path:
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 from mc_lab.state_store import run_with_state_persistence  # noqa: E402
+
+# R5 cross-page edit persistence allowlist: session key -> default
+# (NO_DEFAULT = page init/default applies; "*" = dynamic key prefix;
+# language value is carried by canonical flab::lang, default declares style).
+PERSISTED_PARAMS = {
+    'flab::w::lab22::lang': "English",
+    'flab::w::lab22::s0': 100.0,
+    'flab::w::lab22::r_pct': 3.0,
+    'flab::w::lab22::q_pct': 1.0,
+    'flab::w::lab22::maturity': 1.0,
+    'flab::w::lab22::atm_vol_pct': 20.0,
+    'flab::w::lab22::vega_notional': 100000.0,
+    'flab::w::lab22::skew': -0.15,
+    'flab::w::lab22::convexity': 0.2,
+    'flab::w::lab22::n_strikes': 400,
+    'flab::w::lab22::grid_width_std': 6.0,
+    'flab::w::lab22::v0_vol_pct': 20.0,
+    'flab::w::lab22::theta_vol_pct': 22.0,
+    'flab::w::lab22::kappa': 2.0,
+    'flab::w::lab22::xi': 0.4,
+    'flab::w::lab22::rho': -0.7,
+    'flab::w::lab22::n_paths': 8000,
+    'flab::w::lab22::n_steps': 252,
+    'flab::w::lab22::seed': 42,
+}
 from mc_lab.stats_helpers import norm_cdf_array as norm_cdf  # noqa: E402
 
 # =============================================================================
@@ -1004,7 +1029,7 @@ def main() -> None:
     lang_choice = st.sidebar.radio(
         TRANSLATIONS["en"]["lang_label"],
         options=["English", "中文"],
-        horizontal=True,
+        horizontal=True, key="flab::w::lab22::lang",
     )
     lang = "en" if lang_choice == "English" else "zh"
     t = TRANSLATIONS[lang]
@@ -1015,43 +1040,42 @@ def main() -> None:
 
     # Sidebar Inputs
     st.sidebar.markdown(f"### {t['sidebar_market_hdr']}")
-    s0 = st.sidebar.number_input(t["inp_s0"], min_value=1.0, max_value=10000.0, value=100.0, step=5.0)
-    r_pct = st.sidebar.slider(t["inp_r"], min_value=-2.0, max_value=12.0, value=3.0, step=0.25)
-    q_pct = st.sidebar.slider(t["inp_q"], min_value=0.0, max_value=10.0, value=1.0, step=0.25)
-    maturity = st.sidebar.slider(t["inp_t"], min_value=0.10, max_value=5.00, value=1.00, step=0.05)
-    atm_vol_pct = st.sidebar.slider(t["inp_atm_vol"], min_value=5.0, max_value=80.0, value=20.0, step=0.5)
+    s0 = st.sidebar.number_input(t["inp_s0"], min_value=1.0, max_value=10000.0, step=5.0, key="flab::w::lab22::s0")
+    r_pct = st.sidebar.slider(t["inp_r"], min_value=-2.0, max_value=12.0, step=0.25, key="flab::w::lab22::r_pct")
+    q_pct = st.sidebar.slider(t["inp_q"], min_value=0.0, max_value=10.0, step=0.25, key="flab::w::lab22::q_pct")
+    maturity = st.sidebar.slider(t["inp_t"], min_value=0.10, max_value=5.00, step=0.05, key="flab::w::lab22::maturity")
+    atm_vol_pct = st.sidebar.slider(t["inp_atm_vol"], min_value=5.0, max_value=80.0, step=0.5, key="flab::w::lab22::atm_vol_pct")
     vega_notional = st.sidebar.number_input(
         t["inp_vega_notional"],
         min_value=1000.0,
         max_value=10000000.0,
-        value=100000.0,
         step=10000.0,
-        help=t["help_notional"],
+        help=t["help_notional"], key="flab::w::lab22::vega_notional",
     )
 
     st.sidebar.markdown(f"### {t['sidebar_smile_hdr']}")
     skew = st.sidebar.slider(
-        t["inp_skew"], min_value=-0.50, max_value=0.30, value=-0.15, step=0.01, help=t["help_skew"]
+        t["inp_skew"], min_value=-0.50, max_value=0.30, step=0.01, help=t["help_skew"], key="flab::w::lab22::skew"
     )
     convexity = st.sidebar.slider(
-        t["inp_convexity"], min_value=0.00, max_value=0.80, value=0.20, step=0.02, help=t["help_convexity"]
+        t["inp_convexity"], min_value=0.00, max_value=0.80, step=0.02, help=t["help_convexity"], key="flab::w::lab22::convexity"
     )
-    n_strikes = st.sidebar.slider(t["inp_n_strikes"], min_value=40, max_value=800, value=400, step=40)
-    grid_width_std = st.sidebar.slider(t["inp_grid_width"], min_value=3.0, max_value=8.0, value=6.0, step=0.5)
+    n_strikes = st.sidebar.slider(t["inp_n_strikes"], min_value=40, max_value=800, step=40, key="flab::w::lab22::n_strikes")
+    grid_width_std = st.sidebar.slider(t["inp_grid_width"], min_value=3.0, max_value=8.0, step=0.5, key="flab::w::lab22::grid_width_std")
 
     st.sidebar.markdown(f"### {t['sidebar_heston_hdr']}")
-    v0_vol_pct = st.sidebar.slider(t["inp_v0_vol"], min_value=5.0, max_value=80.0, value=20.0, step=0.5)
-    theta_vol_pct = st.sidebar.slider(t["inp_theta_vol"], min_value=5.0, max_value=80.0, value=22.0, step=0.5)
-    kappa = st.sidebar.slider(t["inp_kappa"], min_value=0.1, max_value=10.0, value=2.0, step=0.1)
-    xi = st.sidebar.slider(t["inp_xi"], min_value=0.00, max_value=1.00, value=0.40, step=0.02)
+    v0_vol_pct = st.sidebar.slider(t["inp_v0_vol"], min_value=5.0, max_value=80.0, step=0.5, key="flab::w::lab22::v0_vol_pct")
+    theta_vol_pct = st.sidebar.slider(t["inp_theta_vol"], min_value=5.0, max_value=80.0, step=0.5, key="flab::w::lab22::theta_vol_pct")
+    kappa = st.sidebar.slider(t["inp_kappa"], min_value=0.1, max_value=10.0, step=0.1, key="flab::w::lab22::kappa")
+    xi = st.sidebar.slider(t["inp_xi"], min_value=0.00, max_value=1.00, step=0.02, key="flab::w::lab22::xi")
     rho = st.sidebar.slider(
-        t["inp_rho"], min_value=-0.95, max_value=0.95, value=-0.70, step=0.05, help=t["help_rho"]
+        t["inp_rho"], min_value=-0.95, max_value=0.95, step=0.05, help=t["help_rho"], key="flab::w::lab22::rho"
     )
 
     st.sidebar.markdown(f"### {t['sidebar_mc_hdr']}")
-    n_paths = st.sidebar.slider(t["inp_n_paths"], min_value=1000, max_value=20000, value=8000, step=1000)
-    n_steps = st.sidebar.slider(t["inp_n_steps"], min_value=21, max_value=504, value=252, step=21)
-    seed = st.sidebar.number_input(t["inp_seed"], min_value=0, max_value=999999, value=42, step=1)
+    n_paths = st.sidebar.slider(t["inp_n_paths"], min_value=1000, max_value=20000, step=1000, key="flab::w::lab22::n_paths")
+    n_steps = st.sidebar.slider(t["inp_n_steps"], min_value=21, max_value=504, step=21, key="flab::w::lab22::n_steps")
+    seed = st.sidebar.number_input(t["inp_seed"], min_value=0, max_value=999999, step=1, key="flab::w::lab22::seed")
 
     # Convert percentage inputs to decimals
     r = r_pct / 100.0
@@ -1750,4 +1774,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    run_with_state_persistence(main, "lab22")
+    run_with_state_persistence(main, "lab22", PERSISTED_PARAMS)

@@ -16,16 +16,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from collections.abc import Sequence
 
 from mc_lab import __version__
 from mc_lab.i18n import PRESETS
-from mc_lab.pricing import (
-    build_pricing_handoff,
-    implied_volatility,
-    price_option,
-)
+from mc_lab.pricing import build_pricing_handoff, price_option
+from mc_lab.review_helpers import evaluate_mc_vs_analytic, solve_implied_volatility
 
 
 def _add_market_args(parser: argparse.ArgumentParser) -> None:
@@ -115,13 +113,14 @@ def _cmd_price(args: argparse.Namespace) -> int:
         f"  Monte Carlo      {res['mc_price']:.4f}  "
         f"(SE {res['mc_se']:.4f}, 95% CI {res['ci_low']:.4f} .. {res['ci_high']:.4f})"
     )
-    if res["error_in_se"] is None:
+    comp = evaluate_mc_vs_analytic(res["mc_price"], res["bs_price"], res["mc_se"])
+    if not comp.estimable:
         gap_text = (
-            f"gap {res['error']:.4f}, z-score not estimable (SE = 0; "
-            "zero sample variance — increase paths or use a rare-event method)"
+            f"gap {comp.abs_diff:.4f}, {comp.z_label_en} "
+            "(zero sample variance — increase paths or use a rare-event method)"
         )
     else:
-        gap_text = f"gap {res['error']:.4f} = {res['error_in_se']:.2f} SE"
+        gap_text = f"gap {comp.abs_diff:.4f} = {comp.z_score:.2f} SE"
     print(f"  Black-Scholes    {res['bs_price']:.4f}  ({gap_text})")
     print(
         f"  Greeks           delta {res['delta']:.4f}  gamma {res['gamma']:.4f}  "
@@ -138,16 +137,22 @@ def _cmd_price(args: argparse.Namespace) -> int:
 
 
 def _cmd_iv(args: argparse.Namespace) -> int:
-    iv = implied_volatility(
+    if not math.isfinite(args.tol) or args.tol <= 0.0:
+        raise ValueError(f"tol must be finite and > 0, got {args.tol}")
+    if args.max_iter < 1:
+        raise ValueError(f"max_iter must be an integer >= 1, got {args.max_iter!r}")
+    # Dynamic bracket expansion + residual verification (R4): the 1-day
+    # S=K=100, price=12 case solves to 576.85%, not a capped 500%.
+    iv_res = solve_implied_volatility(
         args.price,
         args.spot,
         args.strike,
         args.maturity,
         args.rate,
-        option_type=args.option_type,
+        args.option_type,
         tol=args.tol,
-        max_iter=args.max_iter,
     )
+    iv = iv_res.iv
     if args.json:
         payload = {
             "schema": "monte-carlo-lab/implied-volatility/v1",
@@ -163,6 +168,8 @@ def _cmd_iv(args: argparse.Namespace) -> int:
             },
             "implied_volatility": round(iv, 8),
             "implied_volatility_pct": round(iv * 100.0, 4),
+            "repriced_price": round(iv_res.repriced, 8),
+            "residual": iv_res.residual,
         }
         print(json.dumps(payload, indent=2))
         return 0
@@ -170,7 +177,8 @@ def _cmd_iv(args: argparse.Namespace) -> int:
     print(
         f"Implied volatility  {iv * 100.0:.4f}%  "
         f"({args.option_type} price {args.price:g}, S0={args.spot:g}, K={args.strike:g}, "
-        f"T={args.maturity:g}y, r={args.rate * 100:.2f}%)"
+        f"T={args.maturity:g}y, r={args.rate * 100:.2f}%, "
+        f"residual {iv_res.residual:.2e})"
     )
     return 0
 

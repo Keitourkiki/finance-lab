@@ -1,15 +1,30 @@
-"""Drop-in reference helpers for Review Pack items 1, 2, and 4.
+"""Drop-in reference helpers for Review Pack Rounds 1 & 2 (8b0d60e).
 
-- Item 1 (#01 Feedback privacy): Pure in-memory CSV formatting for session-only
-  preview + download (zero server-side disk writes) and canonical ``finance-lab``
-  repository URLs.
-- Item 2 (#25 Causal pairs trading): Lookahead-free spread estimation via either
-  frozen in-sample training fit or causal rolling prior-data OLS, explicit
-  close-t signal -> t+1 execution timing, identical out-of-sample evaluation
-  window for strategy vs buy-and-hold, and exact accounting checks.
-- Item 4 (#01 SE reporting & antithetic parity SE): Zero-variance SE handling
-  (absolute diff + ``None``/JSON ``null`` + bilingual ``not estimable`` hints)
-  and pair-mean antithetic put–call parity SE over ``n_pairs``.
+Covers:
+- Item 1 (#01 Feedback privacy): In-memory CSV serialization + ``finance-lab`` links.
+- Item 2 + R1 + R2 (#25 Causal pairs trading):
+  * Single causal strategy entry point ``run_causal_pairs_backtest`` (supports
+    ``train_freeze`` and ``rolling`` with true user ``rolling_window``).
+  * Single trade ledger separating ``completed_trades`` from ``open_trade``
+    (open position NEVER counted as completed; real ``win_rate`` & ``total_fees``).
+  * Exact gross notional sizing matching the ``leverage`` control (no 0.5x halving).
+  * Clean Buy & Hold accounting with single entry fee and exact ``initial_capital``
+    denominator (zero double fee).
+  * ``run_pairs_cost_scan`` delegating to the exact same strategy entry point,
+    varying ONLY ``cost_bps``, inserting current ``cost_bps`` into the scan grid
+    so the red dot matches the scanned curve in both modes, and strictly causal
+    at every cost point.
+- Item 4 + R3 + R4 (#01 Legal inputs & Agent core/hosted fixes):
+  * ``bs_no_arbitrage_bounds`` for sub-cent quotes and manual bound validation.
+  * ``solve_implied_volatility`` with dynamic upper-bracket expansion (e.g.
+    ``S=K=100, T=1/365, price=12 -> 576.85%`` instead of capping at ``500%``)
+    and mandatory pricing residual verification.
+  * ``evaluate_mc_vs_analytic`` (reused by UI, CLI, and agent/tutor — never
+    emits ``"0.00 SE"`` on zero variance).
+  * ``antithetic_pair_se`` using pair means over ``n_pairs``.
+  * ``explain_option_payoff_and_greeks`` with separate Call and Put bilingual
+    templates (correct Put intrinsic ``K - S``, negative Put Delta direction,
+    and bounded Put payoff ``<= K``).
 """
 
 from __future__ import annotations
@@ -22,6 +37,8 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
+
+from mc_lab import stats_helpers
 
 CANONICAL_REPO_SLUG = "finance-lab"
 FEEDBACK_CSV_COLUMNS: tuple[str, ...] = (
@@ -59,10 +76,30 @@ def feedback_entries_to_csv_bytes(entries: Sequence[Mapping[str, Any]]) -> bytes
 
 
 @dataclass(frozen=True)
-class CausalPairsResult:
-    """Causal pairs-trading backtest output with explicit in/out-of-sample split."""
+class TradeRecord:
+    """Single trade entry in the canonical #25 pairs-trading ledger."""
 
+    entry_idx: int
+    exit_idx: int | None
+    direction: int
+    entry_gross_notional: float
+    entry_fee: float
+    exit_fee: float
+    realized_pnl: float | None
+    unrealized_pnl: float | None
+    is_open: bool
+
+
+@dataclass(frozen=True)
+class CausalPairsResult:
+    """Causal pairs-trading backtest output with single trade ledger & matched OOS B&H."""
+
+    mode: str
     eval_start: int
+    train_size: int
+    rolling_window: int
+    leverage: float
+    cost_bps: float
     hedge_ratio: np.ndarray
     intercept: np.ndarray
     spread: np.ndarray
@@ -73,8 +110,32 @@ class CausalPairsResult:
     cash: np.ndarray
     shares_y: np.ndarray
     shares_x: np.ndarray
+    completed_trades: tuple[TradeRecord, ...]
+    open_trade: TradeRecord | None
+    total_fees: float
+    win_rate: float | None
+    sharpe: float
+    total_return: float
+    buy_hold_return: float
+    buy_hold_entry_fee: float
     balance_sheet_max_err: float
     flow_accounting_max_err: float
+
+    @property
+    def n_completed_trades(self) -> int:
+        return len(self.completed_trades)
+
+
+@dataclass(frozen=True)
+class CostScanPoint:
+    """One fee-level evaluation produced by :func:`run_pairs_cost_scan`."""
+
+    cost_bps: float
+    sharpe: float
+    total_return: float
+    total_fees: float
+    n_completed_trades: int
+    result: CausalPairsResult
 
 
 def _ols_y_on_x(y: np.ndarray, x: np.ndarray) -> tuple[float, float]:
@@ -88,6 +149,18 @@ def _ols_y_on_x(y: np.ndarray, x: np.ndarray) -> tuple[float, float]:
     return alpha, beta
 
 
+def _annualized_sharpe(nav_slice: np.ndarray, periods_per_year: float = 252.0) -> float:
+    """Annualized Sharpe ratio (rf = 0) computed on out-of-sample NAV series."""
+    if nav_slice.size < 2:
+        return 0.0
+    prev = nav_slice[:-1]
+    rets = np.where(prev > 0.0, np.diff(nav_slice) / prev, 0.0)
+    sd = float(np.std(rets, ddof=1))
+    if sd <= 1e-15:
+        return 0.0
+    return float(np.mean(rets) / sd * math.sqrt(periods_per_year))
+
+
 def run_causal_pairs_backtest(
     price_y: Any,
     price_x: Any,
@@ -98,20 +171,33 @@ def run_causal_pairs_backtest(
     entry_z: float = 2.0,
     exit_z: float = 0.5,
     initial_capital: float = 100_000.0,
-    notional_fraction: float = 0.5,
+    leverage: float | None = None,
+    notional_fraction: float | None = None,
     cost_bps: float = 0.0,
-    z_stop: float = float("inf"),
 ) -> CausalPairsResult:
-    """Run a strictly causal pairs-trading backtest with matched OOS evaluation."""
+    """Run the single canonical causal pairs-trading backtest with trade ledger."""
     y = np.asarray(price_y, dtype=float)
     x = np.asarray(price_x, dtype=float)
     if y.ndim != 1 or x.ndim != 1 or y.size != x.size:
         raise ValueError("price_y and price_x must be equal-length 1D arrays.")
+    if not (np.all(np.isfinite(y)) and np.all(np.isfinite(x))):
+        raise ValueError("price_y and price_x must contain finite numbers.")
     n_obs = y.size
     if mode not in {"train_freeze", "rolling"}:
         raise ValueError(f"mode must be 'train_freeze' or 'rolling' (got {mode!r}).")
 
-    eval_start = int(train_size) if mode == "train_freeze" else int(rolling_window)
+    if leverage is not None:
+        eff_leverage = float(leverage)
+    elif notional_fraction is not None:
+        eff_leverage = float(notional_fraction)
+    else:
+        eff_leverage = 1.0
+    if not math.isfinite(eff_leverage) or eff_leverage <= 0.0:
+        raise ValueError(f"leverage must be > 0 (got {eff_leverage!r}).")
+
+    train_n = int(train_size)
+    roll_w = int(rolling_window)
+    eval_start = train_n if mode == "train_freeze" else roll_w
     if eval_start < 10 or eval_start >= n_obs - 1:
         raise ValueError(f"Invalid eval_start={eval_start} for series length {n_obs}.")
 
@@ -133,7 +219,7 @@ def run_causal_pairs_backtest(
         zscore[:] = (spread - mu_fit) / sd_fit
     else:
         for t in range(eval_start, n_obs):
-            sl = slice(t - rolling_window, t)  # strictly prior data [t-W, t-1]
+            sl = slice(t - roll_w, t)  # strictly prior days [t - roll_w, t - 1]
             a_t, b_t = _ols_y_on_x(y[sl], x[sl])
             past_spread = y[sl] - (a_t + b_t * x[sl])
             mu_t = float(np.mean(past_spread))
@@ -157,6 +243,14 @@ def run_causal_pairs_backtest(
     cur_sy = 0.0
     cur_sx = 0.0
 
+    active_entry_idx: int | None = None
+    active_dir: int = 0
+    active_entry_nav_before_fee: float = 0.0
+    active_entry_notional: float = 0.0
+    active_entry_fee: float = 0.0
+
+    completed: list[TradeRecord] = []
+    total_fees = 0.0
     max_bs_err = 0.0
     max_flow_err = 0.0
 
@@ -169,41 +263,64 @@ def run_causal_pairs_backtest(
         zt = zscore[t]
         target_pos = cur_pos
         if cur_pos == 0:
-            if entry_z < zt < z_stop:
+            if zt > entry_z:
                 target_pos = -1
-            elif -z_stop < zt < -entry_z:
+            elif zt < -entry_z:
                 target_pos = 1
-        elif (cur_pos == 1 and (zt >= -exit_z or zt <= -z_stop)) or (
-            cur_pos == -1 and (zt <= exit_z or zt >= z_stop)
-        ):
+        elif (cur_pos == 1 and zt >= -exit_z) or (cur_pos == -1 and zt <= exit_z):
             target_pos = 0
 
         if target_pos != cur_pos:
-            if target_pos == 0:
-                new_sy, new_sx = 0.0, 0.0
-            else:
+            if cur_pos != 0 and active_entry_idx is not None:
+                close_turnover = abs(cur_sy) * y[t] + abs(cur_sx) * x[t]
+                exit_fee = cost_rate * close_turnover
+                cur_cash = cur_cash + (cur_sy * y[t] + cur_sx * x[t]) - exit_fee
+                cur_sy = 0.0
+                cur_sx = 0.0
+                total_fees += exit_fee
+                nav_after_close = cur_cash
+                max_flow_err = max(max_flow_err, abs(nav_after_close - (mtm_nav - exit_fee)))
+                realized_pnl = nav_after_close - active_entry_nav_before_fee
+                completed.append(
+                    TradeRecord(
+                        entry_idx=active_entry_idx,
+                        exit_idx=t,
+                        direction=active_dir,
+                        entry_gross_notional=active_entry_notional,
+                        entry_fee=active_entry_fee,
+                        exit_fee=exit_fee,
+                        realized_pnl=realized_pnl,
+                        unrealized_pnl=None,
+                        is_open=False,
+                    )
+                )
+                mtm_nav = nav_after_close
+                cur_pos = 0
+                active_entry_idx = None
+
+            if target_pos != 0:
                 b_t = beta_arr[t]
                 gross_unit = abs(y[t]) + abs(b_t * x[t])
-                units = (
-                    (notional_fraction * max(mtm_nav, 0.0)) / gross_unit
-                    if gross_unit > 1e-12
-                    else 0.0
-                )
+                desired_gross = eff_leverage * max(mtm_nav, 0.0)
+                units = desired_gross / gross_unit if gross_unit > 1e-12 else 0.0
                 new_sy = float(target_pos) * units
                 new_sx = -float(target_pos) * b_t * units
+                open_turnover = abs(new_sy) * y[t] + abs(new_sx) * x[t]
+                entry_fee = cost_rate * open_turnover
+                active_entry_nav_before_fee = mtm_nav
+                cur_cash = cur_cash - (new_sy * y[t] + new_sx * x[t]) - entry_fee
+                cur_sy = new_sy
+                cur_sx = new_sx
+                cur_pos = target_pos
+                total_fees += entry_fee
+                active_entry_idx = t
+                active_dir = target_pos
+                active_entry_notional = open_turnover
+                active_entry_fee = entry_fee
 
-            dy = new_sy - cur_sy
-            dx = new_sx - cur_sx
-            turnover = abs(dy) * y[t] + abs(dx) * x[t]
-            fee = cost_rate * turnover
-            cur_cash = cur_cash - (dy * y[t] + dx * x[t]) - fee
-            cur_sy = new_sy
-            cur_sx = new_sx
-            cur_pos = target_pos
-
-            post_nav = cur_cash + cur_sy * y[t] + cur_sx * x[t]
-            max_flow_err = max(max_flow_err, abs(post_nav - (mtm_nav - fee)))
-            mtm_nav = post_nav
+                post_nav = cur_cash + cur_sy * y[t] + cur_sx * x[t]
+                max_flow_err = max(max_flow_err, abs(post_nav - (mtm_nav - entry_fee)))
+                mtm_nav = post_nav
 
         position[t] = cur_pos
         cash[t] = cur_cash
@@ -214,13 +331,41 @@ def run_causal_pairs_backtest(
         bs_nav = cash[t] + shares_y[t] * y[t] + shares_x[t] * x[t]
         max_bs_err = max(max_bs_err, abs(nav[t] - bs_nav))
 
+    open_trade: TradeRecord | None = None
+    if cur_pos != 0 and active_entry_idx is not None:
+        unrealized = nav[-1] - active_entry_nav_before_fee
+        open_trade = TradeRecord(
+            entry_idx=active_entry_idx,
+            exit_idx=None,
+            direction=active_dir,
+            entry_gross_notional=active_entry_notional,
+            entry_fee=active_entry_fee,
+            exit_fee=0.0,
+            realized_pnl=None,
+            unrealized_pnl=float(unrealized),
+            is_open=True,
+        )
+
     bh_nav = np.full(n_obs, initial_capital, dtype=float)
-    bh_sy = (0.5 * initial_capital) / y[eval_start]
-    bh_sx = (0.5 * initial_capital) / x[eval_start]
+    bh_investable = initial_capital / (1.0 + cost_rate)
+    bh_entry_fee = initial_capital - bh_investable
+    bh_sy = (0.5 * bh_investable) / y[eval_start]
+    bh_sx = (0.5 * bh_investable) / x[eval_start]
     bh_nav[eval_start:] = bh_sy * y[eval_start:] + bh_sx * x[eval_start:]
 
+    wins = sum(1 for tr in completed if tr.realized_pnl is not None and tr.realized_pnl > 0.0)
+    win_rate = (wins / len(completed)) if completed else None
+    oos_sharpe = _annualized_sharpe(nav[eval_start:])
+    strat_ret = float(nav[-1] / initial_capital - 1.0)
+    bh_ret = float(bh_nav[-1] / initial_capital - 1.0)
+
     return CausalPairsResult(
+        mode=mode,
         eval_start=eval_start,
+        train_size=train_n,
+        rolling_window=roll_w,
+        leverage=eff_leverage,
+        cost_bps=float(cost_bps),
         hedge_ratio=beta_arr,
         intercept=alpha_arr,
         spread=spread,
@@ -231,8 +376,168 @@ def run_causal_pairs_backtest(
         cash=cash,
         shares_y=shares_y,
         shares_x=shares_x,
+        completed_trades=tuple(completed),
+        open_trade=open_trade,
+        total_fees=float(total_fees),
+        win_rate=win_rate,
+        sharpe=oos_sharpe,
+        total_return=strat_ret,
+        buy_hold_return=bh_ret,
+        buy_hold_entry_fee=float(bh_entry_fee),
         balance_sheet_max_err=max_bs_err,
         flow_accounting_max_err=max_flow_err,
+    )
+
+
+def run_pairs_cost_scan(
+    price_y: Any,
+    price_x: Any,
+    *,
+    current_cost_bps: float,
+    cost_grid_bps: Sequence[float] = (0.0, 2.0, 5.0, 10.0, 20.0, 30.0, 50.0),
+    mode: str = "train_freeze",
+    train_size: int = 120,
+    rolling_window: int = 60,
+    entry_z: float = 2.0,
+    exit_z: float = 0.5,
+    initial_capital: float = 100_000.0,
+    leverage: float = 1.0,
+) -> tuple[CostScanPoint, ...]:
+    """Scan transaction costs via the EXACT same causal strategy entry point (R1)."""
+    unique_costs = sorted({float(c) for c in cost_grid_bps} | {float(current_cost_bps)})
+    points: list[CostScanPoint] = []
+    for fee_bps in unique_costs:
+        res = run_causal_pairs_backtest(
+            price_y,
+            price_x,
+            mode=mode,
+            train_size=train_size,
+            rolling_window=rolling_window,
+            entry_z=entry_z,
+            exit_z=exit_z,
+            initial_capital=initial_capital,
+            leverage=leverage,
+            cost_bps=fee_bps,
+        )
+        points.append(
+            CostScanPoint(
+                cost_bps=fee_bps,
+                sharpe=res.sharpe,
+                total_return=res.total_return,
+                total_fees=res.total_fees,
+                n_completed_trades=res.n_completed_trades,
+                result=res,
+            )
+        )
+    return tuple(points)
+
+
+def bs_no_arbitrage_bounds(
+    spot: float,
+    strike: float,
+    maturity: float,
+    rate: float,
+    option_type: str = "call",
+    dividend_yield: float = 0.0,
+) -> tuple[float, float]:
+    """Return strict theoretical Black–Scholes no-arbitrage bounds ``(lower, upper)``."""
+    s = float(spot)
+    k = float(strike)
+    t = float(maturity)
+    r = float(rate)
+    q = float(dividend_yield)
+    if not all(math.isfinite(v) for v in (s, k, t, r, q)):
+        raise ValueError("All Black–Scholes inputs must be finite numbers.")
+    if s <= 0.0 or k <= 0.0 or t <= 0.0:
+        raise ValueError("spot, strike, and maturity must be > 0.")
+
+    opt = option_type.strip().lower()
+    disc_q = math.exp(-q * t)
+    disc_r = math.exp(-r * t)
+    if opt == "call":
+        return max(0.0, s * disc_q - k * disc_r), s * disc_q
+    if opt == "put":
+        return max(0.0, k * disc_r - s * disc_q), k * disc_r
+    raise ValueError(f"option_type must be 'call' or 'put' (got {option_type!r}).")
+
+
+@dataclass(frozen=True)
+class ImpliedVolResult:
+    """Result of dynamic-bracket implied volatility inversion with residual check."""
+
+    iv: float
+    repriced: float
+    residual: float
+    upper_bracket_used: float
+    iterations: int
+
+
+def solve_implied_volatility(
+    target_price: float,
+    spot: float,
+    strike: float,
+    maturity: float,
+    rate: float,
+    option_type: str = "call",
+    dividend_yield: float = 0.0,
+    *,
+    tol: float = 1e-8,
+    initial_hi: float = 5.0,
+    max_vol: float = 100.0,
+) -> ImpliedVolResult:
+    """Invert Black–Scholes price with dynamic upper-bracket expansion & residual check (R4)."""
+    p_target = float(target_price)
+    if not math.isfinite(p_target):
+        raise ValueError(f"target_price must be a finite number (got {target_price!r}).")
+
+    lower, upper = bs_no_arbitrage_bounds(spot, strike, maturity, rate, option_type, dividend_yield)
+    if not (lower < p_target < upper):
+        raise ValueError(
+            f"Quote {p_target:.6g} violates no-arbitrage bounds ({lower:.6f}, {upper:.6f})."
+        )
+
+    lo = 1e-8
+    hi = max(float(initial_hi), 1.0)
+    p_hi = stats_helpers.bs_price(spot, strike, maturity, rate, hi, option_type, dividend_yield)
+    while p_hi < p_target and hi < max_vol:
+        lo = hi
+        hi = min(hi * 2.0, float(max_vol))
+        p_hi = stats_helpers.bs_price(spot, strike, maturity, rate, hi, option_type, dividend_yield)
+
+    if p_hi < p_target:
+        raise ValueError(
+            f"Implied volatility exceeds max_vol={max_vol:.2f} "
+            f"(BS price at {max_vol:.0%} is {p_hi:.6f} < target {p_target:.6f})."
+        )
+
+    upper_used = hi
+    iters = 0
+    mid = 0.5 * (lo + hi)
+    p_mid = stats_helpers.bs_price(spot, strike, maturity, rate, mid, option_type, dividend_yield)
+
+    for _step in range(1, 141):
+        iters = _step
+        mid = 0.5 * (lo + hi)
+        p_mid = stats_helpers.bs_price(spot, strike, maturity, rate, mid, option_type, dividend_yield)
+        if abs(p_mid - p_target) <= tol or (hi - lo) <= 1e-12:
+            break
+        if p_mid < p_target:
+            lo = mid
+        else:
+            hi = mid
+
+    residual = abs(p_mid - p_target)
+    if residual > max(tol * 100.0, 1e-5):
+        raise ValueError(
+            f"IV solver failed residual verification: |BS({mid:.6f}) - {p_target:.6f}| = {residual:.2e}."
+        )
+
+    return ImpliedVolResult(
+        iv=mid,
+        repriced=p_mid,
+        residual=residual,
+        upper_bracket_used=upper_used,
+        iterations=iters,
     )
 
 
@@ -342,3 +647,93 @@ def antithetic_pair_se(
     mean = float(np.mean(pair_means))
     se = float(np.std(pair_means, ddof=1) / math.sqrt(n_pairs))
     return mean, se, n_pairs
+
+
+@dataclass(frozen=True)
+class OptionExplanation:
+    """Option-type-aware intrinsic/time decomposition, delta direction & payoff bound (R4)."""
+
+    option_type: str
+    intrinsic_value: float
+    time_value: float
+    delta: float
+    payoff_upper_bound: float | None
+    summary_en: str
+    summary_zh: str
+
+
+def explain_option_payoff_and_greeks(
+    option_type: str,
+    spot: float,
+    strike: float,
+    price: float,
+    delta: float,
+) -> OptionExplanation:
+    """Build separate, mathematically accurate Call vs Put bilingual explanations (R4)."""
+    opt = option_type.strip().lower()
+    s = float(spot)
+    k = float(strike)
+    v = float(price)
+    d = float(delta)
+
+    if opt == "call":
+        intrinsic = max(s - k, 0.0)
+        time_val = v - intrinsic
+        summary_en = (
+            f"Call option (S={s:.2f}, K={k:.2f}): intrinsic value = max(S - K, 0) = {intrinsic:.4f}, "
+            f"time value = V - intrinsic = {time_val:.4f}. "
+            f"Delta = {d:+.4f} (>= 0): call value rises as spot rises. "
+            f"Expiry payoff max(S_T - K, 0) has limited downside (premium paid) and unbounded upside."
+        )
+        summary_zh = (
+            f"看涨期权（S={s:.2f}，K={k:.2f}）：内在价值 = max(S − K, 0) = {intrinsic:.4f}，"
+            f"时间价值 = 期权价格 − 内在价值 = {time_val:.4f}。"
+            f"Delta = {d:+.4f}（非负）：标的上涨时看涨期权价值上升。"
+            f"到期收益 max(S_T − K, 0) 下行损失以期权费为限，上行收益理论无上限。"
+        )
+        return OptionExplanation(
+            option_type="call",
+            intrinsic_value=intrinsic,
+            time_value=time_val,
+            delta=d,
+            payoff_upper_bound=None,
+            summary_en=summary_en,
+            summary_zh=summary_zh,
+        )
+
+    if opt == "put":
+        intrinsic = max(k - s, 0.0)
+        time_val = v - intrinsic
+        neg_tv_note_en = (
+            " (negative time value can occur for deep ITM European puts when r > 0 due to discounting K)"
+            if time_val < 0.0
+            else ""
+        )
+        neg_tv_note_zh = (
+            "（正利率下深度实值欧式看跌期权因行权价折现可出现负时间价值）"
+            if time_val < 0.0
+            else ""
+        )
+        summary_en = (
+            f"Put option (S={s:.2f}, K={k:.2f}): intrinsic value = max(K - S, 0) = {intrinsic:.4f}, "
+            f"time value = V - intrinsic = {time_val:.4f}{neg_tv_note_en}. "
+            f"Delta = {d:+.4f} (<= 0): put value falls as spot rises and rises as spot falls. "
+            f"Expiry payoff max(K - S_T, 0) is bounded above by K = {k:.2f} (reached if S_T = 0)."
+        )
+        summary_zh = (
+            f"看跌期权（S={s:.2f}，K={k:.2f}）：内在价值 = max(K − S, 0) = {intrinsic:.4f}，"
+            f"时间价值 = 期权价格 − 内在价值 = {time_val:.4f}{neg_tv_note_zh}。"
+            f"Delta = {d:+.4f}（非正）：标的上涨时看跌期权价值下降，标的下跌时价值上升。"
+            f"到期收益 max(K − S_T, 0) 存在上限，最高不超过行权价 K = {k:.2f}（当 S_T = 0 时达到），并非无上限。"
+        )
+        return OptionExplanation(
+            option_type="put",
+            intrinsic_value=intrinsic,
+            time_value=time_val,
+            delta=d,
+            payoff_upper_bound=k,
+            summary_en=summary_en,
+            summary_zh=summary_zh,
+        )
+
+    raise ValueError(f"option_type must be 'call' or 'put' (got {option_type!r}).")

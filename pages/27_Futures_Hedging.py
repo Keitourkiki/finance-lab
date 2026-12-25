@@ -22,6 +22,24 @@ if str(_REPO_ROOT) not in sys.path:
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 from mc_lab.state_store import run_with_state_persistence  # noqa: E402
 
+# R5 cross-page edit persistence allowlist: session key -> default
+# (NO_DEFAULT = page init/default applies; "*" = dynamic key prefix;
+# language value is carried by canonical flab::lang, default declares style).
+PERSISTED_PARAMS = {
+    'flab::w::lab27::lang': "English",
+    'flab::w::lab27::sig_s_pct': 24.0,
+    'flab::w::lab27::sig_f_pct': 26.0,
+    'flab::w::lab27::rho': 0.9,
+    'flab::w::lab27::sig_x_pct': 30.0,
+    'flab::w::lab27::rho_x': 0.72,
+    'flab::w::lab27::n_days': 1000,
+    'flab::w::lab27::train_pct': 60,
+    'flab::w::lab27::roll_win': 60,
+    'flab::w::lab27::exposure_m': 10.0,
+    'flab::w::lab27::notional_k': 100.0,
+    'flab::w::lab27::seed': 42,
+}
+
 # =============================================================================
 # 1. Bilingual Translation Dictionary (English & Chinese)
 #    Every key accessed via t[...] or pt[...] is defined identically in BOTH.
@@ -827,7 +845,7 @@ def main() -> None:
     lang_choice = st.sidebar.radio(
         TRANSLATIONS["en"]["lang_label"],
         options=["English", "中文"],
-        horizontal=True,
+        horizontal=True, key="flab::w::lab27::lang",
     )
     lang = "en" if lang_choice == "English" else "zh"
     t = TRANSLATIONS[lang]
@@ -837,36 +855,36 @@ def main() -> None:
 
     # Sidebar: Spot & Direct Futures
     st.sidebar.markdown(f"### {t['sb_direct_hdr']}")
-    sig_s_pct = st.sidebar.slider(t["inp_sig_s"], min_value=5.0, max_value=60.0, value=24.0, step=1.0)
-    sig_f_pct = st.sidebar.slider(t["inp_sig_f"], min_value=5.0, max_value=60.0, value=26.0, step=1.0)
+    sig_s_pct = st.sidebar.slider(t["inp_sig_s"], min_value=5.0, max_value=60.0, step=1.0, key="flab::w::lab27::sig_s_pct")
+    sig_f_pct = st.sidebar.slider(t["inp_sig_f"], min_value=5.0, max_value=60.0, step=1.0, key="flab::w::lab27::sig_f_pct")
     rho = st.sidebar.slider(
-        t["inp_rho"], min_value=-0.99, max_value=0.99, value=0.90, step=0.01, help=t["help_rho"]
+        t["inp_rho"], min_value=-0.99, max_value=0.99, step=0.01, help=t["help_rho"], key="flab::w::lab27::rho"
     )
 
     # Sidebar: Cross-Hedge Futures
     st.sidebar.markdown(f"### {t['sb_cross_hdr']}")
-    sig_x_pct = st.sidebar.slider(t["inp_sig_x"], min_value=5.0, max_value=60.0, value=30.0, step=1.0)
+    sig_x_pct = st.sidebar.slider(t["inp_sig_x"], min_value=5.0, max_value=60.0, step=1.0, key="flab::w::lab27::sig_x_pct")
     rho_x = st.sidebar.slider(
-        t["inp_rho_x"], min_value=-0.99, max_value=0.99, value=0.72, step=0.01, help=t["help_rho_x"]
+        t["inp_rho_x"], min_value=-0.99, max_value=0.99, step=0.01, help=t["help_rho_x"], key="flab::w::lab27::rho_x"
     )
 
     # Sidebar: Sample, Rolling & Sizing
     st.sidebar.markdown(f"### {t['sb_sim_hdr']}")
-    n_days = st.sidebar.slider(t["inp_n_days"], min_value=400, max_value=2000, value=1000, step=100)
+    n_days = st.sidebar.slider(t["inp_n_days"], min_value=400, max_value=2000, step=100, key="flab::w::lab27::n_days")
     train_pct = st.sidebar.slider(
-        t["inp_train_pct"], min_value=40, max_value=80, value=60, step=5, help=t["help_train"]
+        t["inp_train_pct"], min_value=40, max_value=80, step=5, help=t["help_train"], key="flab::w::lab27::train_pct"
     )
     roll_win = st.sidebar.slider(
-        t["inp_roll_win"], min_value=20, max_value=200, value=60, step=10, help=t["help_roll"]
+        t["inp_roll_win"], min_value=20, max_value=200, step=10, help=t["help_roll"], key="flab::w::lab27::roll_win"
     )
     exposure_m = st.sidebar.number_input(
-        t["inp_exposure"], min_value=1.0, max_value=500.0, value=10.0, step=1.0
+        t["inp_exposure"], min_value=1.0, max_value=500.0, step=1.0, key="flab::w::lab27::exposure_m"
     )
     notional_k = st.sidebar.number_input(
-        t["inp_notional"], min_value=10.0, max_value=1000.0, value=100.0, step=10.0
+        t["inp_notional"], min_value=10.0, max_value=1000.0, step=10.0, key="flab::w::lab27::notional_k"
     )
     seed = st.sidebar.number_input(
-        t["inp_seed"], min_value=0, max_value=999999, value=42, step=1, help=t["help_seed"]
+        t["inp_seed"], min_value=0, max_value=999999, step=1, help=t["help_seed"], key="flab::w::lab27::seed"
     )
 
     sig_s = sig_s_pct / 100.0
@@ -1698,4 +1716,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    run_with_state_persistence(main, "lab27")
+    run_with_state_persistence(main, "lab27", PERSISTED_PARAMS)

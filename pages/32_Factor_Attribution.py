@@ -24,7 +24,31 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
-from mc_lab.state_store import run_with_state_persistence  # noqa: E402
+from mc_lab.state_store import NO_DEFAULT, run_with_state_persistence  # noqa: E402
+
+# R5 cross-page edit persistence allowlist: session key -> default
+# (NO_DEFAULT = page init/default applies; "*" = dynamic key prefix;
+# language value is carried by canonical flab::lang, default declares style).
+PERSISTED_PARAMS = {
+    'lang': "en",
+    'preset_key': NO_DEFAULT,
+    'n_periods': NO_DEFAULT,
+    'true_alpha_ann': NO_DEFAULT,
+    'true_b_mkt': NO_DEFAULT,
+    'true_b_smb': NO_DEFAULT,
+    'true_b_hml': NO_DEFAULT,
+    'true_idio_vol': NO_DEFAULT,
+    'mu_mkt': NO_DEFAULT,
+    'mu_smb': NO_DEFAULT,
+    'mu_hml': NO_DEFAULT,
+    'vol_mkt': NO_DEFAULT,
+    'vol_smb': NO_DEFAULT,
+    'vol_hml': NO_DEFAULT,
+    'rho_ms': NO_DEFAULT,
+    'rho_mh': NO_DEFAULT,
+    'rho_sh': NO_DEFAULT,
+    'rf_ann': NO_DEFAULT,
+}
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -1892,7 +1916,7 @@ def main() -> None:
                 t["attr_window_slider"],
                 min_value=1,
                 max_value=max_start,
-                value=max_start,
+                value=max_start, key="flab::w::lab32::start_month",
             )
         else:
             start_month = 1
@@ -1907,7 +1931,7 @@ def main() -> None:
             t["attr_period_slider"],
             min_value=1,
             max_value=n_periods,
-            value=min(12, n_periods),
+            value=min(12, n_periods), key="flab::w::lab32::sel_month",
         )
         p_idx = sel_month - 1
         st.markdown(
@@ -2253,4 +2277,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    run_with_state_persistence(main, "lab32")
+    run_with_state_persistence(main, "lab32", PERSISTED_PARAMS)

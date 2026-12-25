@@ -11,7 +11,23 @@ _REPO_ROOT = str(Path(__file__).resolve().parent.parent)
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
-from mc_lab.state_store import run_with_state_persistence  # noqa: E402
+from mc_lab.state_store import NO_DEFAULT, run_with_state_persistence  # noqa: E402
+
+# R5 cross-page edit persistence allowlist: session key -> default
+# (NO_DEFAULT = page init/default applies; "*" = dynamic key prefix;
+# language value is carried by canonical flab::lang, default declares style).
+PERSISTED_PARAMS = {
+    'lang': "en",
+    'inp_n_assets': NO_DEFAULT,
+    'inp_rf_pct': NO_DEFAULT,
+    'inp_cal_alloc_pct': NO_DEFAULT,
+    'inp_show_cloud': NO_DEFAULT,
+    'inp_target_ret_pct': NO_DEFAULT,
+    'asset_mu_*': NO_DEFAULT,
+    'asset_sig_*': NO_DEFAULT,
+    'corr_*': NO_DEFAULT,
+    'lab_e_initialized': NO_DEFAULT,
+}
 
 # =============================================================================
 # 1. Mathematical Core: Markowitz Mean-Variance Engine (Pure NumPy, No SciPy)
@@ -1691,4 +1707,4 @@ def main():
 
 
 if __name__ == "__main__":
-    run_with_state_persistence(main, "lab09")
+    run_with_state_persistence(main, "lab09", PERSISTED_PARAMS)
