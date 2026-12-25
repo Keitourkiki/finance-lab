@@ -362,7 +362,7 @@ def configure_matplotlib(lang):
 # ---------------------------------------------------------------------------
 TEXT = {
     "en": {
-        "title": "Lab 2: Portfolio Risk Lab",
+        "title": "#03 · Portfolio Risk",
         "subtitle": (
             "Interactive multi-asset Monte Carlo portfolio lab: configure 2 to 4 assets "
             "(weights, expected returns, volatilities, and correlations), explore simulated "
@@ -556,7 +556,7 @@ TEXT = {
         },
     },
     "zh": {
-        "title": "实验 2：投资组合风险实验室",
+        "title": "#03 · 投资组合风险与 VaR",
         "subtitle": (
             "交互式多资产蒙特卡洛风险实验：自由配置 2 至 4 个资产的权重、预期收益率、波动率与相关性，"
             "观察投资组合财富路径、VaR（95% / 99%）、期望亏空（Expected Shortfall）及期末财富分布，"

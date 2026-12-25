@@ -282,7 +282,7 @@ def configure_matplotlib(lang):
 # ---------------------------------------------------------------------------
 TEXT = {
     "en": {
-        "title": "Lab 1: Greeks Sensitivity Lab",
+        "title": "#02 · Greeks Sensitivity",
         "subtitle": (
             "Interactive Black-Scholes learning lab: explore how Delta, Gamma, Vega, "
             "Theta, and Rho move with spot price and time, understand what drives each "
@@ -513,7 +513,7 @@ TEXT = {
         },
     },
     "zh": {
-        "title": "实验 1：期权希腊字母敏感度实验室",
+        "title": "#02 · 希腊字母敏感度分析",
         "subtitle": (
             "交互式 Black-Scholes 金融学习实验：动态观察 Delta、Gamma、Vega、Theta 和 Rho "
             "随标的现价与剩余到期时间的变化，理解每个指标背后的驱动因素，并将每个解析公式与有限差分数值解逐一验证。"

@@ -326,8 +326,8 @@ def build_smile_preset(preset_key, S, T, r, option_type="call"):
 
 TEXT = {
     "en": {
-        "page_title": "Lab A — Implied Volatility Lab",
-        "title": "Lab A — Implied Volatility Lab",
+        "page_title": "#05 · Implied Volatility",
+        "title": "#05 · Implied Volatility",
         "subtitle": (
             "Invert the Black-Scholes formula from market option prices, compare Bisection "
             "vs. Newton-Raphson convergence, explore the volatility smile, and inspect "
@@ -482,8 +482,8 @@ TEXT = {
         "cjk_font_fallback_note": "Note: Plot axes use English/symbolic labels because no CJK font was detected on this system.",
     },
     "zh": {
-        "page_title": "实验 A — 隐含波动率实验室",
-        "title": "实验 A — 隐含波动率实验室（Implied Volatility Lab）",
+        "page_title": "#05 · 隐含波动率与微笑",
+        "title": "#05 · 隐含波动率与微笑",
         "subtitle": (
             "根据期权市场价格反推 Black-Scholes 隐含波动率，对比二分法与牛顿-拉夫逊法的收敛速度，"
             "交互式探索波动率微笑，并实时查看数值校验面板。"
@@ -948,7 +948,7 @@ def cb_apply_smile_preset(preset_key):
 
 def main():
     st.set_page_config(
-        page_title="Lab A — Implied Volatility Lab",
+        page_title="#05 · Implied Volatility",
         page_icon="📈",
         layout="wide",
     )

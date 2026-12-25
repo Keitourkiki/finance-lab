@@ -334,7 +334,7 @@ def configure_matplotlib(lang):
 # ---------------------------------------------------------------------------
 TEXT = {
     "en": {
-        "title": "Lab 3: Bond Pricing & Yield Lab",
+        "title": "#04 · Bond Pricing & Yield",
         "subtitle": (
             "Interactive fixed-income learning lab: compute bond prices from yield, invert "
             "yield from price via bisection, visualize Duration & Convexity against exact "
@@ -511,7 +511,7 @@ TEXT = {
         },
     },
     "zh": {
-        "title": "实验 3：债券定价与收益率实验室",
+        "title": "#04 · 债券定价与到期收益率",
         "subtitle": (
             "交互式固定收益学习实验：由到期收益率计算债券价格、用二分法由市场价格反推到期收益率、"
             "对比久期/凸性近似与利率冲击下的精确重定价、绘制分段线性插值收益率曲线，并对每项结果进行多维数值校验。"

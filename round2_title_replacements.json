@@ -1,0 +1,943 @@
+{
+  "schema_version": 1,
+  "round": 2,
+  "title_format": {
+    "en": "#NN · <Canonical English Title>",
+    "zh": "#NN · <Canonical Chinese Title>",
+    "bilingual": "#NN · <Canonical English Title> / <Canonical Chinese Title>"
+  },
+  "status_legend": {
+    "confirmed": "Exact legacy string verified against the repository; safe for direct mechanical replacement.",
+    "unverified": "Exact legacy string not yet verified against the repository."
+  },
+  "summary": {
+    "total_pages": 40,
+    "confirmed_en": 40,
+    "confirmed_zh": 40,
+    "unverified_en": 0,
+    "unverified_zh": 0
+  },
+  "labs": [
+    {
+      "number": 1,
+      "badge": "#01",
+      "filename": "1_Monte_Carlo_Pricing.py",
+      "rel_path": "pages/1_Monte_Carlo_Pricing.py",
+      "title_source_file": "mc_lab/i18n.py",
+      "category": "derivatives",
+      "canonical_en": "Monte Carlo Pricing",
+      "canonical_zh": "蒙特卡洛期权定价",
+      "new_bilingual": "#01 · Monte Carlo Pricing / 蒙特卡洛期权定价",
+      "en": {
+        "old": "Monte Carlo Lab",
+        "new": "#01 · Monte Carlo Pricing",
+        "status": "confirmed",
+        "expected_pattern": "Monte Carlo Lab"
+      },
+      "zh": {
+        "old": "Monte Carlo Lab · 蒙特卡洛期权实验室",
+        "new": "#01 · 蒙特卡洛期权定价",
+        "status": "confirmed",
+        "expected_pattern": "Monte Carlo Lab · 蒙特卡洛期权实验室"
+      },
+      "note": "Title strings live in mc_lab/i18n.py and are rendered with a dice emoji prefix in pages/1_Monte_Carlo_Pricing.py."
+    },
+    {
+      "number": 2,
+      "badge": "#02",
+      "filename": "2_Greeks_Sensitivity.py",
+      "rel_path": "pages/2_Greeks_Sensitivity.py",
+      "title_source_file": "pages/2_Greeks_Sensitivity.py",
+      "category": "derivatives",
+      "canonical_en": "Greeks Sensitivity",
+      "canonical_zh": "希腊字母敏感度分析",
+      "new_bilingual": "#02 · Greeks Sensitivity / 希腊字母敏感度分析",
+      "en": {
+        "old": "Lab 1: Greeks Sensitivity Lab",
+        "new": "#02 · Greeks Sensitivity",
+        "status": "confirmed",
+        "expected_pattern": "Lab 1: Greeks Sensitivity Lab"
+      },
+      "zh": {
+        "old": "实验 1：期权希腊字母敏感度实验室",
+        "new": "#02 · 希腊字母敏感度分析",
+        "status": "confirmed",
+        "expected_pattern": "实验 1：期权希腊字母敏感度实验室"
+      }
+    },
+    {
+      "number": 3,
+      "badge": "#03",
+      "filename": "3_Portfolio_Risk.py",
+      "rel_path": "pages/3_Portfolio_Risk.py",
+      "title_source_file": "pages/3_Portfolio_Risk.py",
+      "category": "risk_credit",
+      "canonical_en": "Portfolio Risk",
+      "canonical_zh": "投资组合风险与 VaR",
+      "new_bilingual": "#03 · Portfolio Risk / 投资组合风险与 VaR",
+      "en": {
+        "old": "Lab 2: Portfolio Risk Lab",
+        "new": "#03 · Portfolio Risk",
+        "status": "confirmed",
+        "expected_pattern": "Lab 2: Portfolio Risk Lab"
+      },
+      "zh": {
+        "old": "实验 2：投资组合风险实验室",
+        "new": "#03 · 投资组合风险与 VaR",
+        "status": "confirmed",
+        "expected_pattern": "实验 2：投资组合风险实验室"
+      }
+    },
+    {
+      "number": 4,
+      "badge": "#04",
+      "filename": "4_Bond_Pricing_Yield.py",
+      "rel_path": "pages/4_Bond_Pricing_Yield.py",
+      "title_source_file": "pages/4_Bond_Pricing_Yield.py",
+      "category": "fixed_income",
+      "canonical_en": "Bond Pricing & Yield",
+      "canonical_zh": "债券定价与到期收益率",
+      "new_bilingual": "#04 · Bond Pricing & Yield / 债券定价与到期收益率",
+      "en": {
+        "old": "Lab 3: Bond Pricing & Yield Lab",
+        "new": "#04 · Bond Pricing & Yield",
+        "status": "confirmed",
+        "expected_pattern": "Lab 3: Bond Pricing & Yield Lab"
+      },
+      "zh": {
+        "old": "实验 3：债券定价与收益率实验室",
+        "new": "#04 · 债券定价与到期收益率",
+        "status": "confirmed",
+        "expected_pattern": "实验 3：债券定价与收益率实验室"
+      }
+    },
+    {
+      "number": 5,
+      "badge": "#05",
+      "filename": "5_Implied_Volatility.py",
+      "rel_path": "pages/5_Implied_Volatility.py",
+      "title_source_file": "pages/5_Implied_Volatility.py",
+      "category": "derivatives",
+      "canonical_en": "Implied Volatility",
+      "canonical_zh": "隐含波动率与微笑",
+      "new_bilingual": "#05 · Implied Volatility / 隐含波动率与微笑",
+      "en": {
+        "old": "Lab A — Implied Volatility Lab",
+        "new": "#05 · Implied Volatility",
+        "status": "confirmed",
+        "expected_pattern": "Lab A — Implied Volatility Lab"
+      },
+      "zh": {
+        "old": "实验 A — 隐含波动率实验室（Implied Volatility Lab）",
+        "new": "#05 · 隐含波动率与微笑",
+        "status": "confirmed",
+        "expected_pattern": "实验 A — 隐含波动率实验室（Implied Volatility Lab）"
+      }
+    },
+    {
+      "number": 6,
+      "badge": "#06",
+      "filename": "6_Binomial_Tree.py",
+      "rel_path": "pages/6_Binomial_Tree.py",
+      "title_source_file": "pages/6_Binomial_Tree.py",
+      "category": "derivatives",
+      "canonical_en": "Binomial Tree",
+      "canonical_zh": "二叉树期权定价",
+      "new_bilingual": "#06 · Binomial Tree / 二叉树期权定价",
+      "en": {
+        "old": "Lab B — Binomial Tree Pricing Lab",
+        "new": "#06 · Binomial Tree",
+        "status": "confirmed",
+        "expected_pattern": "Lab B — Binomial Tree Pricing Lab"
+      },
+      "zh": {
+        "old": "实验 B — 二叉树期权定价实验室（Binomial Tree Pricing Lab）",
+        "new": "#06 · 二叉树期权定价",
+        "status": "confirmed",
+        "expected_pattern": "实验 B — 二叉树期权定价实验室（Binomial Tree Pricing Lab）"
+      }
+    },
+    {
+      "number": 7,
+      "badge": "#07",
+      "filename": "7_Yield_Curve_Fitting.py",
+      "rel_path": "pages/7_Yield_Curve_Fitting.py",
+      "title_source_file": "pages/7_Yield_Curve_Fitting.py",
+      "category": "fixed_income",
+      "canonical_en": "Yield Curve Fitting",
+      "canonical_zh": "收益率曲线拟合",
+      "new_bilingual": "#07 · Yield Curve Fitting / 收益率曲线拟合",
+      "en": {
+        "old": "Lab C — Yield Curve Fitting Lab",
+        "new": "#07 · Yield Curve Fitting",
+        "status": "confirmed",
+        "expected_pattern": "Lab C — Yield Curve Fitting Lab"
+      },
+      "zh": {
+        "old": "实验 C — 收益率曲线拟合实验室（Yield Curve Fitting Lab）",
+        "new": "#07 · 收益率曲线拟合",
+        "status": "confirmed",
+        "expected_pattern": "实验 C — 收益率曲线拟合实验室（Yield Curve Fitting Lab）"
+      }
+    },
+    {
+      "number": 8,
+      "badge": "#08",
+      "filename": "8_Option_Strategies.py",
+      "rel_path": "pages/8_Option_Strategies.py",
+      "title_source_file": "pages/8_Option_Strategies.py",
+      "category": "derivatives",
+      "canonical_en": "Option Strategies",
+      "canonical_zh": "多腿期权策略",
+      "new_bilingual": "#08 · Option Strategies / 多腿期权策略",
+      "en": {
+        "old": "Lab D — Option Strategies Payoff Lab",
+        "new": "#08 · Option Strategies",
+        "status": "confirmed",
+        "expected_pattern": "Lab D — Option Strategies Payoff Lab"
+      },
+      "zh": {
+        "old": "实验 D — 期权组合策略收益实验室（Option Strategies Payoff Lab）",
+        "new": "#08 · 多腿期权策略",
+        "status": "confirmed",
+        "expected_pattern": "实验 D — 期权组合策略收益实验室（Option Strategies Payoff Lab）"
+      }
+    },
+    {
+      "number": 9,
+      "badge": "#09",
+      "filename": "9_Efficient_Frontier.py",
+      "rel_path": "pages/9_Efficient_Frontier.py",
+      "title_source_file": "pages/9_Efficient_Frontier.py",
+      "category": "portfolio",
+      "canonical_en": "Efficient Frontier",
+      "canonical_zh": "马科维茨有效前沿",
+      "new_bilingual": "#09 · Efficient Frontier / 马科维茨有效前沿",
+      "en": {
+        "old": "Lab E — Efficient Frontier Lab",
+        "new": "#09 · Efficient Frontier",
+        "status": "confirmed",
+        "expected_pattern": "Lab E — Efficient Frontier Lab"
+      },
+      "zh": {
+        "old": "实验 E — 有效前沿实验室（Efficient Frontier Lab）",
+        "new": "#09 · 马科维茨有效前沿",
+        "status": "confirmed",
+        "expected_pattern": "实验 E — 有效前沿实验室（Efficient Frontier Lab）"
+      }
+    },
+    {
+      "number": 10,
+      "badge": "#10",
+      "filename": "10_Finite_Difference_PDE.py",
+      "rel_path": "pages/10_Finite_Difference_PDE.py",
+      "title_source_file": "pages/10_Finite_Difference_PDE.py",
+      "category": "derivatives",
+      "canonical_en": "Finite Difference PDE",
+      "canonical_zh": "有限差分 PDE 定价",
+      "new_bilingual": "#10 · Finite Difference PDE / 有限差分 PDE 定价",
+      "en": {
+        "old": "Lab F — Finite Difference PDE Lab",
+        "new": "#10 · Finite Difference PDE",
+        "status": "confirmed",
+        "expected_pattern": "Lab F — Finite Difference PDE Lab"
+      },
+      "zh": {
+        "old": "实验 F — 有限差分 PDE 期权定价实验室（Finite Difference PDE Lab）",
+        "new": "#10 · 有限差分 PDE 定价",
+        "status": "confirmed",
+        "expected_pattern": "实验 F — 有限差分 PDE 期权定价实验室（Finite Difference PDE Lab）"
+      }
+    },
+    {
+      "number": 11,
+      "badge": "#11",
+      "filename": "11_Exotic_Options.py",
+      "rel_path": "pages/11_Exotic_Options.py",
+      "title_source_file": "pages/11_Exotic_Options.py",
+      "category": "derivatives",
+      "canonical_en": "Exotic Options",
+      "canonical_zh": "奇异期权（亚式与障碍）",
+      "new_bilingual": "#11 · Exotic Options / 奇异期权（亚式与障碍）",
+      "en": {
+        "old": "Lab G — Exotic Options Lab",
+        "new": "#11 · Exotic Options",
+        "status": "confirmed",
+        "expected_pattern": "Lab G — Exotic Options Lab"
+      },
+      "zh": {
+        "old": "实验 G — 奇异期权实验室（Exotic Options Lab）",
+        "new": "#11 · 奇异期权（亚式与障碍）",
+        "status": "confirmed",
+        "expected_pattern": "实验 G — 奇异期权实验室（Exotic Options Lab）"
+      }
+    },
+    {
+      "number": 12,
+      "badge": "#12",
+      "filename": "12_Interest_Rate_Swaps.py",
+      "rel_path": "pages/12_Interest_Rate_Swaps.py",
+      "title_source_file": "pages/12_Interest_Rate_Swaps.py",
+      "category": "fixed_income",
+      "canonical_en": "Interest Rate Swaps",
+      "canonical_zh": "利率互换定价",
+      "new_bilingual": "#12 · Interest Rate Swaps / 利率互换定价",
+      "en": {
+        "old": "Lab H — Interest Rate Swaps Lab",
+        "new": "#12 · Interest Rate Swaps",
+        "status": "confirmed",
+        "expected_pattern": "Lab H — Interest Rate Swaps Lab"
+      },
+      "zh": {
+        "old": "实验 H — 利率互换实验室（Interest Rate Swaps Lab）",
+        "new": "#12 · 利率互换定价",
+        "status": "confirmed",
+        "expected_pattern": "实验 H — 利率互换实验室（Interest Rate Swaps Lab）"
+      }
+    },
+    {
+      "number": 13,
+      "badge": "#13",
+      "filename": "13_Merton_Credit_Risk.py",
+      "rel_path": "pages/13_Merton_Credit_Risk.py",
+      "title_source_file": "pages/13_Merton_Credit_Risk.py",
+      "category": "risk_credit",
+      "canonical_en": "Merton Credit Risk",
+      "canonical_zh": "默顿结构化信用风险",
+      "new_bilingual": "#13 · Merton Credit Risk / 默顿结构化信用风险",
+      "en": {
+        "old": "Lab I — Merton Credit Risk Lab",
+        "new": "#13 · Merton Credit Risk",
+        "status": "confirmed",
+        "expected_pattern": "Lab I — Merton Credit Risk Lab"
+      },
+      "zh": {
+        "old": "实验 I — Merton 信用风险实验室（Merton Credit Risk Lab）",
+        "new": "#13 · 默顿结构化信用风险",
+        "status": "confirmed",
+        "expected_pattern": "实验 I — Merton 信用风险实验室（Merton Credit Risk Lab）"
+      }
+    },
+    {
+      "number": 14,
+      "badge": "#14",
+      "filename": "14_Heston_Stochastic_Vol.py",
+      "rel_path": "pages/14_Heston_Stochastic_Vol.py",
+      "title_source_file": "pages/14_Heston_Stochastic_Vol.py",
+      "category": "derivatives",
+      "canonical_en": "Heston Stochastic Volatility",
+      "canonical_zh": "Heston 随机波动率模型",
+      "new_bilingual": "#14 · Heston Stochastic Volatility / Heston 随机波动率模型",
+      "en": {
+        "old": "Lab J — Heston Stochastic Volatility Lab",
+        "new": "#14 · Heston Stochastic Volatility",
+        "status": "confirmed",
+        "expected_pattern": "Lab J — Heston Stochastic Volatility Lab"
+      },
+      "zh": {
+        "old": "实验 J — Heston 随机波动率实验室（Heston Stochastic Volatility Lab）",
+        "new": "#14 · Heston 随机波动率模型",
+        "status": "confirmed",
+        "expected_pattern": "实验 J — Heston 随机波动率实验室（Heston Stochastic Volatility Lab）"
+      }
+    },
+    {
+      "number": 15,
+      "badge": "#15",
+      "filename": "15_Black_Litterman.py",
+      "rel_path": "pages/15_Black_Litterman.py",
+      "title_source_file": "pages/15_Black_Litterman.py",
+      "category": "portfolio",
+      "canonical_en": "Black-Litterman",
+      "canonical_zh": "Black-Litterman 资产配置",
+      "new_bilingual": "#15 · Black-Litterman / Black-Litterman 资产配置",
+      "en": {
+        "old": "Lab K — Black-Litterman Lab",
+        "new": "#15 · Black-Litterman",
+        "status": "confirmed",
+        "expected_pattern": "Lab K — Black-Litterman Lab"
+      },
+      "zh": {
+        "old": "实验 K — Black-Litterman 资产配置实验室（Black-Litterman Lab）",
+        "new": "#15 · Black-Litterman 资产配置",
+        "status": "confirmed",
+        "expected_pattern": "实验 K — Black-Litterman 资产配置实验室（Black-Litterman Lab）"
+      }
+    },
+    {
+      "number": 16,
+      "badge": "#16",
+      "filename": "16_Longstaff_Schwartz.py",
+      "rel_path": "pages/16_Longstaff_Schwartz.py",
+      "title_source_file": "pages/16_Longstaff_Schwartz.py",
+      "category": "derivatives",
+      "canonical_en": "Longstaff-Schwartz",
+      "canonical_zh": "Longstaff-Schwartz 美式期权",
+      "new_bilingual": "#16 · Longstaff-Schwartz / Longstaff-Schwartz 美式期权",
+      "en": {
+        "old": "Lab L — Longstaff-Schwartz American Options Lab",
+        "new": "#16 · Longstaff-Schwartz",
+        "status": "confirmed",
+        "expected_pattern": "Lab L — Longstaff-Schwartz American Options Lab"
+      },
+      "zh": {
+        "old": "实验 L — Longstaff-Schwartz 美式期权实验室（LSM American Options Lab）",
+        "new": "#16 · Longstaff-Schwartz 美式期权",
+        "status": "confirmed",
+        "expected_pattern": "实验 L — Longstaff-Schwartz 美式期权实验室（LSM American Options Lab）"
+      }
+    },
+    {
+      "number": 17,
+      "badge": "#17",
+      "filename": "17_Short_Rate_Models.py",
+      "rel_path": "pages/17_Short_Rate_Models.py",
+      "title_source_file": "pages/17_Short_Rate_Models.py",
+      "category": "fixed_income",
+      "canonical_en": "Short-Rate Models",
+      "canonical_zh": "短期利率模型（Vasicek & CIR）",
+      "new_bilingual": "#17 · Short-Rate Models / 短期利率模型（Vasicek & CIR）",
+      "en": {
+        "old": "Lab M — Short-Rate Models Lab",
+        "new": "#17 · Short-Rate Models",
+        "status": "confirmed",
+        "expected_pattern": "Lab M — Short-Rate Models Lab"
+      },
+      "zh": {
+        "old": "实验 M — 短期利率模型实验室（Short-Rate Models Lab）",
+        "new": "#17 · 短期利率模型（Vasicek & CIR）",
+        "status": "confirmed",
+        "expected_pattern": "实验 M — 短期利率模型实验室（Short-Rate Models Lab）"
+      }
+    },
+    {
+      "number": 18,
+      "badge": "#18",
+      "filename": "18_GARCH_Volatility.py",
+      "rel_path": "pages/18_GARCH_Volatility.py",
+      "title_source_file": "pages/18_GARCH_Volatility.py",
+      "category": "risk_credit",
+      "canonical_en": "GARCH Volatility",
+      "canonical_zh": "GARCH(1,1) 波动率建模",
+      "new_bilingual": "#18 · GARCH Volatility / GARCH(1,1) 波动率建模",
+      "en": {
+        "old": "Lab N — GARCH Volatility Lab",
+        "new": "#18 · GARCH Volatility",
+        "status": "confirmed",
+        "expected_pattern": "Lab N — GARCH Volatility Lab"
+      },
+      "zh": {
+        "old": "实验 N — GARCH 波动率建模实验室（GARCH Volatility Lab）",
+        "new": "#18 · GARCH(1,1) 波动率建模",
+        "status": "confirmed",
+        "expected_pattern": "实验 N — GARCH 波动率建模实验室（GARCH Volatility Lab）"
+      }
+    },
+    {
+      "number": 19,
+      "badge": "#19",
+      "filename": "19_Risk_Neutral_Density.py",
+      "rel_path": "pages/19_Risk_Neutral_Density.py",
+      "title_source_file": "pages/19_Risk_Neutral_Density.py",
+      "category": "derivatives",
+      "canonical_en": "Risk-Neutral Density",
+      "canonical_zh": "风险中性密度提取",
+      "new_bilingual": "#19 · Risk-Neutral Density / 风险中性密度提取",
+      "en": {
+        "old": "Lab O — Risk-Neutral Density Lab",
+        "new": "#19 · Risk-Neutral Density",
+        "status": "confirmed",
+        "expected_pattern": "Lab O — Risk-Neutral Density Lab"
+      },
+      "zh": {
+        "old": "实验 O — 风险中性概率密度实验室（Risk-Neutral Density Lab）",
+        "new": "#19 · 风险中性密度提取",
+        "status": "confirmed",
+        "expected_pattern": "实验 O — 风险中性概率密度实验室（Risk-Neutral Density Lab）"
+      }
+    },
+    {
+      "number": 20,
+      "badge": "#20",
+      "filename": "20_Merton_Jump_Diffusion.py",
+      "rel_path": "pages/20_Merton_Jump_Diffusion.py",
+      "title_source_file": "pages/20_Merton_Jump_Diffusion.py",
+      "category": "derivatives",
+      "canonical_en": "Merton Jump-Diffusion",
+      "canonical_zh": "默顿跳跃扩散模型",
+      "new_bilingual": "#20 · Merton Jump-Diffusion / 默顿跳跃扩散模型",
+      "en": {
+        "old": "Lab P — Merton Jump-Diffusion Lab",
+        "new": "#20 · Merton Jump-Diffusion",
+        "status": "confirmed",
+        "expected_pattern": "Lab P — Merton Jump-Diffusion Lab"
+      },
+      "zh": {
+        "old": "实验 P — Merton 跳跃扩散期权定价实验室（Merton Jump-Diffusion Lab）",
+        "new": "#20 · 默顿跳跃扩散模型",
+        "status": "confirmed",
+        "expected_pattern": "实验 P — Merton 跳跃扩散期权定价实验室（Merton Jump-Diffusion Lab）"
+      }
+    },
+    {
+      "number": 21,
+      "badge": "#21",
+      "filename": "21_Gaussian_Copula_CDO.py",
+      "rel_path": "pages/21_Gaussian_Copula_CDO.py",
+      "title_source_file": "pages/21_Gaussian_Copula_CDO.py",
+      "category": "risk_credit",
+      "canonical_en": "Gaussian Copula CDO",
+      "canonical_zh": "高斯 Copula 与 CDO 定价",
+      "new_bilingual": "#21 · Gaussian Copula CDO / 高斯 Copula 与 CDO 定价",
+      "en": {
+        "old": "Lab Q — Gaussian Copula CDO Tranche Lab",
+        "new": "#21 · Gaussian Copula CDO",
+        "status": "confirmed",
+        "expected_pattern": "Lab Q — Gaussian Copula CDO Tranche Lab"
+      },
+      "zh": {
+        "old": "实验 Q — 高斯 Copula CDO 分层定价实验室（Gaussian Copula CDO Lab）",
+        "new": "#21 · 高斯 Copula 与 CDO 定价",
+        "status": "confirmed",
+        "expected_pattern": "实验 Q — 高斯 Copula CDO 分层定价实验室（Gaussian Copula CDO Lab）"
+      }
+    },
+    {
+      "number": 22,
+      "badge": "#22",
+      "filename": "22_Variance_Swaps.py",
+      "rel_path": "pages/22_Variance_Swaps.py",
+      "title_source_file": "pages/22_Variance_Swaps.py",
+      "category": "derivatives",
+      "canonical_en": "Variance Swaps",
+      "canonical_zh": "方差互换与波动率凸性",
+      "new_bilingual": "#22 · Variance Swaps / 方差互换与波动率凸性",
+      "en": {
+        "old": "Variance Swap Lab",
+        "new": "#22 · Variance Swaps",
+        "status": "confirmed",
+        "expected_pattern": "Variance Swap Lab"
+      },
+      "zh": {
+        "old": "方差互换实验室 (Variance Swap Lab)",
+        "new": "#22 · 方差互换与波动率凸性",
+        "status": "confirmed",
+        "expected_pattern": "方差互换实验室 (Variance Swap Lab)"
+      }
+    },
+    {
+      "number": 23,
+      "badge": "#23",
+      "filename": "23_SABR_Model.py",
+      "rel_path": "pages/23_SABR_Model.py",
+      "title_source_file": "pages/23_SABR_Model.py",
+      "category": "derivatives",
+      "canonical_en": "SABR Model",
+      "canonical_zh": "SABR 波动率模型",
+      "new_bilingual": "#23 · SABR Model / SABR 波动率模型",
+      "en": {
+        "old": "Lab S — SABR Model Lab",
+        "new": "#23 · SABR Model",
+        "status": "confirmed",
+        "expected_pattern": "Lab S — SABR Model Lab"
+      },
+      "zh": {
+        "old": "Lab S — SABR 模型实验室",
+        "new": "#23 · SABR 波动率模型",
+        "status": "confirmed",
+        "expected_pattern": "Lab S — SABR 模型实验室"
+      }
+    },
+    {
+      "number": 24,
+      "badge": "#24",
+      "filename": "24_Kelly_Criterion.py",
+      "rel_path": "pages/24_Kelly_Criterion.py",
+      "title_source_file": "pages/24_Kelly_Criterion.py",
+      "category": "portfolio",
+      "canonical_en": "Kelly Criterion",
+      "canonical_zh": "凯利准则与资金管理",
+      "new_bilingual": "#24 · Kelly Criterion / 凯利准则与资金管理",
+      "en": {
+        "old": "Lab T — Kelly Criterion Lab",
+        "new": "#24 · Kelly Criterion",
+        "status": "confirmed",
+        "expected_pattern": "Lab T — Kelly Criterion Lab"
+      },
+      "zh": {
+        "old": "Lab T — 凯利准则实验室 (Kelly Criterion Lab)",
+        "new": "#24 · 凯利准则与资金管理",
+        "status": "confirmed",
+        "expected_pattern": "Lab T — 凯利准则实验室 (Kelly Criterion Lab)"
+      }
+    },
+    {
+      "number": 25,
+      "badge": "#25",
+      "filename": "25_Pairs_Trading.py",
+      "rel_path": "pages/25_Pairs_Trading.py",
+      "title_source_file": "pages/25_Pairs_Trading.py",
+      "category": "quant_markets",
+      "canonical_en": "Pairs Trading",
+      "canonical_zh": "协整配对交易",
+      "new_bilingual": "#25 · Pairs Trading / 协整配对交易",
+      "en": {
+        "old": "Lab U — Pairs Trading Lab",
+        "new": "#25 · Pairs Trading",
+        "status": "confirmed",
+        "expected_pattern": "Lab U — Pairs Trading Lab"
+      },
+      "zh": {
+        "old": "Lab U — 配对交易实验室 (Pairs Trading Lab)",
+        "new": "#25 · 协整配对交易",
+        "status": "confirmed",
+        "expected_pattern": "Lab U — 配对交易实验室 (Pairs Trading Lab)"
+      }
+    },
+    {
+      "number": 26,
+      "badge": "#26",
+      "filename": "26_Real_Options.py",
+      "rel_path": "pages/26_Real_Options.py",
+      "title_source_file": "pages/26_Real_Options.py",
+      "category": "corporate_valuation",
+      "canonical_en": "Real Options",
+      "canonical_zh": "实物期权与投资决策",
+      "new_bilingual": "#26 · Real Options / 实物期权与投资决策",
+      "en": {
+        "old": "Lab V — Real Options Lab",
+        "new": "#26 · Real Options",
+        "status": "confirmed",
+        "expected_pattern": "Lab V — Real Options Lab"
+      },
+      "zh": {
+        "old": "Lab V — 实物期权实验室 (Real Options Lab)",
+        "new": "#26 · 实物期权与投资决策",
+        "status": "confirmed",
+        "expected_pattern": "Lab V — 实物期权实验室 (Real Options Lab)"
+      }
+    },
+    {
+      "number": 27,
+      "badge": "#27",
+      "filename": "27_Futures_Hedging.py",
+      "rel_path": "pages/27_Futures_Hedging.py",
+      "title_source_file": "pages/27_Futures_Hedging.py",
+      "category": "quant_markets",
+      "canonical_en": "Futures Hedging",
+      "canonical_zh": "期货套期保值",
+      "new_bilingual": "#27 · Futures Hedging / 期货套期保值",
+      "en": {
+        "old": "Lab W — Futures Hedging Lab",
+        "new": "#27 · Futures Hedging",
+        "status": "confirmed",
+        "expected_pattern": "Lab W — Futures Hedging Lab"
+      },
+      "zh": {
+        "old": "Lab W — 期货对冲实验室 (Futures Hedging Lab)",
+        "new": "#27 · 期货套期保值",
+        "status": "confirmed",
+        "expected_pattern": "Lab W — 期货对冲实验室 (Futures Hedging Lab)"
+      }
+    },
+    {
+      "number": 28,
+      "badge": "#28",
+      "filename": "28_Portfolio_Insurance.py",
+      "rel_path": "pages/28_Portfolio_Insurance.py",
+      "title_source_file": "pages/28_Portfolio_Insurance.py",
+      "category": "portfolio",
+      "canonical_en": "Portfolio Insurance",
+      "canonical_zh": "投资组合保险（CPPI）",
+      "new_bilingual": "#28 · Portfolio Insurance / 投资组合保险（CPPI）",
+      "en": {
+        "old": "Lab X — Portfolio Insurance Lab",
+        "new": "#28 · Portfolio Insurance",
+        "status": "confirmed",
+        "expected_pattern": "Lab X — Portfolio Insurance Lab"
+      },
+      "zh": {
+        "old": "Lab X — 投资组合保险实验室 (Portfolio Insurance Lab)",
+        "new": "#28 · 投资组合保险（CPPI）",
+        "status": "confirmed",
+        "expected_pattern": "Lab X — 投资组合保险实验室 (Portfolio Insurance Lab)"
+      }
+    },
+    {
+      "number": 29,
+      "badge": "#29",
+      "filename": "29_Convertible_Bonds.py",
+      "rel_path": "pages/29_Convertible_Bonds.py",
+      "title_source_file": "pages/29_Convertible_Bonds.py",
+      "category": "corporate_valuation",
+      "canonical_en": "Convertible Bonds",
+      "canonical_zh": "可转换债券定价",
+      "new_bilingual": "#29 · Convertible Bonds / 可转换债券定价",
+      "en": {
+        "old": "Lab Y — Convertible Bonds Lab",
+        "new": "#29 · Convertible Bonds",
+        "status": "confirmed",
+        "expected_pattern": "Lab Y — Convertible Bonds Lab"
+      },
+      "zh": {
+        "old": "Lab Y — 可转换债券实验室 (Convertible Bonds Lab)",
+        "new": "#29 · 可转换债券定价",
+        "status": "confirmed",
+        "expected_pattern": "Lab Y — 可转换债券实验室 (Convertible Bonds Lab)"
+      }
+    },
+    {
+      "number": 30,
+      "badge": "#30",
+      "filename": "30_CDS_Hazard_Rate.py",
+      "rel_path": "pages/30_CDS_Hazard_Rate.py",
+      "title_source_file": "pages/30_CDS_Hazard_Rate.py",
+      "category": "risk_credit",
+      "canonical_en": "CDS Hazard Rate",
+      "canonical_zh": "CDS 违约强度与曲线拔靴",
+      "new_bilingual": "#30 · CDS Hazard Rate / CDS 违约强度与曲线拔靴",
+      "en": {
+        "old": "Lab Z — CDS Hazard Rate Lab",
+        "new": "#30 · CDS Hazard Rate",
+        "status": "confirmed",
+        "expected_pattern": "Lab Z — CDS Hazard Rate Lab"
+      },
+      "zh": {
+        "old": "Lab Z — CDS 违约强度实验室 (CDS Hazard Rate Lab)",
+        "new": "#30 · CDS 违约强度与曲线拔靴",
+        "status": "confirmed",
+        "expected_pattern": "Lab Z — CDS 违约强度实验室 (CDS Hazard Rate Lab)"
+      }
+    },
+    {
+      "number": 31,
+      "badge": "#31",
+      "filename": "31_Interest_Rate_Caps.py",
+      "rel_path": "pages/31_Interest_Rate_Caps.py",
+      "title_source_file": "pages/31_Interest_Rate_Caps.py",
+      "category": "fixed_income",
+      "canonical_en": "Interest Rate Caps & Floors",
+      "canonical_zh": "利率上限与下限期权",
+      "new_bilingual": "#31 · Interest Rate Caps & Floors / 利率上限与下限期权",
+      "en": {
+        "old": "Lab AA — Interest Rate Caps & Floors Lab",
+        "new": "#31 · Interest Rate Caps & Floors",
+        "status": "confirmed",
+        "expected_pattern": "Lab AA — Interest Rate Caps & Floors Lab"
+      },
+      "zh": {
+        "old": "Lab AA — 利率上限与下限实验室 (Caps & Floors Lab)",
+        "new": "#31 · 利率上限与下限期权",
+        "status": "confirmed",
+        "expected_pattern": "Lab AA — 利率上限与下限实验室 (Caps & Floors Lab)"
+      }
+    },
+    {
+      "number": 32,
+      "badge": "#32",
+      "filename": "32_Factor_Attribution.py",
+      "rel_path": "pages/32_Factor_Attribution.py",
+      "title_source_file": "pages/32_Factor_Attribution.py",
+      "category": "portfolio",
+      "canonical_en": "Factor Attribution",
+      "canonical_zh": "多因子归因分析",
+      "new_bilingual": "#32 · Factor Attribution / 多因子归因分析",
+      "en": {
+        "old": "Lab AB — Factor Attribution Lab",
+        "new": "#32 · Factor Attribution",
+        "status": "confirmed",
+        "expected_pattern": "Lab AB — Factor Attribution Lab"
+      },
+      "zh": {
+        "old": "Lab AB — 因子归因实验室",
+        "new": "#32 · 多因子归因分析",
+        "status": "confirmed",
+        "expected_pattern": "Lab AB — 因子归因实验室"
+      }
+    },
+    {
+      "number": 33,
+      "badge": "#33",
+      "filename": "33_Regime_Switching.py",
+      "rel_path": "pages/33_Regime_Switching.py",
+      "title_source_file": "pages/33_Regime_Switching.py",
+      "category": "quant_markets",
+      "canonical_en": "Regime Switching",
+      "canonical_zh": "马尔可夫区制转换",
+      "new_bilingual": "#33 · Regime Switching / 马尔可夫区制转换",
+      "en": {
+        "old": "Lab AC — Regime-Switching Lab",
+        "new": "#33 · Regime Switching",
+        "status": "confirmed",
+        "expected_pattern": "Lab AC — Regime-Switching Lab"
+      },
+      "zh": {
+        "old": "Lab AC — 状态切换（Regime-Switching）实验室",
+        "new": "#33 · 马尔可夫区制转换",
+        "status": "confirmed",
+        "expected_pattern": "Lab AC — 状态切换（Regime-Switching）实验室"
+      }
+    },
+    {
+      "number": 34,
+      "badge": "#34",
+      "filename": "34_Extreme_Value_Theory.py",
+      "rel_path": "pages/34_Extreme_Value_Theory.py",
+      "title_source_file": "pages/34_Extreme_Value_Theory.py",
+      "category": "risk_credit",
+      "canonical_en": "Extreme Value Theory",
+      "canonical_zh": "极值理论与尾部风险",
+      "new_bilingual": "#34 · Extreme Value Theory / 极值理论与尾部风险",
+      "en": {
+        "old": "Lab AD — Extreme Value Theory Lab",
+        "new": "#34 · Extreme Value Theory",
+        "status": "confirmed",
+        "expected_pattern": "Lab AD — Extreme Value Theory Lab"
+      },
+      "zh": {
+        "old": "Lab AD — 极值理论（EVT）实验室",
+        "new": "#34 · 极值理论与尾部风险",
+        "status": "confirmed",
+        "expected_pattern": "Lab AD — 极值理论（EVT）实验室"
+      }
+    },
+    {
+      "number": 35,
+      "badge": "#35",
+      "filename": "35_VaR_Backtesting.py",
+      "rel_path": "pages/35_VaR_Backtesting.py",
+      "title_source_file": "pages/35_VaR_Backtesting.py",
+      "category": "risk_credit",
+      "canonical_en": "VaR Backtesting",
+      "canonical_zh": "VaR 回测与巴塞尔检验",
+      "new_bilingual": "#35 · VaR Backtesting / VaR 回测与巴塞尔检验",
+      "en": {
+        "old": "Lab AE — VaR Backtesting Lab",
+        "new": "#35 · VaR Backtesting",
+        "status": "confirmed",
+        "expected_pattern": "Lab AE — VaR Backtesting Lab"
+      },
+      "zh": {
+        "old": "Lab AE — VaR 回测实验室",
+        "new": "#35 · VaR 回测与巴塞尔检验",
+        "status": "confirmed",
+        "expected_pattern": "Lab AE — VaR 回测实验室"
+      }
+    },
+    {
+      "number": 36,
+      "badge": "#36",
+      "filename": "36_Optimal_Execution.py",
+      "rel_path": "pages/36_Optimal_Execution.py",
+      "title_source_file": "pages/36_Optimal_Execution.py",
+      "category": "quant_markets",
+      "canonical_en": "Optimal Execution",
+      "canonical_zh": "最优算法执行（Almgren-Chriss）",
+      "new_bilingual": "#36 · Optimal Execution / 最优算法执行（Almgren-Chriss）",
+      "en": {
+        "old": "Lab AF — Optimal Execution Lab (Almgren-Chriss)",
+        "new": "#36 · Optimal Execution",
+        "status": "confirmed",
+        "expected_pattern": "Lab AF — Optimal Execution Lab (Almgren-Chriss)"
+      },
+      "zh": {
+        "old": "Lab AF — 最优执行实验室（Almgren-Chriss 模型）",
+        "new": "#36 · 最优算法执行（Almgren-Chriss）",
+        "status": "confirmed",
+        "expected_pattern": "Lab AF — 最优执行实验室（Almgren-Chriss 模型）"
+      }
+    },
+    {
+      "number": 37,
+      "badge": "#37",
+      "filename": "37_Hull_White.py",
+      "rel_path": "pages/37_Hull_White.py",
+      "title_source_file": "pages/37_Hull_White.py",
+      "category": "fixed_income",
+      "canonical_en": "Hull–White",
+      "canonical_zh": "Hull-White 利率模型",
+      "new_bilingual": "#37 · Hull–White / Hull-White 利率模型",
+      "en": {
+        "old": "Lab AG — Hull-White Short Rate Lab",
+        "new": "#37 · Hull–White",
+        "status": "confirmed",
+        "expected_pattern": "Lab AG — Hull-White Short Rate Lab"
+      },
+      "zh": {
+        "old": "Lab AG — Hull-White 短期利率实验室",
+        "new": "#37 · Hull-White 利率模型",
+        "status": "confirmed",
+        "expected_pattern": "Lab AG — Hull-White 短期利率实验室"
+      }
+    },
+    {
+      "number": 38,
+      "badge": "#38",
+      "filename": "38_PCA_Yield_Curve.py",
+      "rel_path": "pages/38_PCA_Yield_Curve.py",
+      "title_source_file": "pages/38_PCA_Yield_Curve.py",
+      "category": "fixed_income",
+      "canonical_en": "PCA Yield Curve",
+      "canonical_zh": "收益率曲线主成分分析",
+      "new_bilingual": "#38 · PCA Yield Curve / 收益率曲线主成分分析",
+      "en": {
+        "old": "Lab AH — PCA Yield Curve Lab",
+        "new": "#38 · PCA Yield Curve",
+        "status": "confirmed",
+        "expected_pattern": "Lab AH — PCA Yield Curve Lab"
+      },
+      "zh": {
+        "old": "Lab AH — 主成分分析（PCA）收益率曲线实验室",
+        "new": "#38 · 收益率曲线主成分分析",
+        "status": "confirmed",
+        "expected_pattern": "Lab AH — 主成分分析（PCA）收益率曲线实验室"
+      }
+    },
+    {
+      "number": 39,
+      "badge": "#39",
+      "filename": "39_Portfolio_Credit_Risk.py",
+      "rel_path": "pages/39_Portfolio_Credit_Risk.py",
+      "title_source_file": "pages/39_Portfolio_Credit_Risk.py",
+      "category": "risk_credit",
+      "canonical_en": "Portfolio Credit Risk",
+      "canonical_zh": "投资组合信用风险",
+      "new_bilingual": "#39 · Portfolio Credit Risk / 投资组合信用风险",
+      "en": {
+        "old": "Lab AI — Portfolio Credit Risk Lab (CreditMetrics Style)",
+        "new": "#39 · Portfolio Credit Risk",
+        "status": "confirmed",
+        "expected_pattern": "Lab AI — Portfolio Credit Risk Lab (CreditMetrics Style)"
+      },
+      "zh": {
+        "old": "Lab AI — 组合信用风险实验室（CreditMetrics 风格）",
+        "new": "#39 · 投资组合信用风险",
+        "status": "confirmed",
+        "expected_pattern": "Lab AI — 组合信用风险实验室（CreditMetrics 风格）"
+      }
+    },
+    {
+      "number": 40,
+      "badge": "#40",
+      "filename": "40_Merton_Portfolio_Choice.py",
+      "rel_path": "pages/40_Merton_Portfolio_Choice.py",
+      "title_source_file": "pages/40_Merton_Portfolio_Choice.py",
+      "category": "portfolio",
+      "canonical_en": "Merton Portfolio Choice",
+      "canonical_zh": "默顿最优消费与投资组合",
+      "new_bilingual": "#40 · Merton Portfolio Choice / 默顿最优消费与投资组合",
+      "en": {
+        "old": "Lab AJ — Merton Portfolio Choice Lab",
+        "new": "#40 · Merton Portfolio Choice",
+        "status": "confirmed",
+        "expected_pattern": "Lab AJ — Merton Portfolio Choice Lab"
+      },
+      "zh": {
+        "old": "Lab AJ — 默顿组合选择实验室（Merton Portfolio Choice）",
+        "new": "#40 · 默顿最优消费与投资组合",
+        "status": "confirmed",
+        "expected_pattern": "Lab AJ — 默顿组合选择实验室（Merton Portfolio Choice）"
+      }
+    }
+  ]
+}

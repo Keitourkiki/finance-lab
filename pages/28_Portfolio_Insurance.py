@@ -1,4 +1,4 @@
-"""Lab X — Portfolio Insurance Lab: Standalone Bilingual Streamlit Application.
+"""#28 · Portfolio Insurance: Standalone Bilingual Streamlit Application.
 
 Dependencies: Python standard library (math, typing), streamlit, numpy, matplotlib.
 No SciPy, no pandas.
@@ -21,7 +21,7 @@ import streamlit as st
 
 TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "en": {
-        "app_title": "Lab X — Portfolio Insurance Lab",
+        "app_title": "#28 · Portfolio Insurance",
         "app_subtitle": (
             "Protective Put (OBPI) vs Constant Proportion Portfolio Insurance (CPPI) over "
             "seed-fixed GBM paths (seed 42), floor protection and gap risk under sudden jumps, "
@@ -246,7 +246,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         ),
     },
     "zh": {
-        "app_title": "Lab X — 投资组合保险实验室 (Portfolio Insurance Lab)",
+        "app_title": "#28 · 投资组合保险（CPPI）",
         "app_subtitle": (
             "在固定种子 (42) 几何布朗运动路径上对比保护性看跌期权 (OBPI) 与固定比例组合保险 (CPPI)，"
             "分析跳跃行情下的底线保护与跳空缺口风险、不同波动率下的保险成本及数值基准验证。"
@@ -903,7 +903,7 @@ def markdown_table(headers: List[str], rows: List[List[str]]) -> str:
 # =============================================================================
 
 def main() -> None:
-    st.set_page_config(page_title="Lab X — Portfolio Insurance Lab", layout="wide")
+    st.set_page_config(page_title="#28 · Portfolio Insurance", layout="wide")
 
     # Language toggle
     lang_choice = st.sidebar.radio(

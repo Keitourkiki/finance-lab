@@ -346,8 +346,8 @@ def simulate_portfolio_returns_seed42(w_mkt, w_bl, pi, mu_bl, cov, cov_bl, rf, n
 
 TEXT = {
     "en": {
-        "page_title": "Lab K — Black-Litterman Lab",
-        "title": "Lab K — Black-Litterman Lab",
+        "page_title": "#15 · Black-Litterman",
+        "title": "#15 · Black-Litterman",
         "subtitle": (
             "Combine market-equilibrium implied returns (reverse optimization) with absolute and relative "
             "investor views in a Bayesian Black-Litterman framework, compare posterior weights against the "
@@ -515,8 +515,8 @@ TEXT = {
         "cjk_font_fallback_note": "Note: Plot axes use English/symbolic labels because no CJK font was detected on this system.",
     },
     "zh": {
-        "page_title": "实验 K — Black-Litterman 资产配置实验室",
-        "title": "实验 K — Black-Litterman 资产配置实验室（Black-Litterman Lab）",
+        "page_title": "#15 · Black-Litterman 资产配置",
+        "title": "#15 · Black-Litterman 资产配置",
         "subtitle": (
             "通过逆向优化提取市场均衡隐含超额收益，将绝对观点与相对观点连同不确定性矩阵融合为贝叶斯后验收益与组合权重，"
             "直观对比先验与后验配置，并实时核验四项核心理论检验。"
@@ -943,7 +943,7 @@ def cb_fix_correlation():
 
 def main():
     st.set_page_config(
-        page_title="Lab K — Black-Litterman Lab",
+        page_title="#15 · Black-Litterman",
         page_icon="⚖️",
         layout="wide",
     )

@@ -1,5 +1,5 @@
 """
-Lab AE — VaR Backtesting Lab
+#35 · VaR Backtesting
 Standalone Streamlit application for generating Normal and fat-tailed (Student-t / GARCH)
 return series, computing Historical, Parametric-Normal, and Filtered Historical Simulation
 (FHS) Value-at-Risk, running Kupiec POF and Christoffersen IND/CC likelihood-ratio tests
@@ -84,8 +84,8 @@ FIXED_EXAMPLE_P = 0.10
 # ---------------------------------------------------------------------------
 TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "en": {
-        "page_title": "Lab AE — VaR Backtesting Lab",
-        "app_title": "Lab AE — VaR Backtesting Lab",
+        "page_title": "#35 · VaR Backtesting",
+        "app_title": "#35 · VaR Backtesting",
         "app_subtitle": (
             "Normal & fat-tailed (Student-t / GARCH) return simulation (seed 42), Historical, "
             "Parametric-Normal, and Filtered Historical VaR, Kupiec & Christoffersen likelihood-ratio "
@@ -298,8 +298,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "chart_red_lbl": "Red (>= {r})",
     },
     "zh": {
-        "page_title": "Lab AE — VaR 回测实验室",
-        "app_title": "Lab AE — VaR 回测实验室",
+        "page_title": "#35 · VaR 回测与巴塞尔检验",
+        "app_title": "#35 · VaR 回测与巴塞尔检验",
         "app_subtitle": (
             "正态与厚尾（学生 t / GARCH）收益模拟（种子 42）、历史模拟法 / 参数正态法 / 滤波历史模拟法（FHS）VaR、"
             "Kupiec 与 Christoffersen 似然比检验（纯 NumPy 不完全伽马卡方 p 值）、巴塞尔红绿灯区间及自动化验证。"

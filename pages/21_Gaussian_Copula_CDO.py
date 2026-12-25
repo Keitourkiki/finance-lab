@@ -489,8 +489,8 @@ def default_skewed_target_prices(n_names, pd, rec, a1, a2, disc):
 
 TEXT = {
     "en": {
-        "page_title": "Lab Q — Gaussian Copula CDO Tranche Lab",
-        "title": "Lab Q — Gaussian Copula CDO Tranche Lab",
+        "page_title": "#21 · Gaussian Copula CDO",
+        "title": "#21 · Gaussian Copula CDO",
         "subtitle": (
             "Price Equity, Mezzanine, and Senior tranches of a homogeneous CDO portfolio under the one-factor "
             "Gaussian copula via (a) semi-analytic conditional integration and (b) seed-fixed Monte Carlo, "
@@ -654,8 +654,8 @@ TEXT = {
         "cjk_font_fallback_note": "Note: Plot axes use English/symbolic labels because no CJK font was detected on this system.",
     },
     "zh": {
-        "page_title": "实验 Q — 高斯 Copula CDO 分层定价实验室",
-        "title": "实验 Q — 高斯 Copula CDO 分层定价实验室（Gaussian Copula CDO Lab）",
+        "page_title": "#21 · 高斯 Copula 与 CDO 定价",
+        "title": "#21 · 高斯 Copula 与 CDO 定价",
         "subtitle": (
             "在单因子高斯 Copula 模型下，分别通过 (a) 对公共因子的半解析条件积分与 (b) 固定种子蒙特卡洛模拟"
             "计算同质资产池股权/夹层/优先分层预期损失，由目标分层价格反推基准相关性（Base Correlation），并实时核验四项核心性质。"
@@ -1257,7 +1257,7 @@ def cb_sync_targets():
 
 def main():
     st.set_page_config(
-        page_title="Lab Q — Gaussian Copula CDO Tranche Lab",
+        page_title="#21 · Gaussian Copula CDO",
         page_icon="🧱",
         layout="wide",
     )

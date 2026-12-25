@@ -378,8 +378,8 @@ def reprice_options_from_rnd(strikes, rnd, T, r):
 
 TEXT = {
     "en": {
-        "page_title": "Lab O — Risk-Neutral Density Lab",
-        "title": "Lab O — Risk-Neutral Density Lab",
+        "page_title": "#19 · Risk-Neutral Density",
+        "title": "#19 · Risk-Neutral Density",
         "subtitle": (
             "Generate a SABR-style implied-volatility smile, smooth observed call prices with a pure-NumPy "
             "SVI parametric fit, extract the risk-neutral probability density and CDF via Breeden-Litzenberger, "
@@ -502,8 +502,8 @@ TEXT = {
         "cjk_font_fallback_note": "Note: Plot axes use English/symbolic labels because no CJK font was detected on this system.",
     },
     "zh": {
-        "page_title": "实验 O — 风险中性概率密度实验室",
-        "title": "实验 O — 风险中性概率密度实验室（Risk-Neutral Density Lab）",
+        "page_title": "#19 · 风险中性密度提取",
+        "title": "#19 · 风险中性密度提取",
         "subtitle": (
             "由 SABR 参数化波动率微笑生成市场看涨期权报价，使用纯 NumPy SVI 平滑拟合微笑曲线，"
             "基于 Breeden-Litzenberger 二阶导数公式提取风险中性概率密度与累积分布函数，分析尾部概率并实时核验四项校验。"
@@ -882,7 +882,7 @@ def cb_load_preset(preset_key):
 
 def main():
     st.set_page_config(
-        page_title="Lab O — Risk-Neutral Density Lab",
+        page_title="#19 · Risk-Neutral Density",
         page_icon="🔔",
         layout="wide",
     )

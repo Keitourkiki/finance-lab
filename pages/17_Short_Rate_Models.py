@@ -481,8 +481,8 @@ def price_bond_options_mc(
 
 TEXT = {
     "en": {
-        "page_title": "Lab M — Short-Rate Models Lab",
-        "title": "Lab M — Short-Rate Models Lab",
+        "page_title": "#17 · Short-Rate Models",
+        "title": "#17 · Short-Rate Models",
         "subtitle": (
             "Explore Vasicek (1977) and Cox-Ingersoll-Ross (CIR, 1985) one-factor short-rate models: "
             "compare analytic zero-coupon bond prices and yield curves against antithetic Monte Carlo paths, "
@@ -648,8 +648,8 @@ TEXT = {
         "cjk_font_fallback_note": "Note: Plot axes use English/symbolic labels because no CJK font was detected on this system.",
     },
     "zh": {
-        "page_title": "实验 M — 短期利率模型实验室",
-        "title": "实验 M — 短期利率模型实验室（Short-Rate Models Lab）",
+        "page_title": "#17 · 短期利率模型（Vasicek & CIR）",
+        "title": "#17 · 短期利率模型（Vasicek & CIR）",
         "subtitle": (
             "深入对比 Vasicek (1977) 与 Cox-Ingersoll-Ross (CIR, 1985) 单因子短期利率模型："
             "核验解析零息债券价格与收益率曲线、对偶蒙特卡洛利率路径、债券期权定价（Jamshidian 解析解），以及实时校验面板。"
@@ -1284,7 +1284,7 @@ def cb_set_atm_strike():
 
 def main():
     st.set_page_config(
-        page_title="Lab M — Short-Rate Models Lab",
+        page_title="#17 · Short-Rate Models",
         page_icon="🏦",
         layout="wide",
     )

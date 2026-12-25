@@ -1,5 +1,5 @@
 """
-Lab AF — Optimal Execution Lab (Almgren-Chriss)
+#36 · Optimal Execution
 Standalone Streamlit application for discrete-time Almgren-Chriss optimal liquidation,
 expected shortfall vs. variance efficient frontier, TWAP and immediate liquidation benchmarks,
 Monte Carlo realized implementation shortfall simulation (seed 42), and automated verification.
@@ -81,8 +81,8 @@ DEFAULT_MC_PATHS = 2000
 # ---------------------------------------------------------------------------
 TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "en": {
-        "page_title": "Lab AF — Optimal Execution Lab (Almgren-Chriss)",
-        "app_title": "Lab AF — Optimal Execution Lab (Almgren-Chriss)",
+        "page_title": "#36 · Optimal Execution",
+        "app_title": "#36 · Optimal Execution",
         "app_subtitle": (
             "Optimal liquidation minimizing Expected Shortfall + λ · Variance under linear permanent "
             "and temporary market impact, Efficient Frontier vs. TWAP & Immediate benchmarks, "
@@ -312,8 +312,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "chart_theo_mean_lbl": "Theory E[IS]",
     },
     "zh": {
-        "page_title": "Lab AF — 最优执行实验室（Almgren-Chriss 模型）",
-        "app_title": "Lab AF — 最优执行实验室（Almgren-Chriss 模型）",
+        "page_title": "#36 · 最优算法执行（Almgren-Chriss）",
+        "app_title": "#36 · 最优算法执行（Almgren-Chriss）",
         "app_subtitle": (
             "线性永久与临时市场冲击下最小化「预期执行缺口 + λ · 方差」的最优清仓轨迹、"
             "对比 TWAP 与立即清仓的有效前沿、蒙特卡洛实现成本模拟（种子 42）及自动化数值验证。"

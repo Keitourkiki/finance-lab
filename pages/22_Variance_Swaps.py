@@ -1,4 +1,4 @@
-"""Variance Swap Lab — Standalone Bilingual Streamlit Application.
+"""#22 · Variance Swaps — Standalone Bilingual Streamlit Application.
 
 Dependencies: Python standard library (math, typing), streamlit, numpy, matplotlib.
 Run with: streamlit run app.py
@@ -20,8 +20,8 @@ import streamlit as st
 
 TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "en": {
-        "page_title": "Variance Swap Lab",
-        "app_title": "Variance Swap Lab",
+        "page_title": "#22 · Variance Swaps",
+        "app_title": "#22 · Variance Swaps",
         "app_subtitle": (
             "Interactive pricing, replication, Monte Carlo simulation, convexity analysis, "
             "and numerical verification for variance and volatility swaps."
@@ -294,7 +294,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
     },
     "zh": {
         "page_title": "方差互换实验室",
-        "app_title": "方差互换实验室 (Variance Swap Lab)",
+        "app_title": "#22 · 方差互换与波动率凸性",
         "app_subtitle": (
             "集无模型对数合约复制、Black-Scholes 与 Heston 蒙特卡洛模拟、波动率凸性调整"
             "及数值基准验证于一体的交互式量化实验平台。"
@@ -998,7 +998,7 @@ def markdown_table(headers: List[str], rows: List[List[str]]) -> str:
 # =============================================================================
 
 def main() -> None:
-    st.set_page_config(page_title="Variance Swap Lab", layout="wide")
+    st.set_page_config(page_title="#22 · Variance Swaps", layout="wide")
 
     # Language toggle at the top of the sidebar
     lang_choice = st.sidebar.radio(

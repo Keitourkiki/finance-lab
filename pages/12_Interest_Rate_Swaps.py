@@ -400,8 +400,8 @@ def simulate_rate_shocks_seed42(
 
 TEXT = {
     "en": {
-        "page_title": "Lab H — Interest Rate Swaps Lab",
-        "title": "Lab H — Interest Rate Swaps Lab",
+        "page_title": "#12 · Interest Rate Swaps",
+        "title": "#12 · Interest Rate Swaps",
         "subtitle": (
             "Bootstrap discount factors from par swap rates or specify zero rates directly, "
             "value plain-vanilla interest rate swaps and FRAs, compute parallel and key-rate DV01, "
@@ -567,8 +567,8 @@ TEXT = {
         "cjk_font_fallback_note": "Note: Plot axes use English/symbolic labels because no CJK font was detected on this system.",
     },
     "zh": {
-        "page_title": "实验 H — 利率互换与远期利率协议实验室",
-        "title": "实验 H — 利率互换实验室（Interest Rate Swaps Lab）",
+        "page_title": "#12 · 利率互换定价",
+        "title": "#12 · 利率互换定价",
         "subtitle": (
             "支持由平价利率自举（Bootstrap）贴现因子或直接输入零息利率，对标准利率互换与远期利率协议（FRA）定价，"
             "计算平行与关键期限 DV01，并实时核验三大固定收益理论恒等式。"
@@ -1068,7 +1068,7 @@ def cb_set_fra_par():
 
 def main():
     st.set_page_config(
-        page_title="Lab H — Interest Rate Swaps Lab",
+        page_title="#12 · Interest Rate Swaps",
         page_icon="💱",
         layout="wide",
     )

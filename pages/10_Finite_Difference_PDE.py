@@ -469,8 +469,8 @@ def min_stable_steps_for_explicit(S0, K, T, r, sigma, M, conservative=False):
 
 TEXT = {
     "en": {
-        "page_title": "Lab F — Finite Difference PDE Lab",
-        "title": "Lab F — Finite Difference PDE Lab",
+        "page_title": "#10 · Finite Difference PDE",
+        "title": "#10 · Finite Difference PDE",
         "subtitle": (
             "Price European and American options by solving the Black-Scholes PDE on a log-spot/time grid "
             "with Explicit and Crank-Nicolson schemes, inspect price surfaces and slices, explore explicit "
@@ -617,8 +617,8 @@ TEXT = {
         "cjk_font_fallback_note": "Note: Plot axes use English/symbolic labels because no CJK font was detected on this system.",
     },
     "zh": {
-        "page_title": "实验 F — 有限差分 PDE 期权定价实验室",
-        "title": "实验 F — 有限差分 PDE 期权定价实验室（Finite Difference PDE Lab）",
+        "page_title": "#10 · 有限差分 PDE 定价",
+        "title": "#10 · 有限差分 PDE 定价",
         "subtitle": (
             "在对数股价-时间网格上利用显式差分与 Crank-Nicolson 格式数值求解 Black-Scholes 偏微分方程（支持欧式与美式期权），"
             "可视化价格曲面与时间切片，剖析显式格式的稳定性条件，并实时校验精度、网格收敛性与美式提前行权溢价。"
@@ -1170,7 +1170,7 @@ def cb_snap_stable_n():
 
 def main():
     st.set_page_config(
-        page_title="Lab F — Finite Difference PDE Lab",
+        page_title="#10 · Finite Difference PDE",
         page_icon="🧮",
         layout="wide",
     )

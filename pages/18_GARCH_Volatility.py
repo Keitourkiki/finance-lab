@@ -325,8 +325,8 @@ def forecast_garch11_term_structure(omega, alpha, beta, last_r, last_sigma2, hor
 
 TEXT = {
     "en": {
-        "page_title": "Lab N — GARCH Volatility Lab",
-        "title": "Lab N — GARCH Volatility Lab",
+        "page_title": "#18 · GARCH Volatility",
+        "title": "#18 · GARCH Volatility",
         "subtitle": (
             "Simulate daily returns from a GARCH(1,1) process (seed=42), estimate parameters by "
             "pure-NumPy Maximum Likelihood (grid search + Nelder-Mead refinement), plot volatility "
@@ -455,8 +455,8 @@ TEXT = {
         "cjk_font_fallback_note": "Note: Plot axes use English/symbolic labels because no CJK font was detected on this system.",
     },
     "zh": {
-        "page_title": "实验 N — GARCH 波动率建模实验室",
-        "title": "实验 N — GARCH 波动率建模实验室（GARCH Volatility Lab）",
+        "page_title": "#18 · GARCH(1,1) 波动率建模",
+        "title": "#18 · GARCH(1,1) 波动率建模",
         "subtitle": (
             "基于固定随机种子（seed=42）模拟 GARCH(1,1) 收益率序列，使用纯 NumPy 极大似然估计（网格搜索 + Nelder-Mead 局部寻优）"
             "反推模型参数，绘制收敛至无条件方差的波动率预测期限结构，并实时核验四项核心检验。"
@@ -825,7 +825,7 @@ def cb_load_preset(preset_key):
 
 def main():
     st.set_page_config(
-        page_title="Lab N — GARCH Volatility Lab",
+        page_title="#18 · GARCH Volatility",
         page_icon="📈",
         layout="wide",
     )

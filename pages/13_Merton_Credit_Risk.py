@@ -464,8 +464,8 @@ def simulate_merton_gbm(V0, sigma_V, D, T, r, n_paths=20000, n_steps=50, seed=MC
 
 TEXT = {
     "en": {
-        "page_title": "Lab I — Merton Credit Risk Lab",
-        "title": "Lab I — Merton Credit Risk Lab",
+        "page_title": "#13 · Merton Credit Risk",
+        "title": "#13 · Merton Credit Risk",
         "subtitle": (
             "Model corporate default structurally by treating equity as a call option on firm assets, "
             "calibrate unobserved asset value and volatility from equity market data, inspect credit spread "
@@ -625,8 +625,8 @@ TEXT = {
         "cjk_font_fallback_note": "Note: Plot axes use English/symbolic labels because no CJK font was detected on this system.",
     },
     "zh": {
-        "page_title": "实验 I — Merton 结构化信用风险实验室",
-        "title": "实验 I — Merton 信用风险实验室（Merton Credit Risk Lab）",
+        "page_title": "#13 · 默顿结构化信用风险",
+        "title": "#13 · 默顿结构化信用风险",
         "subtitle": (
             "将公司股权建模为以公司资产为标的的看涨期权，从公开市场股权价值与波动率反推未观测的资产价值与资产波动率，"
             "绘制信用利差期限结构曲线，并实时核验四项核心理论检验。"
@@ -1054,7 +1054,7 @@ def cb_load_preset(preset_key):
 
 def main():
     st.set_page_config(
-        page_title="Lab I — Merton Credit Risk Lab",
+        page_title="#13 · Merton Credit Risk",
         page_icon="🏦",
         layout="wide",
     )

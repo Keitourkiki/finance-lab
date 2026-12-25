@@ -440,8 +440,8 @@ def build_strategy_preset(preset_key, S, T, r, sigma):
 
 TEXT = {
     "en": {
-        "page_title": "Lab D — Option Strategies Payoff Lab",
-        "title": "Lab D — Option Strategies Payoff Lab",
+        "page_title": "#08 · Option Strategies",
+        "title": "#08 · Option Strategies",
         "subtitle": (
             "Construct multi-leg European option strategies, compare expiry payoffs against current "
             "Black-Scholes values, analyze combined Greeks, breakevens, and max profit/loss, "
@@ -589,8 +589,8 @@ TEXT = {
         "cjk_font_fallback_note": "Note: Plot axes use English/symbolic labels because no CJK font was detected on this system.",
     },
     "zh": {
-        "page_title": "实验 D — 期权组合策略收益实验室",
-        "title": "实验 D — 期权组合策略收益实验室（Option Strategies Payoff Lab）",
+        "page_title": "#08 · 多腿期权策略",
+        "title": "#08 · 多腿期权策略",
         "subtitle": (
             "自由构建多腿欧式期权组合策略，对比到期收益与当前 Black-Scholes 理论价值，"
             "分析组合希腊字母、盈亏平衡点与最大盈亏，并实时核验三大数值检验。"
@@ -1085,7 +1085,7 @@ def cb_sync_premiums_to_bs():
 
 def main():
     st.set_page_config(
-        page_title="Lab D — Option Strategies Payoff Lab",
+        page_title="#08 · Option Strategies",
         page_icon="🎯",
         layout="wide",
     )

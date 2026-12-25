@@ -240,8 +240,8 @@ def check_discount_monotonicity(beta0, beta1, beta2, lam, t_max=30.0, num_points
 
 TEXT = {
     "en": {
-        "page_title": "Lab C — Yield Curve Fitting Lab",
-        "title": "Lab C — Yield Curve Fitting Lab",
+        "page_title": "#07 · Yield Curve Fitting",
+        "title": "#07 · Yield Curve Fitting",
         "subtitle": (
             "Fit a parametric Nelson-Siegel yield curve to editable market tenors using pure NumPy "
             "least squares, inspect implied forward rates and discount factors, and verify fit accuracy, "
@@ -379,8 +379,8 @@ TEXT = {
         "cjk_font_fallback_note": "Note: Plot axes use English/symbolic labels because no CJK font was detected on this system.",
     },
     "zh": {
-        "page_title": "实验 C — 收益率曲线拟合实验室",
-        "title": "实验 C — 收益率曲线拟合实验室（Yield Curve Fitting Lab）",
+        "page_title": "#07 · 收益率曲线拟合",
+        "title": "#07 · 收益率曲线拟合",
         "subtitle": (
             "基于纯 NumPy 最小二乘法为可编辑的标准期限市场收益率拟合 Nelson-Siegel 曲线，"
             "展示隐含远期利率与贴现因子曲线，并实时检验拟合残差、固定种子（seed=42）参数还原与贴现因子单调性。"
@@ -780,7 +780,7 @@ def cb_apply_preset(preset_key):
 
 def main():
     st.set_page_config(
-        page_title="Lab C — Yield Curve Fitting Lab",
+        page_title="#07 · Yield Curve Fitting",
         page_icon="📉",
         layout="wide",
     )

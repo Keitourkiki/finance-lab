@@ -1,4 +1,4 @@
-"""Lab AA — Interest Rate Caps & Floors Lab: Standalone Bilingual Streamlit Application.
+"""#31 · Interest Rate Caps & Floors: Standalone Bilingual Streamlit Application.
 
 Dependencies: Python standard library (math, typing), streamlit, numpy, matplotlib.
 No SciPy, no pandas.
@@ -21,7 +21,7 @@ import streamlit as st
 
 TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "en": {
-        "app_title": "Lab AA — Interest Rate Caps & Floors Lab",
+        "app_title": "#31 · Interest Rate Caps & Floors",
         "app_subtitle": (
             "Black's model cap & floor pricing on forward rates from a Nelson-Siegel yield curve, "
             "caplet-by-caplet breakdown, parametric humped caplet volatility, flat cap-vol "
@@ -302,7 +302,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         ),
     },
     "zh": {
-        "app_title": "Lab AA — 利率上限与下限实验室 (Caps & Floors Lab)",
+        "app_title": "#31 · 利率上限与下限期权",
         "app_subtitle": (
             "基于 Nelson-Siegel 利率曲线远期利率的 Black 模型上限/下限定价、逐期 Caplet 拆解、"
             "参数化驼峰型 Caplet 波动率曲线、平坦波动率校准、固定种子远期测度 MC 核验与数值基准验证。"
@@ -1041,7 +1041,7 @@ def markdown_table(headers: List[str], rows: List[List[str]]) -> str:
 # =============================================================================
 
 def main() -> None:
-    st.set_page_config(page_title="Lab AA — Interest Rate Caps & Floors Lab", layout="wide")
+    st.set_page_config(page_title="#31 · Interest Rate Caps & Floors", layout="wide")
 
     # Language toggle
     lang_choice = st.sidebar.radio(

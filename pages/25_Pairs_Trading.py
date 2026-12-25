@@ -1,4 +1,4 @@
-"""Lab U — Pairs Trading Lab: Standalone Bilingual Streamlit Application.
+"""#25 · Pairs Trading: Standalone Bilingual Streamlit Application.
 
 Dependencies: Python standard library (math, typing), streamlit, numpy, matplotlib.
 No SciPy, no pandas.
@@ -21,7 +21,7 @@ import streamlit as st
 
 TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "en": {
-        "app_title": "Lab U — Pairs Trading Lab",
+        "app_title": "#25 · Pairs Trading",
         "app_subtitle": (
             "Cointegrated price simulation (seed 42), OLS hedge-ratio estimation, pure-NumPy "
             "Augmented Dickey-Fuller stationarity testing, causal z-score backtesting with "
@@ -284,7 +284,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         ),
     },
     "zh": {
-        "app_title": "Lab U — 配对交易实验室 (Pairs Trading Lab)",
+        "app_title": "#25 · 协整配对交易",
         "app_subtitle": (
             "协整价格序列模拟（种子 42）、OLS 对冲比率估计、纯 NumPy 增广迪基-富勒 (ADF) 平稳性检验、"
             "含交易成本的因果 Z-Score 回测与数值基准验证。"
@@ -1054,7 +1054,7 @@ def markdown_table(headers: List[str], rows: List[List[str]]) -> str:
 # =============================================================================
 
 def main() -> None:
-    st.set_page_config(page_title="Lab U — Pairs Trading Lab", layout="wide")
+    st.set_page_config(page_title="#25 · Pairs Trading", layout="wide")
 
     # Language toggle
     lang_choice = st.sidebar.radio(

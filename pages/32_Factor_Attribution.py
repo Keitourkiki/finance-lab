@@ -1,5 +1,5 @@
 """
-Lab AB — Factor Attribution Lab
+#32 · Factor Attribution
 Standalone Streamlit application for synthetic Fama-French three-factor modeling,
 OLS parameter recovery, R-squared variance decomposition, per-period return attribution,
 and quantitative verification.
@@ -81,8 +81,8 @@ DEFAULT_FACTOR_ENV: Dict[str, float] = {
 # ---------------------------------------------------------------------------
 TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "en": {
-        "page_title": "Lab AB — Factor Attribution Lab",
-        "app_title": "Lab AB — Factor Attribution Lab",
+        "page_title": "#32 · Factor Attribution",
+        "app_title": "#32 · Factor Attribution",
         "app_subtitle": (
             "Synthetic Fama-French three-factor return generation, OLS recovery, "
             "variance decomposition, per-period attribution, and automated verification."
@@ -320,8 +320,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "chart_resid_lbl": "Residual",
     },
     "zh": {
-        "page_title": "Lab AB — 因子归因实验室",
-        "app_title": "Lab AB — 因子归因实验室",
+        "page_title": "#32 · 多因子归因分析",
+        "app_title": "#32 · 多因子归因分析",
         "app_subtitle": (
             "合成 Fama-French 三因子收益生成、OLS 参数还原、方差与 R 方分解、"
             "逐期收益归因及自动化数值验证。"

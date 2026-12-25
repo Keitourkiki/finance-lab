@@ -24,8 +24,8 @@ plt.rcParams["axes.unicode_minus"] = False
 # ==============================================================================
 TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "en": {
-        "page_title": "Lab AG — Hull-White Short Rate Lab",
-        "app_title": "Lab AG — Hull-White Short Rate Lab",
+        "page_title": "#37 · Hull–White",
+        "app_title": "#37 · Hull–White",
         "app_subtitle": (
             "Interactive 1-factor Hull-White short-rate workbench calibrated to a "
             "Nelson-Siegel yield curve, featuring closed-form bond pricing, "
@@ -261,8 +261,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         ),
     },
     "zh": {
-        "page_title": "Lab AG — Hull-White 短期利率实验室",
-        "app_title": "Lab AG — Hull-White 短期利率实验室",
+        "page_title": "#37 · Hull-White 利率模型",
+        "app_title": "#37 · Hull-White 利率模型",
         "app_subtitle": (
             "基于 Nelson-Siegel 初始收益率曲线校准的单因子 Hull-White 短期利率交互式实验平台，"
             "涵盖零息债券闭式定价、Jamshidian 互换期权分解、精确蒙特卡洛交叉验证（种子 42）"
@@ -1242,7 +1242,7 @@ def render_markdown_table(headers: List[str], rows: List[List[str]], alignments:
 # ==============================================================================
 def main() -> None:
     st.set_page_config(
-        page_title="Lab AG — Hull-White Short Rate Lab",
+        page_title="#37 · Hull–White",
         layout="wide",
         initial_sidebar_state="expanded",
     )

@@ -504,8 +504,8 @@ def heston_mc_full_truncation(
 
 TEXT = {
     "en": {
-        "page_title": "Lab J — Heston Stochastic Volatility Lab",
-        "title": "Lab J — Heston Stochastic Volatility Lab",
+        "page_title": "#14 · Heston Stochastic Volatility",
+        "title": "#14 · Heston Stochastic Volatility",
         "subtitle": (
             "Price European options under the Heston (1993) stochastic volatility model via "
             "branch-cut-free characteristic-function integration (Lewis / Gil-Pelaez, pure NumPy) "
@@ -647,8 +647,8 @@ TEXT = {
         "cjk_font_fallback_note": "Note: Plot axes use English/symbolic labels because no CJK font was detected on this system.",
     },
     "zh": {
-        "page_title": "实验 J — Heston 随机波动率实验室",
-        "title": "实验 J — Heston 随机波动率实验室（Heston Stochastic Volatility Lab）",
+        "page_title": "#14 · Heston 随机波动率模型",
+        "title": "#14 · Heston 随机波动率模型",
         "subtitle": (
             "分别采用无支割线特征函数数值积分（Lewis / Gil-Pelaez，纯 NumPy）与全截断欧拉蒙特卡洛方法为 Heston (1993) "
             "随机波动率模型下的欧式期权定价，展示隐含波动率微笑与 Feller 条件，并实时核验三大理论检验。"
@@ -1093,7 +1093,7 @@ def cb_load_preset(preset_key):
 
 def main():
     st.set_page_config(
-        page_title="Lab J — Heston Stochastic Volatility Lab",
+        page_title="#14 · Heston Stochastic Volatility",
         page_icon="🌊",
         layout="wide",
     )

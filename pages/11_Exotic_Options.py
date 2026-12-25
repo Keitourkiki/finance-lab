@@ -426,8 +426,8 @@ def price_barrier_call_mc(
 
 TEXT = {
     "en": {
-        "page_title": "Lab G — Exotic Options Lab",
-        "title": "Lab G — Exotic Options Lab",
+        "page_title": "#11 · Exotic Options",
+        "title": "#11 · Exotic Options",
         "subtitle": (
             "Price path-dependent Asian and Barrier options using Antithetic Monte Carlo, "
             "apply Kemna-Vorst geometric control variates and Brownian-bridge barrier crossing "
@@ -578,8 +578,8 @@ TEXT = {
         "cjk_font_fallback_note": "Note: Plot axes use English/symbolic labels because no CJK font was detected on this system.",
     },
     "zh": {
-        "page_title": "实验 G — 奇异期权蒙特卡洛定价实验室",
-        "title": "实验 G — 奇异期权实验室（Exotic Options Lab）",
+        "page_title": "#11 · 奇异期权（亚式与障碍）",
+        "title": "#11 · 奇异期权（亚式与障碍）",
         "subtitle": (
             "使用对偶变量蒙特卡洛方法为路径依赖的亚式期权与障碍期权定价，"
             "结合 Kemna-Vorst 几何亚式控制变量与布朗桥越界修正技术，并实时核验三大数值检验。"
@@ -1132,7 +1132,7 @@ def cb_preset_tight_bar():
 
 def main():
     st.set_page_config(
-        page_title="Lab G — Exotic Options Lab",
+        page_title="#11 · Exotic Options",
         page_icon="🎲",
         layout="wide",
     )

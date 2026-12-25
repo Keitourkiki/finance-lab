@@ -1,4 +1,4 @@
-"""Lab Y — Convertible Bonds Lab: Standalone Bilingual Streamlit Application.
+"""#29 · Convertible Bonds: Standalone Bilingual Streamlit Application.
 
 Dependencies: Python standard library (math, typing), streamlit, numpy, matplotlib.
 No SciPy, no pandas.
@@ -21,7 +21,7 @@ import streamlit as st
 
 TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "en": {
-        "app_title": "Lab Y — Convertible Bonds Lab",
+        "app_title": "#29 · Convertible Bonds",
         "app_subtitle": (
             "Tsiveriotis-Fernandes binomial tree valuation splitting equity and credit-risky "
             "debt components, bond floor and conversion premium analytics, optional issuer call "
@@ -296,7 +296,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         ),
     },
     "zh": {
-        "app_title": "Lab Y — 可转换债券实验室 (Convertible Bonds Lab)",
+        "app_title": "#29 · 可转换债券定价",
         "app_subtitle": (
             "基于 Tsiveriotis-Fernandes 二叉树拆解股性/债性成分并分别按无风险利率与含信用利差利率贴现，"
             "展示债底、转股价值与溢价率，支持可选赎回/回售条款、波动率与信用利差敏感性及数值基准验证。"
@@ -1218,7 +1218,7 @@ def markdown_table(headers: List[str], rows: List[List[str]]) -> str:
 # =============================================================================
 
 def main() -> None:
-    st.set_page_config(page_title="Lab Y — Convertible Bonds Lab", layout="wide")
+    st.set_page_config(page_title="#29 · Convertible Bonds", layout="wide")
 
     # Language toggle
     lang_choice = st.sidebar.radio(

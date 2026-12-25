@@ -1,4 +1,4 @@
-"""Lab T — Kelly Criterion Lab: Standalone Bilingual Streamlit Application.
+"""#24 · Kelly Criterion: Standalone Bilingual Streamlit Application.
 
 Dependencies: Python standard library (math, typing), streamlit, numpy, matplotlib.
 No SciPy, no pandas.
@@ -21,7 +21,7 @@ import streamlit as st
 
 TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "en": {
-        "app_title": "Lab T — Kelly Criterion Lab",
+        "app_title": "#24 · Kelly Criterion",
         "app_subtitle": (
             "Optimal bet sizing for binary wagers and normally distributed returns, "
             "full/half/quarter Kelly growth curves, seed-fixed wealth & drawdown simulations, "
@@ -267,7 +267,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         ),
     },
     "zh": {
-        "app_title": "Lab T — 凯利准则实验室 (Kelly Criterion Lab)",
+        "app_title": "#24 · 凯利准则与资金管理",
         "app_subtitle": (
             "涵盖二元赌局与正态收益资产的最优下注比例、全/半/四分之一凯利增长曲线、"
             "固定种子(42)财富路径与回撤统计、多资产闭式凯利配置及数值基准验证。"
@@ -1041,7 +1041,7 @@ def fmt_wealth(w: float) -> str:
 # =============================================================================
 
 def main() -> None:
-    st.set_page_config(page_title="Lab T — Kelly Criterion Lab", layout="wide")
+    st.set_page_config(page_title="#24 · Kelly Criterion", layout="wide")
 
     # Language toggle
     lang_choice = st.sidebar.radio(

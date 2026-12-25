@@ -515,8 +515,8 @@ def run_fixed_benchmarks_cached(degree, basis_type, seed):
 
 TEXT = {
     "en": {
-        "page_title": "Lab L — Longstaff-Schwartz American Options Lab",
-        "title": "Lab L — Longstaff-Schwartz American Options Lab",
+        "page_title": "#16 · Longstaff-Schwartz",
+        "title": "#16 · Longstaff-Schwartz",
         "subtitle": (
             "Price American puts by Least-Squares Monte Carlo (Longstaff-Schwartz 2001) using "
             "polynomial basis regression and antithetic variates, compare against a fine CRR binomial "
@@ -655,8 +655,8 @@ TEXT = {
         "cjk_font_fallback_note": "Note: Plot axes use English/symbolic labels because no CJK font was detected on this system.",
     },
     "zh": {
-        "page_title": "实验 L — Longstaff-Schwartz 美式期权蒙特卡洛实验室",
-        "title": "实验 L — Longstaff-Schwartz 美式期权实验室（LSM American Options Lab）",
+        "page_title": "#16 · Longstaff-Schwartz 美式期权",
+        "title": "#16 · Longstaff-Schwartz 美式期权",
         "subtitle": (
             "使用最小二乘蒙特卡洛方法（Longstaff-Schwartz 2001）结合多项式基函数回归与对偶变量为美式看跌期权定价，"
             "与精细 CRR 二叉树及欧式 Black-Scholes 基准对比，可视化回归提前行权边界，并实时核验三大理论检验。"
@@ -1182,7 +1182,7 @@ def cb_load_preset(preset_key):
 
 def main():
     st.set_page_config(
-        page_title="Lab L — Longstaff-Schwartz American Options Lab",
+        page_title="#16 · Longstaff-Schwartz",
         page_icon="📐",
         layout="wide",
     )

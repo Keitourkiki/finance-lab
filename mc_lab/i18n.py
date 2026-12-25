@@ -129,7 +129,7 @@ PRESETS: list[dict[str, Any]] = [
 
 TEXT: dict[str, dict[str, str]] = {
     "en": {
-        "title": "Monte Carlo Lab",
+        "title": "#01 · Monte Carlo Pricing",
         "subtitle": "Three cooperating agents price European calls & puts live — and explain every number in plain language. Built for finance students who learn by moving the sliders.",
         "presets_title": "Guided classroom experiments",
         "presets_help": "Jump straight to a classic finance intuition test:",
@@ -222,7 +222,7 @@ TEXT: dict[str, dict[str, str]] = {
         "footer": "Monte Carlo Lab · [github.com/Keitourkiki/monte-carlo-lab](https://github.com/Keitourkiki/monte-carlo-lab)",
     },
     "zh": {
-        "title": "Monte Carlo Lab · 蒙特卡洛期权实验室",
+        "title": "#01 · 蒙特卡洛期权定价",
         "subtitle": "三个协作智能体实时给欧式看涨/看跌期权定价，并把每个数字讲明白。专为喜欢动手拖滑杆学金融的同学打造。",
         "presets_title": "课堂引导实验（一键切换）",
         "presets_help": "点一下直接体验经典金融直觉实验：",

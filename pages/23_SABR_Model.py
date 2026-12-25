@@ -1,4 +1,4 @@
-"""Lab S — SABR Model Lab: Standalone Bilingual Streamlit Application.
+"""#23 · SABR Model: Standalone Bilingual Streamlit Application.
 
 Dependencies: Python standard library (math, typing), streamlit, numpy, matplotlib.
 No SciPy, no pandas.
@@ -21,7 +21,7 @@ import streamlit as st
 
 TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "en": {
-        "app_title": "Lab S — SABR Model Lab",
+        "app_title": "#23 · SABR Model",
         "app_subtitle": (
             "Interactive Hagan SABR implied-volatility pricing, NumPy-only least-squares smile "
             "calibration, Euler Monte Carlo simulation with absorbing zero boundary, and "
@@ -277,7 +277,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         ),
     },
     "zh": {
-        "app_title": "Lab S — SABR 模型实验室",
+        "app_title": "#23 · SABR 波动率模型",
         "app_subtitle": (
             "集 Hagan SABR 隐含波动率近似定价、纯 NumPy 最小二乘微笑校准、"
             "含零点吸收边界的欧拉蒙特卡洛验证与数值基准检验于一体的交互式量化实验平台。"
@@ -1158,7 +1158,7 @@ def markdown_table(headers: List[str], rows: List[List[str]]) -> str:
 # =============================================================================
 
 def main() -> None:
-    st.set_page_config(page_title="Lab S — SABR Model Lab", layout="wide")
+    st.set_page_config(page_title="#23 · SABR Model", layout="wide")
 
     # Language toggle
     lang_choice = st.sidebar.radio(

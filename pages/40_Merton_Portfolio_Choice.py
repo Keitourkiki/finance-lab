@@ -31,7 +31,7 @@ POLICY_COLORS = {
 
 TEXTS = {
     "en": {
-        "app_title": "Lab AJ — Merton Portfolio Choice Lab",
+        "app_title": "#40 · Merton Portfolio Choice",
         "app_subtitle": (
             "Explore Merton's continuous-time optimal consumption-investment problem under CRRA utility, "
             "simulate wealth and consumption paths (seed 42), and benchmark against All-Stock, 60/40, and All-Cash."
@@ -247,7 +247,7 @@ TEXTS = {
         ),
     },
     "zh": {
-        "app_title": "Lab AJ — 默顿组合选择实验室（Merton Portfolio Choice）",
+        "app_title": "#40 · 默顿最优消费与投资组合",
         "app_subtitle": (
             "探索 CRRA 效用下的默顿连续时间最优消费-投资模型，模拟最优策略财富与消费路径（种子 42），"
             "并与全股票（100/0）、股债平衡（60/40）及全现金（0/100）基准策略对比。"
@@ -1132,7 +1132,7 @@ def plot_parameter_sensitivity(
 
 def main() -> None:
     st.set_page_config(
-        page_title="Lab AJ — Merton Portfolio Choice Lab",
+        page_title="#40 · Merton Portfolio Choice",
         layout="wide",
         initial_sidebar_state="expanded",
     )

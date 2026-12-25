@@ -28,8 +28,8 @@ TENOR_LABELS = ["3M", "6M", "1Y", "2Y", "3Y", "5Y", "7Y", "10Y", "15Y", "20Y", "
 # ==============================================================================
 TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "en": {
-        "page_title": "Lab AH — PCA Yield Curve Lab",
-        "app_title": "Lab AH — PCA Yield Curve Lab",
+        "page_title": "#38 · PCA Yield Curve",
+        "app_title": "#38 · PCA Yield Curve",
         "app_subtitle": (
             "Interactive Principal Component Analysis workbench for yield-curve dynamics: "
             "simulate daily curve shifts from a known 3-factor Level/Slope/Curvature model "
@@ -257,8 +257,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         ),
     },
     "zh": {
-        "page_title": "Lab AH — 主成分分析（PCA）收益率曲线实验室",
-        "app_title": "Lab AH — 主成分分析（PCA）收益率曲线实验室",
+        "page_title": "#38 · 收益率曲线主成分分析",
+        "app_title": "#38 · 收益率曲线主成分分析",
         "app_subtitle": (
             "面向收益率曲线动态的交互式 PCA 实验平台：基于已知三因子（水平/斜率/曲率）模型模拟"
             "每日利率变动（种子 42），使用纯 NumPy 特征分解恢复因子载荷，利用前三个主成分对多只"
@@ -911,7 +911,7 @@ def render_markdown_table(headers: List[str], rows: List[List[str]], alignments:
 # ==============================================================================
 def main() -> None:
     st.set_page_config(
-        page_title="Lab AH — PCA Yield Curve Lab",
+        page_title="#38 · PCA Yield Curve",
         layout="wide",
         initial_sidebar_state="expanded",
     )

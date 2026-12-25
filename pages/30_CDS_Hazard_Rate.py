@@ -1,4 +1,4 @@
-"""Lab Z — CDS Hazard Rate Lab: Standalone Bilingual Streamlit Application.
+"""#30 · CDS Hazard Rate: Standalone Bilingual Streamlit Application.
 
 Dependencies: Python standard library (math, typing), streamlit, numpy, matplotlib.
 No SciPy, no pandas.
@@ -21,7 +21,7 @@ import streamlit as st
 
 TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "en": {
-        "app_title": "Lab Z — CDS Hazard Rate Lab",
+        "app_title": "#30 · CDS Hazard Rate",
         "app_subtitle": (
             "Piecewise-constant hazard-rate bootstrapping from par CDS spreads (quarterly "
             "payments with accrued premium), off-market CDS pricing and upfronts, survival "
@@ -264,7 +264,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         ),
     },
     "zh": {
-        "app_title": "Lab Z — CDS 违约强度实验室 (CDS Hazard Rate Lab)",
+        "app_title": "#30 · CDS 违约强度与曲线拔靴",
         "app_subtitle": (
             "从平价 CDS 利差曲线自助法反推分段常数违约强度（含季度付息与违约应计保费）、"
             "非平价 CDS 定价与前期费用 (Upfront)、生存概率曲线、平行与关键期限 CS01 敏感性及数值基准验证。"
@@ -1057,7 +1057,7 @@ def markdown_table(headers: List[str], rows: List[List[str]]) -> str:
 # =============================================================================
 
 def main() -> None:
-    st.set_page_config(page_title="Lab Z — CDS Hazard Rate Lab", layout="wide")
+    st.set_page_config(page_title="#30 · CDS Hazard Rate", layout="wide")
 
     # Language toggle
     lang_choice = st.sidebar.radio(

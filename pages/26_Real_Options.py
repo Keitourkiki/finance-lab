@@ -1,4 +1,4 @@
-"""Lab V — Real Options Lab: Standalone Bilingual Streamlit Application.
+"""#26 · Real Options: Standalone Bilingual Streamlit Application.
 
 Dependencies: Python standard library (math, typing), streamlit, numpy, matplotlib.
 No SciPy, no pandas.
@@ -21,7 +21,7 @@ import streamlit as st
 
 TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "en": {
-        "app_title": "Lab V — Real Options Lab",
+        "app_title": "#26 · Real Options",
         "app_subtitle": (
             "Binomial lattice valuation for deferral (option to invest), expansion, and "
             "abandonment real options; comparison against static NPV; optimal investment "
@@ -309,7 +309,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         ),
     },
     "zh": {
-        "app_title": "Lab V — 实物期权实验室 (Real Options Lab)",
+        "app_title": "#26 · 实物期权与投资决策",
         "app_subtitle": (
             "基于二叉树格点对延迟投资期权、扩张期权与放弃期权进行估值；与静态 NPV 法则对比；"
             "求解最优投资触发阈值与边界；固定种子项目路径模拟及数值基准验证。"
@@ -1125,7 +1125,7 @@ def fmt_trigger(val: float) -> str:
 # =============================================================================
 
 def main() -> None:
-    st.set_page_config(page_title="Lab V — Real Options Lab", layout="wide")
+    st.set_page_config(page_title="#26 · Real Options", layout="wide")
 
     # Language toggle
     lang_choice = st.sidebar.radio(

@@ -1,5 +1,5 @@
 """
-Lab AD — Extreme Value Theory Lab
+#34 · Extreme Value Theory
 Standalone Streamlit application for Student-t return simulation, Peaks-Over-Threshold (POT)
 Generalized Pareto Distribution (GPD) estimation via pure-NumPy Grimshaw MLE, Mean-Excess
 and threshold-stability diagnostics, EVT VaR & Expected Shortfall vs. analytic Student-t
@@ -70,8 +70,8 @@ DEFAULT_VERIFY: Dict[str, float] = {
 # ---------------------------------------------------------------------------
 TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "en": {
-        "page_title": "Lab AD — Extreme Value Theory Lab",
-        "app_title": "Lab AD — Extreme Value Theory Lab",
+        "page_title": "#34 · Extreme Value Theory",
+        "app_title": "#34 · Extreme Value Theory",
         "app_subtitle": (
             "Student-t tail simulation (seed 42), pure-NumPy POT-GPD Maximum Likelihood Estimation, "
             "Mean-Excess diagnostics, EVT VaR & Expected Shortfall vs. analytic Student-t benchmarks, "
@@ -297,8 +297,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "chart_es_lbl": "Expected Shortfall (ES)",
     },
     "zh": {
-        "page_title": "Lab AD — 极值理论（EVT）实验室",
-        "app_title": "Lab AD — 极值理论（EVT）实验室",
+        "page_title": "#34 · 极值理论与尾部风险",
+        "app_title": "#34 · 极值理论与尾部风险",
         "app_subtitle": (
             "学生 t 分布厚尾收益模拟（种子 42）、纯 NumPy 超阈值（POT）广义帕累托分布（GPD）极大似然估计、"
             "平均超额函数诊断、EVT VaR / 预期亏空（ES）与解析 t 分位数对比及自动化数值验证。"

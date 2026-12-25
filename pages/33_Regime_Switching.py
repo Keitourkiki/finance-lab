@@ -1,5 +1,5 @@
 """
-Lab AC — Regime-Switching Lab
+#33 · Regime Switching
 Standalone Streamlit application for two-state Markov-switching return simulation,
 pure-NumPy Expectation-Maximization (Hamilton forward-backward / Baum-Welch) estimation,
 smoothed vs. filtered state inference, Markov chain dynamics, and automated verification.
@@ -76,8 +76,8 @@ DEFAULT_SOLVER: Dict[str, float] = {
 # ---------------------------------------------------------------------------
 TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "en": {
-        "page_title": "Lab AC — Regime-Switching Lab",
-        "app_title": "Lab AC — Regime-Switching Lab",
+        "page_title": "#33 · Regime Switching",
+        "app_title": "#33 · Regime Switching",
         "app_subtitle": (
             "Two-state Bull/Bear Markov-switching simulation, pure-NumPy EM (forward-backward) "
             "estimation, smoothed state probability recovery, and automated verification."
@@ -316,8 +316,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "chart_pi0_lbl": "Stationary π_0",
     },
     "zh": {
-        "page_title": "Lab AC — 状态切换（Regime-Switching）实验室",
-        "app_title": "Lab AC — 状态切换（Regime-Switching）实验室",
+        "page_title": "#33 · 马尔可夫区制转换",
+        "app_title": "#33 · 马尔可夫区制转换",
         "app_subtitle": (
             "两状态牛市/熊市马尔可夫切换收益模拟、纯 NumPy EM（前向-后向）参数估计、"
             "平滑状态概率识别及自动化数值验证。"

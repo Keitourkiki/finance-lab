@@ -340,8 +340,8 @@ def compute_convergence_series(S, K, T, r, sigma, option_type, q, max_n):
 
 TEXT = {
     "en": {
-        "page_title": "Lab B — Binomial Tree Pricing Lab",
-        "title": "Lab B — Binomial Tree Pricing Lab",
+        "page_title": "#06 · Binomial Tree",
+        "title": "#06 · Binomial Tree",
         "subtitle": (
             "Price European and American options on a Cox-Ross-Rubinstein (CRR) binomial lattice, "
             "visualize early-exercise nodes at small step counts, track convergence toward Black-Scholes, "
@@ -495,8 +495,8 @@ TEXT = {
         "cjk_font_fallback_note": "Note: Plot axes use English/symbolic labels because no CJK font was detected on this system.",
     },
     "zh": {
-        "page_title": "实验 B — 二叉树期权定价实验室",
-        "title": "实验 B — 二叉树期权定价实验室（Binomial Tree Pricing Lab）",
+        "page_title": "#06 · 二叉树期权定价",
+        "title": "#06 · 二叉树期权定价",
         "subtitle": (
             "基于 Cox-Ross-Rubinstein (CRR) 二叉树为欧式与美式期权定价，小步数下直观可视化节点与提前行权边界，"
             "追踪价格随步数向 Black-Scholes 收敛的过程，并实时检验三大理论性质。"
@@ -1044,7 +1044,7 @@ def cb_preset_div_call():
 
 def main():
     st.set_page_config(
-        page_title="Lab B — Binomial Tree Pricing Lab",
+        page_title="#06 · Binomial Tree",
         page_icon="🌳",
         layout="wide",
     )

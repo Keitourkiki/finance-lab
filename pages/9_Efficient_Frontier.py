@@ -293,8 +293,8 @@ def two_asset_closed_form(mu1, mu2, sig1, sig2, rho, rf):
 
 TEXT = {
     "en": {
-        "page_title": "Lab E — Efficient Frontier Lab",
-        "title": "Lab E — Efficient Frontier Lab",
+        "page_title": "#09 · Efficient Frontier",
+        "title": "#09 · Efficient Frontier",
         "subtitle": (
             "Optimize multi-asset portfolios with Markowitz mean-variance linear algebra (pure NumPy), "
             "plot the Efficient Frontier and Capital Allocation Line, inspect Minimum-Variance and "
@@ -441,8 +441,8 @@ TEXT = {
         "cjk_font_fallback_note": "Note: Plot axes use English/symbolic labels because no CJK font was detected on this system.",
     },
     "zh": {
-        "page_title": "实验 E — 有效前沿与马科维茨组合优化实验室",
-        "title": "实验 E — 有效前沿实验室（Efficient Frontier Lab）",
+        "page_title": "#09 · 马科维茨有效前沿",
+        "title": "#09 · 马科维茨有效前沿",
         "subtitle": (
             "使用纯 NumPy 线性代数实现 3–5 资产马科维茨均值-方差优化，绘制有效前沿与资本配置线（CAL），"
             "对比最小方差组合与切点组合权重，并实时核验四项核心数学检验。"
@@ -952,7 +952,7 @@ def cb_fix_correlation(n_assets):
 
 def main():
     st.set_page_config(
-        page_title="Lab E — Efficient Frontier Lab",
+        page_title="#09 · Efficient Frontier",
         page_icon="📊",
         layout="wide",
     )

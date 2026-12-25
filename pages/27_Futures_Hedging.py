@@ -1,4 +1,4 @@
-"""Lab W — Futures Hedging Lab: Standalone Bilingual Streamlit Application.
+"""#27 · Futures Hedging: Standalone Bilingual Streamlit Application.
 
 Dependencies: Python standard library (math, typing), streamlit, numpy, matplotlib.
 No SciPy, no pandas.
@@ -21,7 +21,7 @@ import streamlit as st
 
 TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "en": {
-        "app_title": "Lab W — Futures Hedging Lab",
+        "app_title": "#27 · Futures Hedging",
         "app_subtitle": (
             "Minimum-variance hedge ratio estimation with basis risk (seed 42), "
             "in-sample vs out-of-sample hedge effectiveness, causal rolling hedge ratios, "
@@ -285,7 +285,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         ),
     },
     "zh": {
-        "app_title": "Lab W — 期货对冲实验室 (Futures Hedging Lab)",
+        "app_title": "#27 · 期货套期保值",
         "app_subtitle": (
             "含基差风险的最小方差对冲比率估计（种子 42）、样本内与样本外对冲有效性分离评估、"
             "因果滚动对冲比率、跨品种交叉对冲与数值基准验证。"
@@ -810,7 +810,7 @@ def markdown_table(headers: List[str], rows: List[List[str]]) -> str:
 # =============================================================================
 
 def main() -> None:
-    st.set_page_config(page_title="Lab W — Futures Hedging Lab", layout="wide")
+    st.set_page_config(page_title="#27 · Futures Hedging", layout="wide")
 
     # Language toggle
     lang_choice = st.sidebar.radio(

@@ -102,8 +102,8 @@ RATING_COLORS = {
 
 TEXTS = {
     "en": {
-        "page_title": "Lab AI — Portfolio Credit Risk Lab (CreditMetrics)",
-        "app_title": "Lab AI — Portfolio Credit Risk Lab (CreditMetrics Style)",
+        "page_title": "#39 · Portfolio Credit Risk",
+        "app_title": "#39 · Portfolio Credit Risk",
         "app_subtitle": (
             "Simulate correlated 1-year credit rating migrations with a one-factor Gaussian copula, "
             "revalue each bond with rating-specific credit spreads, and quantify portfolio EL, VaR, "
@@ -344,8 +344,8 @@ TEXTS = {
         ),
     },
     "zh": {
-        "page_title": "Lab AI — 组合信用风险实验室（CreditMetrics 风格）",
-        "app_title": "Lab AI — 组合信用风险实验室（CreditMetrics 风格）",
+        "page_title": "#39 · 投资组合信用风险",
+        "app_title": "#39 · 投资组合信用风险",
         "app_subtitle": (
             "使用单因子高斯 Copula 模拟相关的 1 年期信用评级迁移，结合分评级信用利差重估每只债券，"
             "并计算组合预期损失（EL）、在险价值（VaR）与预期亏损（ES）。"
@@ -1401,7 +1401,7 @@ def plot_correlation_sensitivity(
 
 def main() -> None:
     st.set_page_config(
-        page_title="Lab AI — Portfolio Credit Risk Lab (CreditMetrics)",
+        page_title="#39 · Portfolio Credit Risk",
         layout="wide",
         initial_sidebar_state="expanded",
     )

@@ -451,8 +451,8 @@ def merton_logreturn_pdf(x_grid, T, r, q, sigma, lam, mu_j, sigma_j):
 
 TEXT = {
     "en": {
-        "page_title": "Lab P — Merton Jump-Diffusion Lab",
-        "title": "Lab P — Merton Jump-Diffusion Lab",
+        "page_title": "#20 · Merton Jump-Diffusion",
+        "title": "#20 · Merton Jump-Diffusion",
         "subtitle": (
             "Price European options under Merton's (1976) jump-diffusion model via (a) exact Poisson-weighted "
             "Black-Scholes series and (b) seed-fixed compound-Poisson Monte Carlo, inspect the implied-volatility "
@@ -596,8 +596,8 @@ TEXT = {
         "cjk_font_fallback_note": "Note: Plot axes use English/symbolic labels because no CJK font was detected on this system.",
     },
     "zh": {
-        "page_title": "实验 P — Merton 跳跃扩散期权定价实验室",
-        "title": "实验 P — Merton 跳跃扩散期权定价实验室（Merton Jump-Diffusion Lab）",
+        "page_title": "#20 · 默顿跳跃扩散模型",
+        "title": "#20 · 默顿跳跃扩散模型",
         "subtitle": (
             "在 Merton (1976) 跳跃扩散模型下，分别通过 (a) 泊松加权 Black-Scholes 解析级数与 (b) 固定种子复合泊松蒙特卡洛"
             "为欧式期权定价，绘制隐含波动率微笑与偏斜翻转特征，并实时核验四项核心数学性质。"
@@ -1140,7 +1140,7 @@ def cb_load_preset(preset_key):
 
 def main():
     st.set_page_config(
-        page_title="Lab P — Merton Jump-Diffusion Lab",
+        page_title="#20 · Merton Jump-Diffusion",
         page_icon="⚡",
         layout="wide",
     )
