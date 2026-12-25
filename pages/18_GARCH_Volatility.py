@@ -301,6 +301,49 @@ def fit_garch11_mle(returns_tuple):
     }
 
 
+def garch_mle_asymptotic_se(
+    theta_hat: tuple[float, float, float] | np.ndarray,
+    returns: np.ndarray,
+    nll_fn,
+) -> tuple[float, float, float, float]:
+    """Compute observed-Fisher asymptotic SEs for (omega, alpha, beta, persistence)."""
+    th = np.asarray(theta_hat, dtype=float)
+    eps = np.array([max(abs(th[i]) * 1e-3, 1e-8) for i in range(3)], dtype=float)
+    f0 = float(nll_fn(th, returns))
+    hess = np.zeros((3, 3), dtype=float)
+
+    for i in range(3):
+        ei = np.zeros(3, dtype=float)
+        ei[i] = eps[i]
+        hess[i, i] = (
+            float(nll_fn(th + ei, returns))
+            - 2.0 * f0
+            + float(nll_fn(th - ei, returns))
+        ) / (eps[i] ** 2)
+        for j in range(i + 1, 3):
+            ej = np.zeros(3, dtype=float)
+            ej[j] = eps[j]
+            mixed = (
+                float(nll_fn(th + ei + ej, returns))
+                - float(nll_fn(th + ei - ej, returns))
+                - float(nll_fn(th - ei + ej, returns))
+                + float(nll_fn(th - ei - ej, returns))
+            ) / (4.0 * eps[i] * eps[j])
+            hess[i, j] = hess[j, i] = mixed
+
+    # Guard against near-singular Hessian on extreme user slider inputs
+    try:
+        eigvals = np.linalg.eigvalsh(hess)
+        cov = np.linalg.inv(hess) if np.all(eigvals > 0.0) else np.linalg.pinv(hess)
+    except np.linalg.LinAlgError:
+        cov = np.linalg.pinv(hess)
+
+    se_vec = np.sqrt(np.maximum(np.diag(cov), 0.0))
+    var_pers = cov[1, 1] + cov[2, 2] + 2.0 * cov[1, 2]
+    se_pers = math.sqrt(max(float(var_pers), 0.0))
+    return float(se_vec[0]), float(se_vec[1]), float(se_vec[2]), se_pers
+
+
 def forecast_garch11_term_structure(omega, alpha, beta, last_r, last_sigma2, horizon):
     """
     Compute multi-step-ahead GARCH(1,1) variance forecasts h = 1, ..., horizon:
@@ -418,7 +461,7 @@ TEXT = {
         "sec4_header": "4. Verification Panel — Reference Values & Error Checks",
         "verif_intro": (
             "This panel automatically audits four core GARCH(1,1) properties: "
-            "(1) MLE parameter recovery of true simulation parameters within finite-sample tolerance, "
+            "(1) MLE parameter recovery of true simulation parameters within 3 asymptotic standard errors (Wald test), "
             "(2) one-step forecast variance matching the exact recursion, "
             "(3) unconditional variance = ω/(1 − α − β) identity, and "
             "(4) log-likelihood at MLE estimates >= log-likelihood at true parameters minus tolerance."
@@ -433,12 +476,17 @@ TEXT = {
         "check1_title": "Check 1 — Estimated Parameters Recover True Simulation Parameters",
         "check1_desc": (
             "Compares MLE estimates (ω̂, α̂, β̂) and persistence against true simulation parameters "
-            "(tolerance scales cleanly with 1/√T for finite-sample estimation noise)."
+            "using observed Fisher-information asymptotic standard errors (|z| <= 3.0 Wald criterion)."
         ),
-        "lbl_c1_omega": "Baseline ω Recovery (relative error <= 60%)",
-        "lbl_c1_alpha": "ARCH α Recovery (tol <= {tol:.3f})",
-        "lbl_c1_beta": "GARCH β Recovery (tol <= {tol:.3f})",
-        "lbl_c1_pers": "Persistence (α + β) Recovery (tol <= {tol:.3f})",
+        "check1_justification": (
+            "Statistical criterion (3-SE Wald test): GARCH(1,1) MLEs are asymptotically normal with covariance estimated by the inverse observed Fisher information H(θ̂)⁻¹ (delta method for persistence α+β). Because ω̂ and β̂ are negatively collinear along the unconditional-variance ridge at finite sample sizes (e.g. n = 2,000), recovery is evaluated by |θ̂ − θ| / SE(θ̂) ≤ 3.0 (99.7% confidence band) rather than arbitrary fixed cutoffs."
+        ),
+        "verif_se": "SE (Fisher)",
+        "verif_z": "|z|",
+        "lbl_c1_omega": "Baseline ω Recovery (|z| <= 3.0)",
+        "lbl_c1_alpha": "ARCH α Recovery (|z| <= 3.0)",
+        "lbl_c1_beta": "GARCH β Recovery (|z| <= 3.0)",
+        "lbl_c1_pers": "Persistence (α + β) Recovery (|z| <= 3.0)",
         "check2_title": "Check 2 — One-Step Forecast Variance Matches the Recursion",
         "check2_desc": (
             "Verifies σ̂²_{T+1} from the forecast engine against direct manual evaluation of "
@@ -540,7 +588,7 @@ TEXT = {
         "sec4_header": "4. 数值验证面板 — 参考值与误差校验",
         "verif_intro": (
             "本面板实时检验 GARCH(1,1) 模型的四项核心性质："
-            "(1) MLE 估计参数在有限样本容差内还原真实模拟参数；"
+            "(1) MLE 估计参数在 3 倍渐近标准误（Wald 检验）内还原真实模拟参数；"
             "(2) 一步向前预测方差精确满足递推公式；"
             "(3) 无条件方差 = ω/(1 − α − β) 恒等式；"
             "(4) 估计参数处的对数似然值不低于真实参数处的对数似然值。"
@@ -553,11 +601,16 @@ TEXT = {
         "verif_error": "误差 / 余量",
         "verif_status": "状态",
         "check1_title": "校验 1 — MLE 估计参数还原真实模拟参数",
-        "check1_desc": "对比 MLE 估计值 (ω̂, α̂, β̂) 及持续性与真实数据生成参数（容差按有限样本 1/√T 尺度合理设定）。",
-        "lbl_c1_omega": "基准项 ω 还原（相对误差 <= 60%）",
-        "lbl_c1_alpha": "ARCH 系数 α 还原（容差 <= {tol:.3f}）",
-        "lbl_c1_beta": "GARCH 系数 β 还原（容差 <= {tol:.3f}）",
-        "lbl_c1_pers": "持续性 (α + β) 还原（容差 <= {tol:.3f}）",
+        "check1_desc": "使用观测 Fisher 信息渐近标准误对比 MLE 估计值 (ω̂, α̂, β̂) 及持续性与真实数据生成参数（|z| <= 3.0 Wald 判定）。",
+        "check1_justification": (
+            "统计判定依据（3 倍标准误 Wald 检验）：GARCH(1,1) 极大似然估计量具有渐近正态性，其渐近协方差由观测 Fisher 信息矩阵的逆 H(θ̂)⁻¹ 给出（持续性 α+β 采用 Delta 方法）。由于有限样本下（如 n = 2,000）ω̂ 与 β̂ 沿无条件方差脊线呈强负相关，参数还原检验采用 |θ̂ − θ| / SE(θ̂) ≤ 3.0（99.7% 置信区间），而非固定绝对/百分比阈值。"
+        ),
+        "verif_se": "标准误 SE（Fisher）",
+        "verif_z": "|z|",
+        "lbl_c1_omega": "基准项 ω 还原（|z| <= 3.0）",
+        "lbl_c1_alpha": "ARCH 系数 α 还原（|z| <= 3.0）",
+        "lbl_c1_beta": "GARCH 系数 β 还原（|z| <= 3.0）",
+        "lbl_c1_pers": "持续性 (α + β) 还原（|z| <= 3.0）",
         "check2_title": "校验 2 — 一步预测方差精确匹配 GARCH(1,1) 递推公式",
         "check2_desc": "核验预测模块输出的一步预测方差 σ̂²_{T+1} 与直接递推公式 ω̂ + α̂·r²_T + β̂·σ̂²_T 是否完全一致。",
         "lbl_c2_est": "MLE 一步预测 σ̂²_{T+1} vs. ω̂ + α̂·r²_T + β̂·σ̂²_T",
@@ -1072,52 +1125,97 @@ def main():
     st.subheader(t["check1_title"])
     st.caption(t["check1_desc"])
 
-    # Finite-sample tolerance scales cleanly with 1/sqrt(T)
+    # Wald recovery check: observed Fisher-information asymptotic SEs.
+    # scale_t is retained for the Check 3 empirical sample-variance bound.
     scale_t = math.sqrt(2000.0 / float(n_obs))
-    tol_a = 0.04 * scale_t
-    tol_b = 0.05 * scale_t
-    tol_p = 0.04 * scale_t
 
-    rel_err_w = abs(mle_res["omega"] - omega_true) / max(omega_true, 1e-12)
     err_a = abs(mle_res["alpha"] - alpha_true)
     err_b = abs(mle_res["beta"] - beta_true)
     err_p = abs(mle_res["persistence"] - pers_true)
+
+    WALD_Z_TOL = 3.0
+
+    def nll_wrapper(params, rets):
+        return -garch11_log_likelihood(
+            rets,
+            float(params[0]),
+            float(params[1]),
+            float(params[2]),
+            init_var=mle_res["sample_var"],
+        )
+
+    se_omega, se_alpha, se_beta, se_pers = garch_mle_asymptotic_se(
+        (mle_res["omega"], mle_res["alpha"], mle_res["beta"]),
+        sim_res["returns"],
+        nll_wrapper,
+    )
+    z_omega = abs(mle_res["omega"] - omega_true) / se_omega if se_omega > 0 else float("inf")
+    z_alpha = abs(mle_res["alpha"] - alpha_true) / se_alpha if se_alpha > 0 else float("inf")
+    z_beta = abs(mle_res["beta"] - beta_true) / se_beta if se_beta > 0 else float("inf")
+    z_pers = (
+        abs((mle_res["alpha"] + mle_res["beta"]) - (alpha_true + beta_true)) / se_pers
+        if se_pers > 0
+        else float("inf")
+    )
+
+    omega_ok = z_omega <= WALD_Z_TOL
+    alpha_ok = z_alpha <= WALD_Z_TOL
+    beta_ok = z_beta <= WALD_Z_TOL
+    pers_ok = z_pers <= WALD_Z_TOL
+    recovery_ok = bool(omega_ok and alpha_ok and beta_ok and pers_ok)
 
     c1_rows = [
         [
             t["lbl_c1_omega"],
             f"{omega_true:.5e}",
             f"{mle_res['omega']:.5e}",
-            f"{rel_err_w * 100.0:.2f}% rel",
-            t["badge_pass"] if rel_err_w <= 0.60 * scale_t else t["badge_fail"],
+            f"{abs(mle_res['omega'] - omega_true):.2e}",
+            f"{se_omega:.3e}",
+            f"{z_omega:.2f}",
+            t["badge_pass"] if omega_ok else t["badge_fail"],
         ],
         [
-            t["lbl_c1_alpha"].format(tol=tol_a),
+            t["lbl_c1_alpha"],
             f"{alpha_true:.5f}",
             f"{mle_res['alpha']:.5f}",
             f"{err_a:.5f}",
-            t["badge_pass"] if err_a <= tol_a else t["badge_fail"],
+            f"{se_alpha:.5f}",
+            f"{z_alpha:.2f}",
+            t["badge_pass"] if alpha_ok else t["badge_fail"],
         ],
         [
-            t["lbl_c1_beta"].format(tol=tol_b),
+            t["lbl_c1_beta"],
             f"{beta_true:.5f}",
             f"{mle_res['beta']:.5f}",
             f"{err_b:.5f}",
-            t["badge_pass"] if err_b <= tol_b else t["badge_fail"],
+            f"{se_beta:.5f}",
+            f"{z_beta:.2f}",
+            t["badge_pass"] if beta_ok else t["badge_fail"],
         ],
         [
-            t["lbl_c1_pers"].format(tol=tol_p),
+            t["lbl_c1_pers"],
             f"{pers_true:.5f}",
             f"{mle_res['persistence']:.5f}",
             f"{err_p:.5f}",
-            t["badge_pass"] if err_p <= tol_p else t["badge_fail"],
+            f"{se_pers:.5f}",
+            f"{z_pers:.2f}",
+            t["badge_pass"] if pers_ok else t["badge_fail"],
         ],
     ]
     render_markdown_table(
-        [t["verif_metric"], t["verif_ref"], t["verif_computed"], t["verif_error"], t["verif_status"]],
+        [
+            t["verif_metric"],
+            t["verif_ref"],
+            t["verif_computed"],
+            t["verif_error"],
+            t["verif_se"],
+            t["verif_z"],
+            t["verif_status"],
+        ],
         c1_rows,
-        alignments=["left", "right", "right", "right", "center"],
+        alignments=["left", "right", "right", "right", "right", "right", "center"],
     )
+    st.caption(t["check1_justification"])
 
     # --- Check 2: One-Step Forecast Variance Matches the Recursion ---
     st.subheader(t["check2_title"])
@@ -1241,26 +1339,19 @@ def main():
         render_verification_panel(
             [
                 VerificationCheck(
-                    name_en="MLE parameter recovery (\u03c9, \u03b1, \u03b2)",
-                    name_zh="\u6781\u5927\u4f3c\u7136\u53c2\u6570\u8fd8\u539f\uff08\u03c9, \u03b1, \u03b2\uff09",
-                    passed=bool(
-                        rel_err_w <= 0.60 * scale_t
-                        and err_a <= tol_a
-                        and err_b <= tol_b
-                        and err_p <= tol_p
-                    ),
-                    expected=float(alpha_true),
-                    actual=float(mle_res["alpha"]),
-                    tolerance=float(tol_a),
+                    name_en="MLE parameter recovery (ω, α, β, α+β)",
+                    name_zh="极大似然参数还原（ω, α, β, α+β）",
+                    passed=recovery_ok,
+                    expected="<= 3.0 SE",
+                    actual=f"max |z| = {max(z_omega, z_alpha, z_beta, z_pers):.2f} SE",
+                    tolerance="3.0 SE",
                     detail_en=(
-                        f"\u03b1 shown; \u03c9 rel err {rel_err_w * 100.0:.2f}%, "
-                        f"\u03b2 err {err_b:.4f} (tol {tol_b:.4f}), "
-                        f"persistence err {err_p:.4f} (tol {tol_p:.4f})"
+                        f"|z|: ω {z_omega:.2f}, α {z_alpha:.2f}, "
+                        f"β {z_beta:.2f}, α+β {z_pers:.2f} (observed Fisher SEs)"
                     ),
                     detail_zh=(
-                        f"\u663e\u793a \u03b1\uff1b\u03c9 \u76f8\u5bf9\u8bef\u5dee {rel_err_w * 100.0:.2f}%\uff0c"
-                        f"\u03b2 \u8bef\u5dee {err_b:.4f}\uff08\u5bb9\u5dee {tol_b:.4f}\uff09\uff0c"
-                        f"\u6301\u7eed\u6027\u8bef\u5dee {err_p:.4f}\uff08\u5bb9\u5dee {tol_p:.4f}\uff09"
+                        f"|z|：ω {z_omega:.2f}，α {z_alpha:.2f}，"
+                        f"β {z_beta:.2f}，α+β {z_pers:.2f}（观测 Fisher 标准误）"
                     ),
                 ),
                 VerificationCheck(

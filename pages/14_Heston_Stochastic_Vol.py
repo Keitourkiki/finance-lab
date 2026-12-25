@@ -634,7 +634,12 @@ TEXT = {
         "c1_col_bs": "Black-Scholes Call",
         "lbl_c1_small_xi": "Heston CF at ξ = 1e-4 (θ = v₀) vs. Black-Scholes",
         "lbl_c1_zero_xi": "Heston CF at ξ = 0.0 (θ = v₀) vs. Black-Scholes",
-        "lbl_c1_mono": "Error Shrinks Monotonically (ξ = 0.50 → 1e-4)",
+        "lbl_c1_mono": "Small-ξ monotone decay (ξ ≤ 0.05) & limit convergence",
+        "c1_zero_crossing_note": (
+            "Note: For ρ < 0, skew (∝ ρξ) and vol-of-vol convexity (∝ ξ²) can partially offset at moderate ξ, "
+            "producing a zero-crossing in signed error; |error| decays monotonically in the asymptotic "
+            "small-ξ regime (ξ ≤ 0.05) down to < 1e-6 at ξ = 0."
+        ),
         "check2_title": "Check 2 — Monte Carlo vs. Semi-Analytic CF Agreement Within Standard Error",
         "check2_desc": (
             "Compares Antithetic Full-Truncation Euler MC against semi-analytic Heston CF pricing within 3.5 standard errors "
@@ -761,7 +766,11 @@ TEXT = {
         "c1_col_bs": "Black-Scholes 看涨",
         "lbl_c1_small_xi": "ξ = 1e-4（θ = v₀）时 Heston CF vs. Black-Scholes",
         "lbl_c1_zero_xi": "ξ = 0.0（θ = v₀）时 Heston CF vs. Black-Scholes",
-        "lbl_c1_mono": "误差随 ξ 缩小单调递减 (0.50 → 1e-4)",
+        "lbl_c1_mono": "小 ξ 区间单调收敛（ξ ≤ 0.05）与极限逼近",
+        "c1_zero_crossing_note": (
+            "说明：当 ρ < 0 时，偏度项（∝ ρξ）与波动率的波动率凸性项（∝ ξ²）在中等 ξ 处可能相互抵消，"
+            "使带符号误差穿过零点；在渐近小 ξ 区间（ξ ≤ 0.05）内，|误差| 单调递减并于 ξ = 0 处收敛至 < 1e-6。"
+        ),
         "check2_title": "校验 2 — 蒙特卡洛与半解析特征函数积分在标准误内一致",
         "check2_desc": "在 3.5 倍标准误容差内检验全截断对偶 MC 与半解析特征函数价格的一致性，并交叉核验 Lewis 与 Gil-Pelaez 两种独立傅里叶积分算法。",
         "lbl_c2_curr_call": "当前参数看涨期权：全截断 MC vs. CF（3.5 SE 容差）",
@@ -1465,12 +1474,26 @@ def main():
         c1_sweep_rows,
         alignments=["right", "right", "right", "right"],
     )
+    st.caption(t["c1_zero_crossing_note"])
 
     err_xi_1e4 = xi_errs[-2]
     err_xi_0 = xi_errs[-1]
-    mono_xi_ok = (err_xi_1e4 < xi_errs[0]) and all(
-        xi_errs[i + 1] <= xi_errs[i] + 1e-12 for i in range(len(xi_errs) - 2)
+    # Strict limit checks unchanged (xi = 0 check is stricter than 1e-6 on this page).
+    limit_1e4_ok = err_xi_1e4 < 1e-3
+    limit_0_ok = err_xi_0 < 1e-8
+    # For rho < 0 the signed error can cross zero at moderate xi (skew vs.
+    # vol-of-vol convexity), so |err| is not globally monotone; require
+    # monotone decay in the asymptotic small-xi tail plus overall decay.
+    # xi_sweep is in descending order: [0.50, 0.20, 0.05, 0.01, 1e-4, 0.0].
+    small_xi_errs = [
+        err for xi_val, err in zip(xi_sweep, xi_errs, strict=True) if xi_val <= 0.05
+    ]
+    tail_monotone = len(small_xi_errs) >= 2 and all(
+        small_xi_errs[i] >= small_xi_errs[i + 1] - 1e-12
+        for i in range(len(small_xi_errs) - 1)
     )
+    overall_decay = xi_errs[-1] < xi_errs[-2] < xi_errs[0]
+    bs_limit_monotone_ok = bool(tail_monotone and overall_decay)
 
     render_markdown_table(
         [t["verif_metric"], t["verif_ref"], t["verif_computed"], t["verif_error"], t["verif_status"]],
@@ -1480,21 +1503,21 @@ def main():
                 f"{bs_ref_v0:.8f}",
                 f"{xi_prices[-2]:.8f}",
                 f"{err_xi_1e4:.2e}",
-                t["badge_pass"] if err_xi_1e4 < 1e-3 else t["badge_fail"],
+                t["badge_pass"] if limit_1e4_ok else t["badge_fail"],
             ],
             [
                 t["lbl_c1_zero_xi"],
                 f"{bs_ref_v0:.8f}",
                 f"{xi_prices[-1]:.8f}",
                 f"{err_xi_0:.2e}",
-                t["badge_pass"] if err_xi_0 < 1e-8 else t["badge_fail"],
+                t["badge_pass"] if limit_0_ok else t["badge_fail"],
             ],
             [
                 t["lbl_c1_mono"],
-                "e(0.50) >= ... >= e(1e-4)",
-                f"{xi_errs[0]:.2e} → {err_xi_1e4:.2e}",
-                f"ratio {xi_errs[0] / max(err_xi_1e4, 1e-16):.1e}x",
-                t["badge_pass"] if mono_xi_ok else t["badge_fail"],
+                "e(0.05) >= e(0.01) >= e(1e-4) >= e(0)",
+                f"{small_xi_errs[0]:.2e} → {err_xi_0:.2e}",
+                f"ratio {small_xi_errs[0] / max(err_xi_0, 1e-16):.1e}x",
+                t["badge_pass"] if bs_limit_monotone_ok else t["badge_fail"],
             ],
         ],
         alignments=["left", "right", "right", "right", "center"],
@@ -1645,18 +1668,20 @@ def main():
                     name_en="Black–Scholes limit (vol-of-vol → 0)",
                     name_zh="波动率的波动率趋零收敛至 Black–Scholes",
                     passed=bool(
-                        err_xi_1e4 < 1e-3 and err_xi_0 < 1e-8 and mono_xi_ok
+                        limit_1e4_ok and limit_0_ok and bs_limit_monotone_ok
                     ),
                     expected=bs_ref_v0,
                     actual=xi_prices[-1],
                     tolerance=1e-8,
                     detail_en=(
                         f"xi=1e-4 err {err_xi_1e4:.2e} (tol 1e-3); "
-                        f"error sweep monotonic: {mono_xi_ok}"
+                        f"small-xi (xi <= 0.05) monotone decay & overall decay: "
+                        f"{bs_limit_monotone_ok}"
                     ),
                     detail_zh=(
                         f"ξ=1e-4 误差 {err_xi_1e4:.2e}（容差 1e-3）；"
-                        f"误差扫描单调：{mono_xi_ok}"
+                        f"小 ξ 区间（ξ ≤ 0.05）单调递减与整体衰减："
+                        f"{bs_limit_monotone_ok}"
                     ),
                 ),
                 VerificationCheck(

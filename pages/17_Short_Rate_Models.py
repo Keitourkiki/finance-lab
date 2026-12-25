@@ -236,7 +236,7 @@ def cir_long_run_yield(kappa, theta, sigma):
 
 
 # -----------------------------------------------------------------------------
-# Seed-Fixed Antithetic Monte Carlo Engines (Vasicek Exact & CIR Full-Truncation)
+# Seed-Fixed Monte Carlo Engines (Vasicek Exact Antithetic & CIR Exact Transition)
 # -----------------------------------------------------------------------------
 
 def simulate_vasicek_mc(r0, T, kappa, theta, sigma, n_steps=120, n_paths=20000, seed=DEFAULT_SEED, store_paths=True):
@@ -317,82 +317,93 @@ def simulate_vasicek_mc(r0, T, kappa, theta, sigma, n_steps=120, n_paths=20000, 
 
 def simulate_cir_mc(r0, T, kappa, theta, sigma, n_steps=120, n_paths=20000, seed=DEFAULT_SEED, store_paths=True):
     """
-    Simulate CIR short-rate paths via Lord-Koekkoek-Van Dijk Full-Truncation Euler
-    with antithetic variates (+Z / -Z):
-        r_eff_k   = max(r_tilde_k, 0)
-        r_tilde_{k+1} = r_tilde_k + kappa*(theta - r_eff_k)*dt + sigma*sqrt(r_eff_k*dt)*Z
+    Simulate CIR short-rate paths with the exact scaled noncentral chi-square
+    transition law (Glasserman 2004, Sec. 3.4):
 
-    The reported and discounted CIR short rate r_eff_k = max(r_tilde_k, 0) stays
-    strictly non-negative (>= 0) on every path and every step.
+        r_{t+dt} | r_t ~ c * chi'^2_d(lambda),
+        c = sigma^2 * (1 - exp(-kappa * dt)) / (4 * kappa),
+        d = 4 * kappa * theta / sigma^2,
+        lambda = r_t * exp(-kappa * dt) / c.
+
+    Exact transition sampling is unbiased for the state dynamics (no Euler
+    drift/discretization bias) and keeps r_t >= 0 strictly by distribution
+    support, even when the Feller condition is violated.  Because noncentral
+    chi-square draws do not pair antithetically like Gaussian draws, the ZCB
+    Monte Carlo mean and standard error are computed directly over all
+    n_paths trajectories with trapezoidal discounting (no antithetic pairing
+    for CIR).  The legacy ``r_end_pos`` / ``r_end_neg`` and ``disc_pos`` /
+    ``disc_neg`` entries are retained only for return-shape compatibility as
+    the first/second independent halves of the paths (not antithetic pairs),
+    and ``truncation_rate`` is 0.0 because the exact transition truncates
+    nothing.
     """
-    half = max(2, int(n_paths) // 2)
+    N = max(2, int(n_paths))
     M = max(10, int(n_steps))
     dt = float(T) / float(M)
-    sqrt_dt = math.sqrt(dt)
 
     rng = np.random.default_rng(int(seed))
-    rt_pos = np.full(half, max(0.0, float(r0)), dtype=np.float64)
-    rt_neg = np.full(half, max(0.0, float(r0)), dtype=np.float64)
-    re_pos = rt_pos.copy()
-    re_neg = rt_neg.copy()
+    paths = np.empty((N, M + 1), dtype=np.float64)
+    paths[:, 0] = max(0.0, float(r0))
 
-    int_pos = 0.5 * dt * re_pos
-    int_neg = 0.5 * dt * re_neg
-
-    n_vis = min(30, half)
-    if store_paths:
-        vis_paths = np.empty((n_vis, M + 1), dtype=np.float64)
-        vis_paths[:, 0] = re_pos[:n_vis]
+    if sigma == 0.0:
+        exp_kdt = math.exp(-kappa * dt)
+        for step in range(M):
+            paths[:, step + 1] = paths[:, step] * exp_kdt + theta * (1.0 - exp_kdt)
     else:
-        vis_paths = None
+        exp_kdt = math.exp(-kappa * dt)
+        if kappa > 0.0:
+            c = (sigma * sigma * (1.0 - exp_kdt)) / (4.0 * kappa)
+            df = (4.0 * kappa * theta) / (sigma * sigma)
+        else:
+            c = 0.25 * sigma * sigma * dt
+            df = 0.0
 
-    min_rate = float(min(np.min(re_pos), np.min(re_neg)))
-    trunc_hits = 0
-    total_steps = (2 * half) * M
+        for step in range(M):
+            r_prev = np.maximum(paths[:, step], 0.0)
+            nonc = (r_prev * exp_kdt) / c
+            pos = nonc > 0.0
+            if df > 0.0 and np.all(pos):
+                r_next = c * rng.noncentral_chisquare(df, nonc)
+            else:
+                r_next = np.zeros(N, dtype=np.float64)
+                if np.any(pos):
+                    if df > 0.0:
+                        r_next[pos] = c * rng.noncentral_chisquare(df, nonc[pos])
+                    else:
+                        p_cnt = rng.poisson(0.5 * nonc[pos])
+                        nz = p_cnt > 0
+                        tmp = np.zeros_like(nonc[pos])
+                        if np.any(nz):
+                            tmp[nz] = c * rng.chisquare(2.0 * p_cnt[nz])
+                        r_next[pos] = tmp
+                if df > 0.0 and np.any(~pos):
+                    r_next[~pos] = c * rng.chisquare(df, size=int(np.sum(~pos)))
+            paths[:, step + 1] = r_next
 
-    for k in range(1, M + 1):
-        z = rng.standard_normal(half)
+    # Trapezoidal discounting; MC mean/SE over all n_paths (no pairing).
+    integrals = 0.5 * dt * np.sum(paths[:, :-1] + paths[:, 1:], axis=1)
+    disc = np.exp(-integrals)
+    bond_mc = float(np.mean(disc))
+    bond_se = float(np.std(disc, ddof=1) / math.sqrt(len(disc)))
 
-        rt_pos = rt_pos + kappa * (theta - re_pos) * dt + sigma * np.sqrt(re_pos) * sqrt_dt * z
-        rt_neg = rt_neg + kappa * (theta - re_neg) * dt - sigma * np.sqrt(re_neg) * sqrt_dt * z
-
-        trunc_hits += int(np.sum(rt_pos < 0.0)) + int(np.sum(rt_neg < 0.0))
-
-        re_pos = np.maximum(rt_pos, 0.0)
-        re_neg = np.maximum(rt_neg, 0.0)
-
-        w_trap = 0.5 * dt if k == M else dt
-        int_pos += w_trap * re_pos
-        int_neg += w_trap * re_neg
-
-        step_min = min(float(np.min(re_pos)), float(np.min(re_neg)))
-        if step_min < min_rate:
-            min_rate = step_min
-
-        if store_paths:
-            vis_paths[:, k] = re_pos[:n_vis]
-
-    disc_pos = np.exp(-int_pos)
-    disc_neg = np.exp(-int_neg)
-    pair_bond = 0.5 * (disc_pos + disc_neg)
-    bond_mc = float(np.mean(pair_bond))
-    bond_se = math.sqrt(float(np.var(pair_bond, ddof=1)) / float(half))
-
+    half = N // 2
+    n_vis = min(30, N)
     return {
-        "n_paths": 2 * half,
+        "n_paths": N,
         "n_steps": M,
         "bond_mc": bond_mc,
         "bond_se": bond_se,
-        "min_rate": min_rate,
-        "truncation_rate": float(trunc_hits) / float(max(total_steps, 1)),
-        "mean_term_rate": float(0.5 * (np.mean(re_pos) + np.mean(re_neg))),
-        "r_end_pos": re_pos,
-        "r_end_neg": re_neg,
-        "disc_pos": disc_pos,
-        "disc_neg": disc_neg,
-        "sample_paths": vis_paths,
+        "min_rate": float(np.min(paths)),
+        "truncation_rate": 0.0,
+        "mean_term_rate": float(np.mean(paths[:, -1])),
+        "r_end": paths[:, -1].copy(),
+        "disc": disc,
+        "r_end_pos": paths[:half, -1].copy(),
+        "r_end_neg": paths[half:, -1].copy(),
+        "disc_pos": disc[:half].copy(),
+        "disc_neg": disc[half:].copy(),
+        "sample_paths": paths[:n_vis].copy() if store_paths else None,
     }
-
 
 def price_bond_options_mc(
     r0,
@@ -410,8 +421,9 @@ def price_bond_options_mc(
 ):
     """
     Price European Call and Put options on a zero-coupon bond maturing at T_bond
-    (option expiry T_opt < T_bond) by Antithetic Monte Carlo under both Vasicek
-    and CIR, using pathwise discounting up to T_opt and exact bond prices P(T_opt, T_bond).
+    (option expiry T_opt < T_bond) by Monte Carlo under both Vasicek (antithetic)
+    and CIR (exact transition, all paths, no antithetic pairing), using pathwise
+    discounting up to T_opt and exact bond prices P(T_opt, T_bond).
     """
     rem_T = float(T_bond) - float(T_opt)
     vas_sim = simulate_vasicek_mc(
@@ -426,8 +438,7 @@ def price_bond_options_mc(
     # Bond prices at T_opt for each simulated path
     p_vas_pos = vasicek_bond_price(vas_sim["r_end_pos"], rem_T, kappa, theta, sigma_v)
     p_vas_neg = vasicek_bond_price(vas_sim["r_end_neg"], rem_T, kappa, theta, sigma_v)
-    p_cir_pos = cir_bond_price(cir_sim["r_end_pos"], rem_T, kappa, theta, sigma_c)
-    p_cir_neg = cir_bond_price(cir_sim["r_end_neg"], rem_T, kappa, theta, sigma_c)
+    p_cir = cir_bond_price(cir_sim["r_end"], rem_T, kappa, theta, sigma_c)
 
     def eval_pair_stats(disc_p, disc_n, bond_p, bond_n, strike):
         c_pair = 0.5 * (disc_p * np.maximum(bond_p - strike, 0.0) + disc_n * np.maximum(bond_n - strike, 0.0))
@@ -441,9 +452,19 @@ def price_bond_options_mc(
     vc_mc, vc_se, vp_mc, vp_se = eval_pair_stats(
         vas_sim["disc_pos"], vas_sim["disc_neg"], p_vas_pos, p_vas_neg, K
     )
-    cc_mc, cc_se, cp_mc, cp_se = eval_pair_stats(
-        cir_sim["disc_pos"], cir_sim["disc_neg"], p_cir_pos, p_cir_neg, K
-    )
+    def eval_direct_stats(disc, bond, strike):
+        # CIR: mean/SE directly over all n_paths exact-transition trajectories.
+        c_payoff = disc * np.maximum(bond - strike, 0.0)
+        p_payoff = disc * np.maximum(strike - bond, 0.0)
+        n_all = len(disc)
+        return (
+            float(np.mean(c_payoff)),
+            math.sqrt(float(np.var(c_payoff, ddof=1)) / float(n_all)),
+            float(np.mean(p_payoff)),
+            math.sqrt(float(np.var(p_payoff, ddof=1)) / float(n_all)),
+        )
+
+    cc_mc, cc_se, cp_mc, cp_se = eval_direct_stats(cir_sim["disc"], p_cir, K)
 
     scan_vas_call = None
     scan_vas_call_se = None
@@ -480,7 +501,7 @@ def price_bond_options_mc(
         "scan_vas_put": scan_vas_put,
         "scan_vas_put_se": scan_vas_put_se,
         "hist_p_vas": p_vas_pos[:n_hist].copy(),
-        "hist_p_cir": p_cir_pos[:n_hist].copy(),
+        "hist_p_cir": p_cir[:n_hist].copy(),
     }
 
 
@@ -494,7 +515,7 @@ TEXT = {
         "title": "#17 · Short-Rate Models",
         "subtitle": (
             "Explore Vasicek (1977) and Cox-Ingersoll-Ross (CIR, 1985) one-factor short-rate models: "
-            "compare analytic zero-coupon bond prices and yield curves against antithetic Monte Carlo paths, "
+            "compare analytic zero-coupon bond prices and yield curves against Monte Carlo paths "
             "price bond options against Jamshidian's closed form, and audit live verification checks."
         ),
         "lang_label": "Language / 语言",
@@ -538,16 +559,17 @@ TEXT = {
         "btn_atm_k": "Set Strike K = ATM Forward Bond",
         "mc_header": "Monte Carlo Settings",
         "inp_steps": "Time Steps (M)",
-        "inp_paths": "Antithetic MC Paths (N)",
+        "inp_paths": "Monte Carlo Paths (N)",
         "inp_seed": "Random Seed (Fixed)",
         "err_positive_params": "Mean-reversion speed (κ), volatilities (σ_V, σ_CIR), and maturities must be strictly positive, with r₀ >= 0 and θ > 0 for CIR.",
         "err_opt_expiry": "Bond option expiry T_o must satisfy 0 < T_o < T_b (bond maturity).",
         "err_strike_bounds": "Bond option strike K must lie strictly inside (0, 1.5).",
         "sec1_header": "1. Analytic Bond Prices, Yield Curves & CIR Feller Condition",
         "sec1_desc": (
-            "Compares Vasicek and CIR closed-form zero-coupon bond prices $P(0, T_b)$ against Antithetic Monte Carlo "
-            "(exact Gaussian transition for Vasicek; Full-Truncation Euler for CIR)."
+            "Compares Vasicek and CIR closed-form zero-coupon bond prices $P(0, T_b)$ against Monte Carlo "
+            "(exact Gaussian antithetic transition for Vasicek; exact scaled noncentral chi-square transition for CIR)."
         ),
+        "cir_exact_caption": "CIR paths are simulated with the exact scaled noncentral chi-square transition law (Glasserman 2004, Sec. 3.4) and trapezoidal discounting, eliminating Euler drift bias while keeping r_t ≥ 0 strictly.",
         "metric_vas_an": "Vasicek ZCB (Analytic)",
         "metric_vas_mc": "Vasicek ZCB (MC)",
         "metric_cir_an": "CIR ZCB (Analytic)",
@@ -558,26 +580,26 @@ TEXT = {
         "feller_fail": "VIOLATED",
         "feller_box_pass": (
             "CIR Feller Condition SATISFIED: 2κθ = {lhs:.5f} > σ_CIR² = {rhs:.5f} (ratio = {ratio:.2f}x). "
-            "Continuous CIR rates stay strictly positive almost surely (Full-Truncation zero-floor hits = {trunc:.2f}%)."
+            "Continuous CIR rates stay strictly positive almost surely (min simulated CIR rate = {min_cir:.4f}%)."
         ),
         "feller_box_fail": (
             "CIR Feller Condition VIOLATED: 2κθ = {lhs:.5f} <= σ_CIR² = {rhs:.5f} (ratio = {ratio:.2f}x). "
-            "Continuous CIR rates can reach zero; Full-Truncation Euler clamps effective rates cleanly at 0 "
-            "(zero-floor truncation hits = {trunc:.2f}%, min simulated CIR rate = {min_cir:.4f}%)."
+            "Continuous CIR rates can reach zero; the exact noncentral chi-square transition keeps "
+            "simulated rates non-negative by distribution support (min simulated CIR rate = {min_cir:.4f}%)."
         ),
         "yield_caption": (
             "At T_b = {tb:g}Y: Vasicek Yield = {yv:.3f}% (asymptotic y_∞ = {yvi:.3f}%) | "
             "CIR Yield = {yc:.3f}% (asymptotic y_∞ = {yci:.3f}%) | Long-Run Mean θ = {th:.3f}%"
         ),
-        "sec2_header": "2. Simulated Short-Rate Paths (Vasicek Exact vs. CIR Full-Truncation)",
+        "sec2_header": "2. Simulated Short-Rate Paths (Vasicek Exact vs. CIR Exact Transition)",
         "sec2_desc": (
-            "Antithetic Monte Carlo short-rate trajectories (seed={seed}, N={n:,}, M={m}) showing mean reversion "
+            "Monte Carlo short-rate trajectories (seed={seed}, N={n:,}, M={m}; antithetic Vasicek, exact-transition CIR) showing mean reversion "
             "toward θ = {th:.2f}% and contrasting Gaussian negative-rate risk (Vasicek) against CIR non-negativity."
         ),
         "paths_caption": (
             "Path Diagnostics (all {pts:,} simulated rate evaluations): "
             "Vasicek min r = {v_min:+.3f}% (negative share = {v_neg:.2f}%) | "
-            "CIR min r = {c_min:.4f}% (always >= 0; latent truncation rate = {c_trunc:.2f}%)"
+            "CIR min r = {c_min:.4f}% (always >= 0 by exact-transition support)"
         ),
         "sec3_header": "3. Zero-Coupon Bond Option Pricing: Monte Carlo vs. Analytic Vasicek (Jamshidian)",
         "sec3_desc": (
@@ -616,11 +638,11 @@ TEXT = {
         "verif_status": "Status",
         "check1_title": "Check 1 — MC Bond & Bond-Option Prices vs. Analytic Within Standard Error",
         "check1_desc": (
-            "Verifies that Antithetic Monte Carlo agrees with exact closed-form Vasicek ZCB, CIR ZCB, "
+            "Verifies that Monte Carlo (antithetic Vasicek; exact-transition CIR over all paths) agrees with exact closed-form Vasicek ZCB, CIR ZCB, "
             "and Jamshidian Vasicek Bond Call/Put formulas within 3.5 standard errors."
         ),
         "lbl_c1_vas_zcb": "Vasicek ZCB Price P(0, {tb:g}Y): MC vs. Analytic",
-        "lbl_c1_cir_zcb": "CIR ZCB Price P(0, {tb:g}Y): Full-Truncation MC vs. Analytic",
+        "lbl_c1_cir_zcb": "CIR ZCB Price P(0, {tb:g}Y): Exact-Transition MC vs. Analytic",
         "lbl_c1_vas_call": "Vasicek Bond Call (T_o={to:g}Y, T_b={tb:g}Y): MC vs. Jamshidian",
         "lbl_c1_vas_put": "Vasicek Bond Put (T_o={to:g}Y, T_b={tb:g}Y): MC vs. Jamshidian",
         "check2_title": "Check 2 — Vasicek Yield -> Long-Run Mean as Maturity Grows",
@@ -652,7 +674,7 @@ TEXT = {
         ),
         "lbl_c4_curr_lhs": "Current CIR: 2κθ vs. σ_CIR²",
         "lbl_c4_curr_ratio": "Current CIR: Feller Ratio 2κθ / σ_CIR² (> 1 required)",
-        "lbl_c4_curr_trunc": "Current CIR: Empirical Zero-Floor Truncation Rate",
+        "lbl_c4_curr_trunc": "Current CIR: Exact-Transition Min Simulated Rate",
         "lbl_c4_ref": "Reference Benchmark CIR (κ=0.5, θ=5%, σ=8%): Feller Condition",
         "cjk_font_fallback_note": "Note: Plot axes use English/symbolic labels because no CJK font was detected on this system.",
     },
@@ -661,7 +683,7 @@ TEXT = {
         "title": "#17 · 短期利率模型（Vasicek & CIR）",
         "subtitle": (
             "深入对比 Vasicek (1977) 与 Cox-Ingersoll-Ross (CIR, 1985) 单因子短期利率模型："
-            "核验解析零息债券价格与收益率曲线、对偶蒙特卡洛利率路径、债券期权定价（Jamshidian 解析解），以及实时校验面板。"
+            "核验解析零息债券价格与收益率曲线、蒙特卡洛利率路径（Vasicek 对偶、CIR 精确转移）、债券期权定价（Jamshidian 解析解），以及实时校验面板。"
         ),
         "lang_label": "Language / 语言",
         "intro_expander": "通俗导读：Vasicek 与 CIR 短期利率模型有何区别？",
@@ -701,13 +723,14 @@ TEXT = {
         "btn_atm_k": "将行权价 K 设为平值远期债价",
         "mc_header": "蒙特卡洛模拟设置",
         "inp_steps": "时间离散步数 (M)",
-        "inp_paths": "对偶模拟总路径数 (N)",
+        "inp_paths": "蒙特卡洛模拟总路径数 (N)",
         "inp_seed": "固定随机种子 (Seed)",
         "err_positive_params": "均值回归速度 (κ)、波动率 (σ_V, σ_CIR) 与期限必须严格大于 0，且 CIR 要求 r₀ >= 0、θ > 0。",
         "err_opt_expiry": "债券期权到期时间 T_o 必须满足 0 < T_o < T_b（标的债券期限）。",
         "err_strike_bounds": "债券期权行权价 K 必须严格位于 (0, 1.5) 之间。",
         "sec1_header": "1. 解析零息债券价格、收益率曲线与 CIR Feller 条件",
-        "sec1_desc": "对比 Vasicek 与 CIR 零息债券解析价格 $P(0, T_b)$ 与对偶变量蒙特卡洛模拟（Vasicek 采用精确高斯转移，CIR 采用全截断欧拉离散）。",
+        "sec1_desc": "对比 Vasicek 与 CIR 零息债券解析价格 $P(0, T_b)$ 与蒙特卡洛模拟（Vasicek 采用精确高斯对偶转移，CIR 采用精确缩放非中心卡方转移）。",
+        "cir_exact_caption": "CIR 利率路径采用精确缩放非中心卡方转移分布（Glasserman 2004 第 3.4 节）配合梯形法积分折现，消除了 Euler 离散化漂移偏差并严格保证 r_t ≥ 0。",
         "metric_vas_an": "Vasicek 债价（解析）",
         "metric_vas_mc": "Vasicek 债价（MC）",
         "metric_cir_an": "CIR 债价（解析）",
@@ -718,23 +741,23 @@ TEXT = {
         "feller_fail": "违背 VIOLATED",
         "feller_box_pass": (
             "CIR 满足 Feller 条件：2κθ = {lhs:.5f} > σ_CIR² = {rhs:.5f}（比值 = {ratio:.2f}x）。"
-            "连续 CIR 短期利率几乎必然严格为正（全截断零边界触发比例 = {trunc:.2f}%）。"
+            "连续 CIR 短期利率几乎必然严格为正（模拟最低 CIR 利率 = {min_cir:.4f}%）。"
         ),
         "feller_box_fail": (
             "CIR 违背 Feller 条件：2κθ = {lhs:.5f} <= σ_CIR² = {rhs:.5f}（比值 = {ratio:.2f}x）。"
-            "连续 CIR 利率可能触及 0；全截断欧拉将有效利率稳健截断在非负区间"
-            "（零边界截断比例 = {trunc:.2f}%，模拟最低 CIR 利率 = {min_cir:.4f}%）。"
+            "连续 CIR 利率可能触及 0；精确非中心卡方转移分布由其支撑保证模拟利率非负"
+            "（模拟最低 CIR 利率 = {min_cir:.4f}%）。"
         ),
         "yield_caption": (
             "在 T_b = {tb:g} 年：Vasicek 零息收益率 = {yv:.3f}%（渐近极限 y_∞ = {yvi:.3f}%）| "
             "CIR 零息收益率 = {yc:.3f}%（渐近极限 y_∞ = {yci:.3f}%）| 长期均值 θ = {th:.3f}%"
         ),
-        "sec2_header": "2. 蒙特卡洛短期利率路径（Vasicek 精确转移 vs. CIR 全截断）",
-        "sec2_desc": "对偶蒙特卡洛短期利率路径（seed={seed}, N={n:,}, M={m}），对比利率向 θ = {th:.2f}% 的均值回归特征以及 Vasicek 负利率风险与 CIR 非负约束。",
+        "sec2_header": "2. 蒙特卡洛短期利率路径（Vasicek 精确转移 vs. CIR 精确转移）",
+        "sec2_desc": "蒙特卡洛短期利率路径（seed={seed}, N={n:,}, M={m}；Vasicek 对偶、CIR 精确转移），对比利率向 θ = {th:.2f}% 的均值回归特征以及 Vasicek 负利率风险与 CIR 非负约束。",
         "paths_caption": (
             "路径诊断（全部 {pts:,} 个模拟网格点）："
             "Vasicek 最低利率 = {v_min:+.3f}%（负利率占比 = {v_neg:.2f}%）| "
-            "CIR 最低利率 = {c_min:.4f}%（恒 >= 0；潜在负值截断率 = {c_trunc:.2f}%）"
+            "CIR 最低利率 = {c_min:.4f}%（精确转移分布支撑保证恒 >= 0）"
         ),
         "sec3_header": "3. 零息债券期权定价：蒙特卡洛 vs. Vasicek 解析公式 (Jamshidian)",
         "sec3_desc": "为到期日 T_o = {to:g} 年、行权价 K = {k:.4f}、标的为 T_b = {tb:g} 年期 1 元面值零息债券的欧式{otype}定价，并将 Vasicek 蒙特卡洛与 Jamshidian 精确闭式解对比。",
@@ -769,9 +792,9 @@ TEXT = {
         "verif_error": "误差 / 余量",
         "verif_status": "状态",
         "check1_title": "校验 1 — 蒙特卡洛债券与债券期权价格 vs. 解析解（标准误内一致）",
-        "check1_desc": "检验对偶蒙特卡洛在 3.5 倍标准误容差内与 Vasicek 零息债、CIR 零息债及 Jamshidian 债券看涨/看跌解析公式保持一致。",
+        "check1_desc": "检验蒙特卡洛（Vasicek 对偶；CIR 精确转移、全路径）在 3.5 倍标准误容差内与 Vasicek 零息债、CIR 零息债及 Jamshidian 债券看涨/看跌解析公式保持一致。",
         "lbl_c1_vas_zcb": "Vasicek 零息债 P(0, {tb:g}Y)：MC vs. 解析解",
-        "lbl_c1_cir_zcb": "CIR 零息债 P(0, {tb:g}Y)：全截断 MC vs. 解析解",
+        "lbl_c1_cir_zcb": "CIR 零息债 P(0, {tb:g}Y)：精确转移 MC vs. 解析解",
         "lbl_c1_vas_call": "Vasicek 债券看涨期权 (T_o={to:g}Y, T_b={tb:g}Y)：MC vs. Jamshidian",
         "lbl_c1_vas_put": "Vasicek 债券看跌期权 (T_o={to:g}Y, T_b={tb:g}Y)：MC vs. Jamshidian",
         "check2_title": "校验 2 — Vasicek 收益率随期限增长收敛至长期均值",
@@ -796,7 +819,7 @@ TEXT = {
         "check4_desc": "展示当前 CIR 参数与标准满足 Feller 基准（κ=0.50, θ=5.0%, σ_CIR=8.0%）的 2κθ、σ_CIR² 与无量纲 Feller 比值。",
         "lbl_c4_curr_lhs": "当前 CIR：2κθ vs. σ_CIR²",
         "lbl_c4_curr_ratio": "当前 CIR：Feller 比值 2κθ / σ_CIR²（需 > 1）",
-        "lbl_c4_curr_trunc": "当前 CIR：经验零边界截断触发比例",
+        "lbl_c4_curr_trunc": "当前 CIR：精确转移模拟最低利率",
         "lbl_c4_ref": "标准参考基准 CIR (κ=0.5, θ=5%, σ=8%)：Feller 条件",
         "cjk_font_fallback_note": "提示：当前运行环境未检测到中文字体，图表坐标轴自动采用英文与数学符号以避免乱码。",
     },
@@ -945,7 +968,7 @@ def plot_yield_and_bond_curves(r0, kappa, theta, sigma_v, sigma_c, T_bond, vas_m
 
 
 def plot_short_rate_paths(vas_mc, cir_mc, r0, T_bond, kappa, theta, sigma_v, use_zh_labels):
-    """Side-by-side simulated short-rate paths for Vasicek (exact) vs CIR (full-truncation)."""
+    """Side-by-side simulated short-rate paths for Vasicek (exact) vs CIR (exact transition)."""
     t_grid = np.linspace(0.0, T_bond, vas_mc["n_steps"] + 1)
     mean_curve = (r0 * np.exp(-kappa * t_grid) + theta * (1.0 - np.exp(-kappa * t_grid))) * 100.0
     vas_sd = sigma_v * np.sqrt((1.0 - np.exp(-2.0 * kappa * t_grid)) / (2.0 * kappa)) * 100.0
@@ -1020,9 +1043,9 @@ def plot_short_rate_paths(vas_mc, cir_mc, r0, T_bond, kappa, theta, sigma_v, use
     )
     ax2.set_ylim(bottom=min(-0.2, float(np.min(cp)) - 0.2))
     ax2.set_title(
-        "CIR 全截断欧拉模拟路径（严格非负 r >= 0）"
+        "CIR 精确转移模拟路径（严格非负 r >= 0）"
         if use_zh_labels
-        else "CIR Full-Truncation Paths (Strictly Non-Negative)",
+        else "CIR Exact-Transition Paths (Strictly Non-Negative)",
         fontsize=10.8,
         fontweight="bold",
     )
@@ -1497,6 +1520,7 @@ def main():
     # -------------------------------------------------------------------------
     st.header(t["sec1_header"])
     st.markdown(t["sec1_desc"])
+    st.caption(t["cir_exact_caption"])
 
     feller_ratio_str = "∞" if math.isinf(feller["ratio"]) else f"{feller['ratio']:.2f}x"
     m1, m2, m3, m4, m5, m6 = st.columns(6)
@@ -1526,7 +1550,7 @@ def main():
                 lhs=feller["lhs"],
                 rhs=feller["rhs"],
                 ratio=feller["ratio"],
-                trunc=cir_mc["truncation_rate"] * 100.0,
+                min_cir=cir_mc["min_rate"] * 100.0,
             )
         )
     else:
@@ -1535,7 +1559,6 @@ def main():
                 lhs=feller["lhs"],
                 rhs=feller["rhs"],
                 ratio=feller["ratio"],
-                trunc=cir_mc["truncation_rate"] * 100.0,
                 min_cir=cir_mc["min_rate"] * 100.0,
             )
         )
@@ -1580,7 +1603,6 @@ def main():
             v_min=vas_mc["min_rate"] * 100.0,
             v_neg=vas_mc["neg_fraction"] * 100.0,
             c_min=cir_mc["min_rate"] * 100.0,
-            c_trunc=cir_mc["truncation_rate"] * 100.0,
         )
     )
 
@@ -1690,9 +1712,8 @@ def main():
     tol_vas_b = max(3.5 * vas_mc["bond_se"], 1e-5)
 
     err_cir_b = abs(cir_mc["bond_mc"] - p_cir_an)
-    # Include tiny Euler discretization buffer if Feller is strongly violated
-    disc_buf = 0.0 if feller["satisfied"] else 0.0015
-    tol_cir_b = max(3.5 * cir_mc["bond_se"] + disc_buf, 1e-5)
+    # Exact transition: no Euler discretization buffer; tolerance is 3.5 SE.
+    tol_cir_b = 3.5 * cir_mc["bond_se"]
 
     tol_opt_c = max(3.5 * opt_mc["vas_call_se"], 1e-5)
     tol_opt_p = max(3.5 * opt_mc["vas_put_se"], 1e-5)
@@ -1818,14 +1839,14 @@ def main():
             t["lbl_c3_curr_cir"].format(pts=total_grid_evals),
             ">= 0.0000%",
             f"{cir_mc['min_rate'] * 100.0:.6f}%",
-            f"trunc {cir_mc['truncation_rate'] * 100.0:.2f}%",
+            "exact transition",
             t["badge_pass"] if cir_mc["min_rate"] >= 0.0 else t["badge_fail"],
         ],
         [
             t["lbl_c3_stress_cir"],
             ">= 0.0000%",
             f"{stress_cir['min_rate'] * 100.0:.6f}%",
-            f"trunc {stress_cir['truncation_rate'] * 100.0:.2f}%",
+            "exact transition",
             t["badge_pass"] if stress_cir["min_rate"] >= 0.0 else t["badge_fail"],
         ],
         [
@@ -1865,9 +1886,9 @@ def main():
         ],
         [
             t["lbl_c4_curr_trunc"],
-            "0% when Feller >> 1",
-            f"{cir_mc['truncation_rate'] * 100.0:.3f}%",
-            f"min r = {cir_mc['min_rate'] * 100.0:.4f}%",
+            ">= 0.0000%",
+            f"{cir_mc['min_rate'] * 100.0:.4f}%",
+            "exact nc-χ² support",
             t["badge_pass"] if cir_mc["min_rate"] >= 0.0 else t["badge_fail"],
         ],
         [
@@ -1893,21 +1914,25 @@ def main():
                     name_en="MC vs analytic bond price (Vasicek / CIR)",
                     name_zh="\u8499\u7279\u5361\u6d1b\u4e0e\u89e3\u6790\u503a\u5238\u4ef7\u683c\u5bf9\u6bd4\uff08Vasicek / CIR\uff09",
                     passed=bool(
-                        err_vas_b <= tol_vas_b
-                        and err_cir_b <= tol_cir_b
+                        abs(cir_mc["bond_mc"] - p_cir_an) <= 3.5 * cir_mc["bond_se"]
+                        and err_vas_b <= tol_vas_b
                         and err_c_opt <= tol_opt_c
                         and err_p_opt <= tol_opt_p
                     ),
-                    expected=float(p_vas_an),
-                    actual=float(vas_mc["bond_mc"]),
-                    tolerance=f"3.5 SE ({tol_vas_b:.5f})",
+                    expected=float(p_cir_an),
+                    actual=float(cir_mc["bond_mc"]),
+                    tolerance="3.5 SE",
                     detail_en=(
-                        f"CIR bond err {err_cir_b:.2e} (tol {tol_cir_b:.5f}); "
+                        f"CIR ZCB err {err_cir_b:.2e} = "
+                        f"{err_cir_b / max(cir_mc['bond_se'], 1e-12):.2f} SE; "
+                        f"Vasicek bond err {err_vas_b:.2e}; "
                         f"bond-option errs {err_c_opt:.2e} / {err_p_opt:.2e}"
                     ),
                     detail_zh=(
-                        f"CIR \u503a\u5238\u8bef\u5dee {err_cir_b:.2e}\uff08\u5bb9\u5dee {tol_cir_b:.5f}\uff09\uff1b"
-                        f"\u503a\u5238\u671f\u6743\u8bef\u5dee {err_c_opt:.2e} / {err_p_opt:.2e}"
+                        f"CIR 零息债误差 {err_cir_b:.2e} = "
+                        f"{err_cir_b / max(cir_mc['bond_se'], 1e-12):.2f} SE；"
+                        f"Vasicek 债误差 {err_vas_b:.2e}；"
+                        f"债券期权误差 {err_c_opt:.2e} / {err_p_opt:.2e}"
                     ),
                 ),
                 VerificationCheck(
