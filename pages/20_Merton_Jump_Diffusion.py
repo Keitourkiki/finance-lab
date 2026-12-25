@@ -1,8 +1,17 @@
 import math
+import sys
+from pathlib import Path
+
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1405,6 +1414,10 @@ def main():
     st.header(t["sec4_header"])
     st.markdown(t["verif_intro"])
 
+    # Round 4 uniform summary panel: slot reserved at the top of this section,
+    # filled at the end once every detailed check below has been computed.
+    verification_panel_slot = st.empty()
+
     # --- Check 1: Analytic Series vs. Monte Carlo Agreement ---
     st.subheader(t["check1_title"])
     st.caption(t["check1_desc"])
@@ -1577,6 +1590,86 @@ def main():
         c4_rows,
         alignments=["left", "right", "right", "right", "center"],
     )
+
+
+    # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+    with verification_panel_slot.container():
+        render_verification_panel(
+            [
+                VerificationCheck(
+                    name_en="Poisson series vs Monte Carlo within SE",
+                    name_zh="\u6cca\u677e\u7ea7\u6570\u89e3\u4e0e\u8499\u7279\u5361\u6d1b\u8bef\u5dee\u5728\u6807\u51c6\u8bef\u5185",
+                    passed=bool(abs(z_call) <= 3.0 and abs(z_put) <= 3.0),
+                    expected=float(call_series),
+                    actual=float(mc_res["call_price"]),
+                    tolerance=f"3 SE ({3.0 * mc_res['call_se']:.4f})",
+                    detail_en=(
+                        f"call shown (|z| = {abs(z_call):.2f}); "
+                        f"put diff {diff_put:+.4f} (|z| = {abs(z_put):.2f})"
+                    ),
+                    detail_zh=(
+                        f"\u663e\u793a\u770b\u6da8\uff08|z| = {abs(z_call):.2f}\uff09\uff1b"
+                        f"\u770b\u8dcc\u5dee {diff_put:+.4f}\uff08|z| = {abs(z_put):.2f}\uff09"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="Black\u2013Scholes limit (\u03bb \u2192 0)",
+                    name_zh="\u96f6\u8df3\u8dc3\u5f3a\u5ea6\u6781\u9650\uff08\u03bb \u2192 0 \u6536\u655b\u81f3 Black\u2013Scholes\uff09",
+                    passed=bool(
+                        err_lam0_c < 1e-12
+                        and err_lam0_p < 1e-12
+                        and all(
+                            ev < max(1.0, S0) * lv * 2.0 + 1e-12
+                            for lv, ev in zip(lam_grid, decay_errs)
+                        )
+                        and monotone_ok
+                    ),
+                    expected=float(bs_call),
+                    actual=float(c_lam0),
+                    tolerance=1e-12,
+                    detail_en=(
+                        f"call at \u03bb=0; put err {err_lam0_p:.2e}, "
+                        f"decay errs {decay_errs[0]:.2e} \u2192 {decay_errs[-1]:.2e}"
+                    ),
+                    detail_zh=(
+                        f"\u03bb=0 \u770b\u6da8\uff1b\u770b\u8dcc\u8bef\u5dee {err_lam0_p:.2e}\uff0c"
+                        f"\u8870\u51cf\u8bef\u5dee {decay_errs[0]:.2e} \u2192 {decay_errs[-1]:.2e}"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="Put\u2013call parity",
+                    name_zh="\u770b\u6da8\u2013\u770b\u8dcc\u5e73\u4ef7\u68c0\u9a8c",
+                    passed=bool(
+                        err_parity_series < 1e-11 and abs(z_parity_mc) <= 3.0
+                    ),
+                    expected=float(parity_target),
+                    actual=float(parity_series),
+                    tolerance=1e-11,
+                    detail_en=(
+                        f"series parity; MC parity diff {diff_parity_mc:+.4f} "
+                        f"(|z| = {abs(z_parity_mc):.2f}, 3 SE)"
+                    ),
+                    detail_zh=(
+                        f"\u7ea7\u6570\u5e73\u4ef7\uff1bMC \u5e73\u4ef7\u5dee {diff_parity_mc:+.4f}"
+                        f"\uff08|z| = {abs(z_parity_mc):.2f}\uff0c3 SE\uff09"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="IV smile skew flips with mean jump sign",
+                    name_zh="\u9690\u542b\u6ce2\u52a8\u7387\u504f\u659c\u65b9\u5411\u968f\u8df3\u8dc3\u5747\u503c\u7b26\u53f7\u7ffb\u8f6c",
+                    passed=bool(skew_neg < 0.0 and skew_pos > 0.0 and flip_ok),
+                    expected="skew(\u03bc<0) < 0 < skew(\u03bc>0)",
+                    actual=(
+                        f"{skew_neg * 100.0:+.3f} pp / {skew_pos * 100.0:+.3f} pp"
+                    ),
+                    tolerance="sign only",
+                    detail_en=f"\u0394skew {(skew_pos - skew_neg) * 100.0:+.3f} pp",
+                    detail_zh=f"\u0394\u504f\u659c {(skew_pos - skew_neg) * 100.0:+.3f} pp",
+                ),
+            ],
+            lang=lang,
+            show_heading=False,
+        )
 
 
 if __name__ == "__main__":

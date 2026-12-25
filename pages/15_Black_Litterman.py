@@ -1,8 +1,17 @@
 import math
+import sys
+from pathlib import Path
+
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1357,6 +1366,10 @@ def main():
     st.header(t["sec5_header"])
     st.markdown(t["verif_intro"])
 
+    # Round 4 uniform summary panel: slot reserved at the top of this section,
+    # filled at the end once every detailed check below has been computed.
+    verification_panel_slot = st.empty()
+
     used_fallback = view_pack["k"] == 0
     if used_fallback:
         st.info(t["check1_fallback_note"])
@@ -1581,6 +1594,99 @@ def main():
         c4_rows,
         alignments=["left", "right", "right", "right", "center"],
     )
+
+
+    # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+    _max_w_sum_err = max(
+        abs(sum_mkt - 1.0),
+        abs(sum_bl - 1.0),
+        abs(sum_bl_inf - 1.0),
+        abs(sum_prior_re - 1.0),
+    )
+    with verification_panel_slot.container():
+        render_verification_panel(
+            [
+                VerificationCheck(
+                    name_en="Zero-confidence limit (posterior → prior)",
+                    name_zh="零信心极限（后验收敛至先验）",
+                    passed=bool(
+                        err_zero_mu < 1e-8
+                        and err_zero_w < 1e-7
+                        and err_prec_cross < 1e-12
+                    ),
+                    expected=0.0,
+                    actual=err_zero_mu,
+                    tolerance=1e-8,
+                    detail_en=(
+                        f"weight err {err_zero_w:.2e} (tol 1e-7); "
+                        f"Kalman/Woodbury vs precision-form err "
+                        f"{err_prec_cross:.2e} (tol 1e-12)"
+                    ),
+                    detail_zh=(
+                        f"权重误差 {err_zero_w:.2e}（容差 1e-7）；"
+                        f"Kalman/Woodbury 与精度矩阵形式误差 "
+                        f"{err_prec_cross:.2e}（容差 1e-12）"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="Full-confidence limit (posterior → view)",
+                    name_zh="满信心极限（后验收敛至观点）",
+                    passed=bool(max_inf_err < 1e-12 and mono_inf_ok),
+                    expected=0.0,
+                    actual=max_inf_err,
+                    tolerance=1e-12,
+                    detail_en=(
+                        f"view err sweep {high_errs[0]:.2e} → "
+                        f"{high_errs[-1]:.2e}, monotonic: {mono_inf_ok}"
+                    ),
+                    detail_zh=(
+                        f"观点误差扫描 {high_errs[0]:.2e} → "
+                        f"{high_errs[-1]:.2e}，单调：{mono_inf_ok}"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="Portfolio weights sum to 1",
+                    name_zh="组合权重加总为 1",
+                    passed=bool(_max_w_sum_err < 1e-12),
+                    expected=1.0,
+                    actual=sum_bl,
+                    tolerance=1e-12,
+                    detail_en=(
+                        f"max |sum - 1| across market, BL, full-confidence "
+                        f"BL and re-optimized prior: {_max_w_sum_err:.2e}"
+                    ),
+                    detail_zh=(
+                        f"市场、BL、满信心 BL 与先验重优化权重中 "
+                        f"|加总 - 1| 最大值：{_max_w_sum_err:.2e}"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="Implied returns reproduce market weights",
+                    name_zh="均衡隐含收益还原市场权重",
+                    passed=bool(
+                        err_uncon < 1e-12
+                        and err_budget < 1e-12
+                        and err_tan < 1e-12
+                        and err_pi_rt < 1e-12
+                    ),
+                    expected=0.0,
+                    actual=max(err_uncon, err_budget, err_tan, err_pi_rt),
+                    tolerance=1e-12,
+                    detail_en=(
+                        f"unconstrained {err_uncon:.2e}; budget "
+                        f"{err_budget:.2e}; tangency {err_tan:.2e}; "
+                        f"implied-return round-trip {err_pi_rt:.2e}"
+                    ),
+                    detail_zh=(
+                        f"无约束 {err_uncon:.2e}；预算约束 "
+                        f"{err_budget:.2e}；切线组合 {err_tan:.2e}；"
+                        f"隐含收益往返 {err_pi_rt:.2e}"
+                    ),
+                ),
+            ],
+            lang=lang,
+            show_heading=False,
+        )
 
 
 if __name__ == "__main__":

@@ -1,7 +1,16 @@
+import sys
+from pathlib import Path
+
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1452,6 +1461,10 @@ def main():
     st.header(t["sec5_header"])
     st.markdown(t["verif_intro"])
 
+    # Round 4 uniform summary panel: slot reserved at the top of this section,
+    # filled at the end once every detailed check below has been computed.
+    verification_panel_slot = st.empty()
+
     # --- Check 1: Par Swap Value = 0 at the Par Rate ---
     st.subheader(t["check1_title"])
     st.caption(t["check1_desc"].format(par=swap_res["par_rate"] * 100.0))
@@ -1627,6 +1640,121 @@ def main():
         c3_rows,
         alignments=["left", "right", "right", "right", "center"],
     )
+
+
+    # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+    with verification_panel_slot.container():
+        render_verification_panel(
+            [
+                VerificationCheck(
+                    name_en="Par swap NPV = 0",
+                    name_zh="平价互换净现值为零",
+                    passed=bool(
+                        abs(par_payer["npv"]) < tol_zero_val
+                        and abs(par_receiver["npv"]) < tol_zero_val
+                        and (
+                            fra_res is None
+                            or abs(par_fra["pv_fra_formula"]) < tol_zero_val
+                        )
+                        and (
+                            curve_mode != "par_bootstrap" or max_boot_err < 1e-12
+                        )
+                    ),
+                    expected=0.0,
+                    actual=par_payer["npv"],
+                    tolerance=tol_zero_val,
+                    detail_en=(
+                        f"receiver NPV {par_receiver['npv']:+.2e}"
+                        + (
+                            f"; par FRA {par_fra['pv_fra_formula']:+.2e}"
+                            if fra_res is not None
+                            else ""
+                        )
+                        + (
+                            f"; max bootstrap reprice err {max_boot_err:.2e} "
+                            "(tol 1e-12)"
+                            if curve_mode == "par_bootstrap"
+                            else ""
+                        )
+                    ),
+                    detail_zh=(
+                        f"收款方 NPV {par_receiver['npv']:+.2e}"
+                        + (
+                            f"；平价 FRA {par_fra['pv_fra_formula']:+.2e}"
+                            if fra_res is not None
+                            else ""
+                        )
+                        + (
+                            f"；拔靴重定价最大误差 {max_boot_err:.2e}"
+                            "（容差 1e-12）"
+                            if curve_mode == "par_bootstrap"
+                            else ""
+                        )
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="Floating leg = 1 − DF(Tₙ) identity",
+                    name_zh="浮动端价值等于 1 − DF(Tₙ) 恒等式",
+                    passed=bool(
+                        err_unit_flt < 1e-12
+                        and err_notional_flt < max(1e-8 * notional, 1e-6)
+                        and (
+                            fra_res is None
+                            or err_fra_flt < max(1e-8 * notional, 1e-6)
+                        )
+                    ),
+                    expected=unit_flt_id,
+                    actual=unit_flt_cf,
+                    tolerance=1e-12,
+                    detail_en=(
+                        f"notional-scale err {err_notional_flt:.2e}"
+                        + (
+                            f"; FRA floating-leg err {err_fra_flt:.2e}"
+                            if fra_res is not None
+                            else ""
+                        )
+                    ),
+                    detail_zh=(
+                        f"名义本金尺度误差 {err_notional_flt:.2e}"
+                        + (
+                            f"；FRA 浮动端误差 {err_fra_flt:.2e}"
+                            if fra_res is not None
+                            else ""
+                        )
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="DV01 vs bump-and-reprice",
+                    name_zh="DV01 与利率微扰重定价对比",
+                    passed=bool(
+                        err_z_an <= tol_z_an
+                        and err_in_fine <= tol_in_fine
+                        and err_in_one <= tol_in_one
+                        and err_kr_sum <= tol_kr_sum
+                        and err_coupon_pv01 < max(1e-7 * notional, 1e-6)
+                    ),
+                    expected=dv01_res["dv01_zero_analytic"],
+                    actual=dv01_res["dv01_zero_fd"],
+                    tolerance=tol_z_an,
+                    detail_en=(
+                        f"input-curve fine err {err_in_fine:.2e} "
+                        f"(tol {tol_in_fine:.2e}); one-sided err "
+                        f"{err_in_one:.4f} (tol {tol_in_one:.4f}); KR01-sum "
+                        f"err {err_kr_sum:.4f} (tol {tol_kr_sum:.4f}); "
+                        f"coupon PV01 err {err_coupon_pv01:.2e}"
+                    ),
+                    detail_zh=(
+                        f"输入曲线精细微扰误差 {err_in_fine:.2e}"
+                        f"（容差 {tol_in_fine:.2e}）；单边微扰误差 "
+                        f"{err_in_one:.4f}（容差 {tol_in_one:.4f}）；KR01 "
+                        f"加总误差 {err_kr_sum:.4f}（容差 {tol_kr_sum:.4f}）；"
+                        f"票息 PV01 误差 {err_coupon_pv01:.2e}"
+                    ),
+                ),
+            ],
+            lang=lang,
+            show_heading=False,
+        )
 
 
 if __name__ == "__main__":

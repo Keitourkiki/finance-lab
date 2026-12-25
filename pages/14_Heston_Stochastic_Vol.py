@@ -1,8 +1,17 @@
 import math
+import sys
+from pathlib import Path
+
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1430,6 +1439,10 @@ def main():
     st.header(t["sec4_header"])
     st.markdown(t["verif_intro"])
 
+    # Round 4 uniform summary panel: slot reserved at the top of this section,
+    # filled at the end once every detailed check below has been computed.
+    verification_panel_slot = st.empty()
+
     # --- Check 1: Heston Price -> Black-Scholes as Vol-of-Vol xi -> 0 with theta = v0 ---
     st.subheader(t["check1_title"])
     st.caption(t["check1_desc"].format(v0=v0, sig=math.sqrt(v0) * 100.0))
@@ -1622,6 +1635,91 @@ def main():
         c3_rows,
         alignments=["left", "right", "right", "right", "center"],
     )
+
+
+    # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+    with verification_panel_slot.container():
+        render_verification_panel(
+            [
+                VerificationCheck(
+                    name_en="Black–Scholes limit (vol-of-vol → 0)",
+                    name_zh="波动率的波动率趋零收敛至 Black–Scholes",
+                    passed=bool(
+                        err_xi_1e4 < 1e-3 and err_xi_0 < 1e-8 and mono_xi_ok
+                    ),
+                    expected=bs_ref_v0,
+                    actual=xi_prices[-1],
+                    tolerance=1e-8,
+                    detail_en=(
+                        f"xi=1e-4 err {err_xi_1e4:.2e} (tol 1e-3); "
+                        f"error sweep monotonic: {mono_xi_ok}"
+                    ),
+                    detail_zh=(
+                        f"ξ=1e-4 误差 {err_xi_1e4:.2e}（容差 1e-3）；"
+                        f"误差扫描单调：{mono_xi_ok}"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="Lewis vs Gil-Pelaez semi-analytic agreement",
+                    name_zh="Lewis 与 Gil-Pelaez 半解析解一致性",
+                    passed=bool(err_lewis_gp < 1e-6),
+                    expected=gp_call_k,
+                    actual=cf_call_k,
+                    tolerance=1e-6,
+                ),
+                VerificationCheck(
+                    name_en="Heston MC vs semi-analytic within SE",
+                    name_zh="Heston 蒙特卡洛与半解析解误差在标准误内",
+                    passed=bool(
+                        err_mc_call <= tol_mc_call
+                        and err_mc_put <= tol_mc_put
+                        and err_bm_mc <= tol_bm_mc
+                    ),
+                    expected=cf_call_k,
+                    actual=mc_res["call_price"],
+                    tolerance=f"3.5 SE ({tol_mc_call:.4f})",
+                    detail_en=(
+                        f"call err {err_mc_call:.5f} ({z_mc_call:.2f} SE); "
+                        f"put err {err_mc_put:.5f} ({z_mc_put:.2f} SE, "
+                        f"tol {tol_mc_put:.4f}); benchmark call err "
+                        f"{err_bm_mc:.5f} ({z_bm_mc:.2f} SE, "
+                        f"tol {tol_bm_mc:.4f})"
+                    ),
+                    detail_zh=(
+                        f"看涨误差 {err_mc_call:.5f}（{z_mc_call:.2f} SE）；"
+                        f"看跌误差 {err_mc_put:.5f}（{z_mc_put:.2f} SE，"
+                        f"容差 {tol_mc_put:.4f}）；基准看涨误差 "
+                        f"{err_bm_mc:.5f}（{z_bm_mc:.2f} SE，"
+                        f"容差 {tol_bm_mc:.4f}）"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="Put–call parity",
+                    name_zh="看涨–看跌平价检验",
+                    passed=bool(
+                        err_pcp_cf_k < 1e-6
+                        and max_grid_pcp_err < 1e-6
+                        and err_pcp_mc_exact <= tol_pcp_mc
+                        and err_pcp_mc_pathwise < 1e-11 * max(1.0, S0)
+                    ),
+                    expected=parity_rhs_k,
+                    actual=cf_lhs_k,
+                    tolerance=1e-6,
+                    detail_en=(
+                        f"max grid err {max_grid_pcp_err:.2e}; MC err "
+                        f"{err_pcp_mc_exact:.5f} (tol {tol_pcp_mc:.4f}); "
+                        f"pathwise err {err_pcp_mc_pathwise:.2e}"
+                    ),
+                    detail_zh=(
+                        f"网格最大误差 {max_grid_pcp_err:.2e}；蒙特卡洛误差 "
+                        f"{err_pcp_mc_exact:.5f}（容差 {tol_pcp_mc:.4f}）；"
+                        f"逐路径误差 {err_pcp_mc_pathwise:.2e}"
+                    ),
+                ),
+            ],
+            lang=lang,
+            show_heading=False,
+        )
 
 
 if __name__ == "__main__":

@@ -1,8 +1,17 @@
 import math
+import sys
+from pathlib import Path
+
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1401,6 +1410,10 @@ def main():
     st.header(t["sec3_header"])
     st.markdown(t["verif_intro"])
 
+    # Round 4 uniform summary panel: slot reserved at the top of this section,
+    # filled at the end once every detailed check below has been computed.
+    verification_panel_slot = st.empty()
+
     # --- Check 1: Geometric Asian Closed Form vs. Its Own MC ---
     st.subheader(t["check1_title"])
     st.caption(t["check1_desc"])
@@ -1594,6 +1607,93 @@ def main():
 
     if asian_type == "put":
         st.info(t["c3_put_note"])
+
+
+    # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+    _c3_curr_info = asian_type == "put" and r > 0
+    with verification_panel_slot.container():
+        render_verification_panel(
+            [
+                VerificationCheck(
+                    name_en="Geometric Asian MC vs Kemna–Vorst closed form",
+                    name_zh="几何亚式蒙特卡洛与 Kemna–Vorst 闭式解对比",
+                    passed=bool(
+                        err_g_curr <= tol_g_curr and err_g_bench <= tol_g_bench
+                    ),
+                    expected=asian_res["geom_exact_disc"],
+                    actual=asian_res["geom_mc"],
+                    tolerance=f"3 SE ({tol_g_curr:.4f})",
+                    detail_en=(
+                        f"current err {err_g_curr:.6f} ({z_curr:.2f} SE); "
+                        f"benchmark err {err_g_bench:.6f} ({z_bench:.2f} SE, "
+                        f"tol {tol_g_bench:.4f})"
+                    ),
+                    detail_zh=(
+                        f"当前误差 {err_g_curr:.6f}（{z_curr:.2f} SE）；"
+                        f"基准误差 {err_g_bench:.6f}（{z_bench:.2f} SE，"
+                        f"容差 {tol_g_bench:.4f}）"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="Barrier → vanilla limit (B → ∞)",
+                    name_zh="高障碍价下障碍期权收敛至香草期权",
+                    passed=bool(
+                        err_lim_exact < 1e-8
+                        and err_lim_mc_bs <= tol_lim_mc
+                        and err_lim_same_path < 1e-8
+                    ),
+                    expected=van_call_bs,
+                    actual=last_bar_res["cont_exact"],
+                    tolerance=(
+                        f"exact/path < 1e-8; MC 3 SE ({tol_lim_mc:.4f})"
+                    ),
+                    detail_en=(
+                        f"H={h_inf:,.2f}: exact err {err_lim_exact:.2e}; "
+                        f"Brownian-bridge MC {last_bar_res['bb_price']:.6f} "
+                        f"err {err_lim_mc_bs:.6f}; same-path err "
+                        f"{err_lim_same_path:.2e}"
+                    ),
+                    detail_zh=(
+                        f"H={h_inf:,.2f}：解析误差 {err_lim_exact:.2e}；"
+                        f"布朗桥蒙特卡洛 {last_bar_res['bb_price']:.6f}，"
+                        f"误差 {err_lim_mc_bs:.6f}；同路径误差 "
+                        f"{err_lim_same_path:.2e}"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="Asian price ≤ vanilla price",
+                    name_zh="亚式期权价格不高于香草期权",
+                    passed=bool(
+                        bench_margin_av >= -3.0 * bench_asian["arith_cv_se"]
+                        and bench_margin_ga >= -3.0 * bench_asian["arith_cv_se"]
+                        and (curr_arith_ok or _c3_curr_info)
+                        and (curr_geom_ok or _c3_curr_info)
+                    ),
+                    expected=f"<= {asian_res['vanilla_exact']:.6f}",
+                    actual=asian_res["arith_cv_price"],
+                    tolerance=(
+                        f"arith 3 SE ({3.0 * asian_res['arith_cv_se']:.4f}); "
+                        "geom margin >= -1e-9"
+                    ),
+                    detail_en=(
+                        f"margins: bench arith {bench_margin_av:+.6f}, bench "
+                        f"geom {bench_margin_ga:+.6f}, current arith "
+                        f"{curr_margin_av:+.6f}, current geom "
+                        f"{curr_margin_gv:+.6f}"
+                        + ("; current put rows are info-only when r > 0" if _c3_curr_info else "")
+                    ),
+                    detail_zh=(
+                        f"价差：基准算术 {bench_margin_av:+.6f}，基准几何 "
+                        f"{bench_margin_ga:+.6f}，当前算术 "
+                        f"{curr_margin_av:+.6f}，当前几何 "
+                        f"{curr_margin_gv:+.6f}"
+                        + ("；r > 0 时当前看跌行仅供参考" if _c3_curr_info else "")
+                    ),
+                ),
+            ],
+            lang=lang,
+            show_heading=False,
+        )
 
 
 if __name__ == "__main__":

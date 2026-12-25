@@ -1,8 +1,17 @@
 import math
+import sys
+from pathlib import Path
+
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1669,6 +1678,10 @@ def main():
     st.header(t["sec4_header"])
     st.markdown(t["verif_intro"])
 
+    # Round 4 uniform summary panel: slot reserved at the top of this section,
+    # filled at the end once every detailed check below has been computed.
+    verification_panel_slot = st.empty()
+
     # --- Check 1: MC Bond & Bond-Option Prices vs. Analytic Within Standard Error ---
     st.subheader(t["check1_title"])
     st.caption(t["check1_desc"])
@@ -1870,6 +1883,98 @@ def main():
         c4_rows,
         alignments=["left", "right", "right", "right", "center"],
     )
+
+
+    # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+    with verification_panel_slot.container():
+        render_verification_panel(
+            [
+                VerificationCheck(
+                    name_en="MC vs analytic bond price (Vasicek / CIR)",
+                    name_zh="\u8499\u7279\u5361\u6d1b\u4e0e\u89e3\u6790\u503a\u5238\u4ef7\u683c\u5bf9\u6bd4\uff08Vasicek / CIR\uff09",
+                    passed=bool(
+                        err_vas_b <= tol_vas_b
+                        and err_cir_b <= tol_cir_b
+                        and err_c_opt <= tol_opt_c
+                        and err_p_opt <= tol_opt_p
+                    ),
+                    expected=float(p_vas_an),
+                    actual=float(vas_mc["bond_mc"]),
+                    tolerance=f"3.5 SE ({tol_vas_b:.5f})",
+                    detail_en=(
+                        f"CIR bond err {err_cir_b:.2e} (tol {tol_cir_b:.5f}); "
+                        f"bond-option errs {err_c_opt:.2e} / {err_p_opt:.2e}"
+                    ),
+                    detail_zh=(
+                        f"CIR \u503a\u5238\u8bef\u5dee {err_cir_b:.2e}\uff08\u5bb9\u5dee {tol_cir_b:.5f}\uff09\uff1b"
+                        f"\u503a\u5238\u671f\u6743\u8bef\u5dee {err_c_opt:.2e} / {err_p_opt:.2e}"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="Long-run yield asymptote",
+                    name_zh="\u957f\u671f\u6536\u76ca\u7387\u6e10\u8fd1\u6781\u9650\u68c0\u9a8c",
+                    passed=bool(
+                        err_y500_inf <= tol_y500
+                        and err_y500_lv
+                        <= max(5e-4, 2.0 * abs(r0 - theta) / (kappa * 500.0) + 1e-4)
+                        and err_ert500 < 1e-8
+                    ),
+                    expected=float(y_inf),
+                    actual=float(y_500),
+                    tolerance=float(tol_y500),
+                    detail_en=(
+                        f"500Y yield vs y_inf; low-vol err {err_y500_lv:.2e}, "
+                        f"E[r_500] err {err_ert500:.2e}"
+                    ),
+                    detail_zh=(
+                        f"500 \u5e74\u6536\u76ca\u7387 vs y_inf\uff1b\u4f4e\u6ce2\u52a8\u8bef\u5dee "
+                        f"{err_y500_lv:.2e}\uff0cE[r_500] \u8bef\u5dee {err_ert500:.2e}"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="CIR simulated paths non-negative",
+                    name_zh="CIR \u6a21\u62df\u5229\u7387\u8def\u5f84\u975e\u8d1f\u6027",
+                    passed=bool(
+                        cir_mc["min_rate"] >= 0.0 and stress_cir["min_rate"] >= 0.0
+                    ),
+                    expected=">= 0",
+                    actual=float(min(cir_mc["min_rate"], stress_cir["min_rate"])),
+                    tolerance="0 (hard bound)",
+                    detail_en=(
+                        f"current min {cir_mc['min_rate'] * 100.0:.4f}%, "
+                        f"stress min {stress_cir['min_rate'] * 100.0:.4f}% "
+                        f"(Vasicek row below is info-only)"
+                    ),
+                    detail_zh=(
+                        f"\u5f53\u524d\u6700\u5c0f {cir_mc['min_rate'] * 100.0:.4f}%\uff0c"
+                        f"\u538b\u529b\u6700\u5c0f {stress_cir['min_rate'] * 100.0:.4f}%"
+                        f"\uff08Vasicek \u884c\u4ec5\u4f9b\u53c2\u8003\uff09"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="Feller condition (reference parameters)",
+                    name_zh="Feller \u6761\u4ef6\uff08\u53c2\u8003\u53c2\u6570\uff09",
+                    passed=bool(
+                        ref_feller["satisfied"] and cir_mc["min_rate"] >= 0.0
+                    ),
+                    expected=f"2\u03ba\u03b8 > {ref_feller['rhs']:.4f}",
+                    actual=float(ref_feller["lhs"]),
+                    tolerance="ratio > 1",
+                    detail_en=(
+                        f"reference ratio {ref_feller['ratio']:.2f}x; current "
+                        f"2\u03ba\u03b8={feller['lhs']:.5f} vs \u03c3\u00b2={feller['rhs']:.5f} "
+                        f"(info-only below)"
+                    ),
+                    detail_zh=(
+                        f"\u53c2\u8003\u6bd4\u503c {ref_feller['ratio']:.2f}x\uff1b\u5f53\u524d "
+                        f"2\u03ba\u03b8={feller['lhs']:.5f} vs \u03c3\u00b2={feller['rhs']:.5f}"
+                        f"\uff08\u4e0b\u65b9\u4ec5\u4f9b\u53c2\u8003\uff09"
+                    ),
+                ),
+            ],
+            lang=lang,
+            show_heading=False,
+        )
 
 
 if __name__ == "__main__":

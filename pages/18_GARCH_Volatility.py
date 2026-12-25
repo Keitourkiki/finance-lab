@@ -1,8 +1,17 @@
 import math
+import sys
+from pathlib import Path
+
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1055,6 +1064,10 @@ def main():
     st.header(t["sec4_header"])
     st.markdown(t["verif_intro"])
 
+    # Round 4 uniform summary panel: slot reserved at the top of this section,
+    # filled at the end once every detailed check below has been computed.
+    verification_panel_slot = st.empty()
+
     # --- Check 1: Estimated Parameters Recover True Simulation Parameters ---
     st.subheader(t["check1_title"])
     st.caption(t["check1_desc"])
@@ -1221,6 +1234,89 @@ def main():
         c4_rows,
         alignments=["left", "right", "right", "right", "center"],
     )
+
+
+    # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+    with verification_panel_slot.container():
+        render_verification_panel(
+            [
+                VerificationCheck(
+                    name_en="MLE parameter recovery (\u03c9, \u03b1, \u03b2)",
+                    name_zh="\u6781\u5927\u4f3c\u7136\u53c2\u6570\u8fd8\u539f\uff08\u03c9, \u03b1, \u03b2\uff09",
+                    passed=bool(
+                        rel_err_w <= 0.60 * scale_t
+                        and err_a <= tol_a
+                        and err_b <= tol_b
+                        and err_p <= tol_p
+                    ),
+                    expected=float(alpha_true),
+                    actual=float(mle_res["alpha"]),
+                    tolerance=float(tol_a),
+                    detail_en=(
+                        f"\u03b1 shown; \u03c9 rel err {rel_err_w * 100.0:.2f}%, "
+                        f"\u03b2 err {err_b:.4f} (tol {tol_b:.4f}), "
+                        f"persistence err {err_p:.4f} (tol {tol_p:.4f})"
+                    ),
+                    detail_zh=(
+                        f"\u663e\u793a \u03b1\uff1b\u03c9 \u76f8\u5bf9\u8bef\u5dee {rel_err_w * 100.0:.2f}%\uff0c"
+                        f"\u03b2 \u8bef\u5dee {err_b:.4f}\uff08\u5bb9\u5dee {tol_b:.4f}\uff09\uff0c"
+                        f"\u6301\u7eed\u6027\u8bef\u5dee {err_p:.4f}\uff08\u5bb9\u5dee {tol_p:.4f}\uff09"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="One-step forecast matches GARCH recursion",
+                    name_zh="\u4e00\u6b65\u9884\u6d4b\u4e0e GARCH \u9012\u63a8\u5f0f\u4e00\u81f4",
+                    passed=bool(err_rec_est < 1e-15 and err_rec_true < 1e-15),
+                    expected=0.0,
+                    actual=float(max(err_rec_est, err_rec_true)),
+                    tolerance=1e-15,
+                    detail_en="max err across estimated / true parameters",
+                    detail_zh="\u4f30\u8ba1 / \u771f\u5b9e\u53c2\u6570\u7684\u6700\u5927\u8bef\u5dee",
+                ),
+                VerificationCheck(
+                    name_en="Multi-step forecast \u2192 unconditional variance",
+                    name_zh="\u591a\u6b65\u6ce2\u52a8\u7387\u9884\u6d4b\u6536\u655b\u81f3\u65e0\u6761\u4ef6\u65b9\u5dee",
+                    passed=bool(
+                        err_lim_est < 1e-6 * max(1.0, mle_res["uncond_var"])
+                        and err_lim_true < 1e-6 * max(1.0, sim_res["uncond_var"])
+                        and rel_sample_var < 0.35 * scale_t
+                    ),
+                    expected=float(mle_res["uncond_var"]),
+                    actual=float(fc_est_1000["fwd_var"][-1]),
+                    tolerance=float(1e-6 * max(1.0, mle_res["uncond_var"])),
+                    detail_en=(
+                        f"h=1000, estimated params; true-param err "
+                        f"{err_lim_true:.2e}, sample-var rel err "
+                        f"{rel_sample_var * 100.0:.2f}%"
+                    ),
+                    detail_zh=(
+                        f"h=1000\uff0c\u4f30\u8ba1\u53c2\u6570\uff1b\u771f\u5b9e\u53c2\u6570\u8bef\u5dee "
+                        f"{err_lim_true:.2e}\uff0c\u6837\u672c\u65b9\u5dee\u76f8\u5bf9\u8bef\u5dee "
+                        f"{rel_sample_var * 100.0:.2f}%"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="Log-likelihood optimality (LL(\u03b8\u0302) \u2265 LL(\u03b8_true))",
+                    name_zh="\u5bf9\u6570\u4f3c\u7136\u6700\u4f18\u6027\uff08\u4f30\u8ba1\u70b9 \u2265 \u771f\u5b9e\u53c2\u6570\u70b9\uff09",
+                    passed=bool(
+                        ll_margin_true >= -1e-4 and ll_margin_grid >= -1e-8
+                    ),
+                    expected=f">= {ll_true:,.4f}",
+                    actual=float(mle_res["ll"]),
+                    tolerance=1e-4,
+                    detail_en=(
+                        f"margin vs true {ll_margin_true:+.4f}, "
+                        f"vs grid best {ll_margin_grid:+.4f}"
+                    ),
+                    detail_zh=(
+                        f"\u76f8\u5bf9\u771f\u5b9e\u70b9\u4f59\u91cf {ll_margin_true:+.4f}\uff0c"
+                        f"\u76f8\u5bf9\u7f51\u683c\u6700\u4f18\u4f59\u91cf {ll_margin_grid:+.4f}"
+                    ),
+                ),
+            ],
+            lang=lang,
+            show_heading=False,
+        )
 
 
 if __name__ == "__main__":

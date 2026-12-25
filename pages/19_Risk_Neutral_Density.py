@@ -1,8 +1,17 @@
 import math
+import sys
+from pathlib import Path
+
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1092,6 +1101,10 @@ def main():
     st.header(t["sec3_header"])
     st.markdown(t["verif_intro"])
 
+    # Round 4 uniform summary panel: slot reserved at the top of this section,
+    # filled at the end once every detailed check below has been computed.
+    verification_panel_slot = st.empty()
+
     # --- Check 1: Density Integrates to 1 ---
     st.subheader(t["check1_title"])
     st.caption(t["check1_desc"])
@@ -1219,6 +1232,70 @@ def main():
         ],
         alignments=["left", "right", "right", "right", "center"],
     )
+
+
+    # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+    with verification_panel_slot.container():
+        render_verification_panel(
+            [
+                VerificationCheck(
+                    name_en="Risk-neutral density integrates to 1",
+                    name_zh="\u98ce\u9669\u4e2d\u6027\u5bc6\u5ea6\u79ef\u5206\u4e3a 1",
+                    passed=bool(err_int < 5e-3 and err_cdf_end < 5e-3),
+                    expected=1.0,
+                    actual=float(rnd["integral"]),
+                    tolerance=5e-3,
+                    detail_en=f"CDF endpoint err {err_cdf_end:.2e}",
+                    detail_zh=f"CDF \u7aef\u70b9\u8bef\u5dee {err_cdf_end:.2e}",
+                ),
+                VerificationCheck(
+                    name_en="Density mean \u2248 forward price",
+                    name_zh="\u5bc6\u5ea6\u671f\u671b\u8fd1\u4f3c\u7b49\u4e8e\u8fdc\u671f\u4ef7\u683c",
+                    passed=bool(rel_mean < 5e-3),
+                    expected=float(F),
+                    actual=float(rnd["mean"]),
+                    tolerance=f"0.5% of forward ({0.005 * F:.4f})",
+                    detail_en=f"relative err {rel_mean * 100.0:.4f}%",
+                    detail_zh=f"\u76f8\u5bf9\u8bef\u5dee {rel_mean * 100.0:.4f}%",
+                ),
+                VerificationCheck(
+                    name_en="Repricing reproduces input call prices",
+                    name_zh="\u57fa\u4e8e\u63d0\u53d6\u5bc6\u5ea6\u7684\u91cd\u5b9a\u4ef7\u8fd8\u539f\u8f93\u5165\u770b\u6da8\u671f\u6743\u4ef7",
+                    passed=bool(
+                        max_svi_reprice <= tol_svi_rep
+                        and rmse_svi_reprice <= tol_svi_rep
+                        and max_raw_reprice <= tol_raw_rep
+                    ),
+                    expected=0.0,
+                    actual=float(max_svi_reprice),
+                    tolerance=float(tol_svi_rep),
+                    detail_en=(
+                        f"max SVI reprice err; RMSE {rmse_svi_reprice:.2e}, "
+                        f"max raw err {max_raw_reprice:.4f} (tol {tol_raw_rep:.4f})"
+                    ),
+                    detail_zh=(
+                        f"SVI \u91cd\u5b9a\u4ef7\u6700\u5927\u8bef\u5dee\uff1bRMSE {rmse_svi_reprice:.2e}\uff0c"
+                        f"\u539f\u59cb\u6700\u5927\u8bef\u5dee {max_raw_reprice:.4f}"
+                        f"\uff08\u5bb9\u5dee {tol_raw_rep:.4f}\uff09"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="Put\u2013call parity consistency",
+                    name_zh="\u770b\u6da8\u2013\u770b\u8dcc\u5e73\u4ef7\u4e00\u81f4\u6027",
+                    passed=bool(
+                        max_pcp_rnd <= tol_pcp_rnd
+                        and max_pcp_bs < 1e-10 * max(1.0, S0)
+                    ),
+                    expected=0.0,
+                    actual=float(max_pcp_rnd),
+                    tolerance=float(tol_pcp_rnd),
+                    detail_en=f"max density parity err; BS-input err {max_pcp_bs:.2e}",
+                    detail_zh=f"\u5bc6\u5ea6\u5e73\u4ef7\u6700\u5927\u8bef\u5dee\uff1bBS \u8f93\u5165\u8bef\u5dee {max_pcp_bs:.2e}",
+                ),
+            ],
+            lang=lang,
+            show_heading=False,
+        )
 
     with st.expander(t["reprice_expander"], expanded=False):
         detail_rows = []

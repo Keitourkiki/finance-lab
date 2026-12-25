@@ -1,8 +1,17 @@
 import math
+import sys
+from pathlib import Path
+
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1458,6 +1467,10 @@ def main():
     st.header(t["sec3_header"])
     st.markdown(t["verif_intro"])
 
+    # Round 4 uniform summary panel: slot reserved at the top of this section,
+    # filled at the end once every detailed check below has been computed.
+    verification_panel_slot = st.empty()
+
     bench_data = run_fixed_benchmarks_cached(degree, basis_type, seed)
 
     # --- Check 1: LSM Price >= European Price ---
@@ -1609,6 +1622,79 @@ def main():
         ],
         alignments=["left", "right", "right", "right", "center"],
     )
+
+
+    # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+    with verification_panel_slot.container():
+        render_verification_panel(
+            [
+                VerificationCheck(
+                    name_en="American LSM \u2265 European put",
+                    name_zh="\u7f8e\u5f0f LSM \u4ef7\u683c\u4e0d\u4f4e\u4e8e\u6b27\u5f0f\u770b\u8dcc",
+                    passed=bool(
+                        margin_curr_bs >= -tol_c1_curr
+                        and margin_curr_mc >= -1e-10
+                        and margin_ls_bs >= -tol_c1_ls
+                    ),
+                    expected=">= 0",
+                    actual=float(min(margin_curr_bs, margin_curr_mc, margin_ls_bs)),
+                    tolerance=(
+                        f"3 SE (current {tol_c1_curr:.4f}, "
+                        f"LS2001 {tol_c1_ls:.4f})"
+                    ),
+                    detail_en=(
+                        f"margins: current vs BS {margin_curr_bs:+.4f}, "
+                        f"current vs MC {margin_curr_mc:+.4f}, "
+                        f"LS2001 {margin_ls_bs:+.4f}"
+                    ),
+                    detail_zh=(
+                        f"\u4f59\u91cf\uff1a\u5f53\u524d vs BS {margin_curr_bs:+.4f}\uff0c"
+                        f"\u5f53\u524d vs MC {margin_curr_mc:+.4f}\uff0c"
+                        f"LS2001 {margin_ls_bs:+.4f}"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="LSM vs 500-step binomial benchmark (LS2001)",
+                    name_zh="LSM \u4e0e 500 \u6b65\u4e8c\u53c9\u6811\u57fa\u51c6\u5bf9\u6bd4\uff08LS2001\uff09",
+                    passed=bool(
+                        err_atm_hi <= tol_atm_hi
+                        and err_ls_hi <= tol_ls_hi
+                        and err_curr_crr <= tol_curr_crr
+                    ),
+                    expected=float(ls_crr_p),
+                    actual=float(ls_hi["am_price"]),
+                    tolerance=f"3.5 SE + 0.0005K ({tol_ls_hi:.4f})",
+                    detail_en=(
+                        f"ATM err {err_atm_hi:.4f} (tol {tol_atm_hi:.4f}); "
+                        f"current err {err_curr_crr:.4f} (tol {tol_curr_crr:.4f})"
+                    ),
+                    detail_zh=(
+                        f"ATM \u8bef\u5dee {err_atm_hi:.4f}\uff08\u5bb9\u5dee {tol_atm_hi:.4f}\uff09\uff1b"
+                        f"\u5f53\u524d\u8bef\u5dee {err_curr_crr:.4f}\uff08\u5bb9\u5dee {tol_curr_crr:.4f}\uff09"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="Deep ITM American put \u2192 intrinsic value at high rates",
+                    name_zh="\u6df1\u5ea6\u5b9e\u503c\u7f8e\u5f0f\u770b\u8dcc\u5728\u9ad8\u5229\u7387\u4e0b\u6536\u655b\u81f3\u5185\u5728\u4ef7\u503c",
+                    passed=bool(
+                        mono_tv_ok and err_high_lsm < 1e-4 and err_high_crr < 1e-4
+                    ),
+                    expected=float(intr_ref),
+                    actual=float(high_r_row["lsm_am"]),
+                    tolerance=1e-4,
+                    detail_en=(
+                        f"time value {time_vals_lsm[0]:+.4f} \u2192 "
+                        f"{time_vals_lsm[-1]:+.4f}; CRR err {err_high_crr:.2e}"
+                    ),
+                    detail_zh=(
+                        f"\u65f6\u95f4\u4ef7\u503c {time_vals_lsm[0]:+.4f} \u2192 "
+                        f"{time_vals_lsm[-1]:+.4f}\uff1bCRR \u8bef\u5dee {err_high_crr:.2e}"
+                    ),
+                ),
+            ],
+            lang=lang,
+            show_heading=False,
+        )
 
     fig_verif = plot_verification_charts(bench_data, use_zh_plot)
     st.pyplot(fig_verif)

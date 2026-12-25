@@ -1,8 +1,17 @@
 import math
+import sys
+from pathlib import Path
+
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1331,6 +1340,10 @@ def main():
     st.header(t["sec4_header"])
     st.markdown(t["verif_intro"])
 
+    # Round 4 uniform summary panel: slot reserved at the top of this section,
+    # filled at the end once every detailed check below has been computed.
+    verification_panel_slot = st.empty()
+
     # Run independent textbook calibration benchmark for Checks 1 & 2
     tb = TEXTBOOK_CALIB_BENCH
     tb_calib = calibrate_merton_newton(tb["E0"], tb["sigma_E"], tb["D"], tb["T"], tb["r"])
@@ -1555,6 +1568,111 @@ def main():
         c4_rows,
         alignments=["left", "right", "right", "right", "center"],
     )
+
+
+    # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+    with verification_panel_slot.container():
+        render_verification_panel(
+            [
+                VerificationCheck(
+                    name_en="Balance-sheet identity (E + D = V)",
+                    name_zh="资产负债恒等式（股权 + 债权 = 资产）",
+                    passed=bool(
+                        err_eb_curr < 1e-10 * max(1.0, merton_res["V0"])
+                        and err_b_put_curr < 1e-10 * max(1.0, merton_res["V0"])
+                        and err_eb_tb < 1e-10 * max(1.0, tb_merton["V0"])
+                    ),
+                    expected=merton_res["V0"],
+                    actual=eb_sum_curr,
+                    tolerance=1e-10 * max(1.0, merton_res["V0"]),
+                    detail_en=(
+                        f"debt-vs-default-put err {err_b_put_curr:.2e}; "
+                        f"textbook err {err_eb_tb:.2e}"
+                    ),
+                    detail_zh=(
+                        f"债权与违约看跌期权误差 {err_b_put_curr:.2e}；"
+                        f"教材基准误差 {err_eb_tb:.2e}"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="Calibration reproduces equity value & volatility",
+                    name_zh="校准参数还原输入股权价值与波动率",
+                    passed=bool(
+                        err_c2_e < 1e-8 * max(1.0, E0_in)
+                        and err_c2_s < 1e-8
+                        and err_c2_bis < 1e-7 * max(1.0, calib_res["V0"])
+                        and err_tb_e < 1e-8
+                        and err_tb_s < 1e-8
+                        and err_tb_bis < 1e-7 * max(1.0, tb_calib["V0"])
+                    ),
+                    expected=0.0,
+                    actual=max(
+                        err_c2_e, err_c2_s, err_c2_bis,
+                        err_tb_e, err_tb_s, err_tb_bis,
+                    ),
+                    tolerance=(
+                        "equity/vol < 1e-8 (current equity scaled by "
+                        "max(1, E0)); Newton–bisection < 1e-7*max(1, V0)"
+                    ),
+                    detail_en=(
+                        f"max of current/textbook equity, vol and "
+                        f"Newton–bisection errors; current equity err "
+                        f"{err_c2_e:.2e}, vol err {err_c2_s:.2e}"
+                    ),
+                    detail_zh=(
+                        f"当前/教材股权、波动率与牛顿–二分误差的最大值；"
+                        f"当前股权误差 {err_c2_e:.2e}，波动率误差 "
+                        f"{err_c2_s:.2e}"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="Default probability → 0 as leverage → 0",
+                    name_zh="杠杆趋零时违约概率趋零",
+                    passed=bool(mono_pd_ok and limit_pd < 1e-12),
+                    expected=0.0,
+                    actual=limit_pd,
+                    tolerance=1e-12,
+                    detail_en=(
+                        f"PD sweep {sweep_pds[0] * 100.0:.2f}% → "
+                        f"{limit_pd:.2e}, monotonic: {mono_pd_ok}"
+                    ),
+                    detail_zh=(
+                        f"违约概率扫描 {sweep_pds[0] * 100.0:.2f}% → "
+                        f"{limit_pd:.2e}，单调：{mono_pd_ok}"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="Black–Scholes equity cross-check & MC agreement",
+                    name_zh="Black–Scholes 股权公式交叉校验与蒙特卡洛一致性",
+                    passed=bool(
+                        err_bs_eq < 1e-11 * max(1.0, V0)
+                        and err_bs_put < 1e-11 * max(1.0, V0)
+                        and err_bs_delta < 1e-12
+                        and err_mc_eq <= tol_mc_eq
+                        and err_mc_pd <= tol_mc_pd
+                    ),
+                    expected=bs_c,
+                    actual=merton_res["equity"],
+                    tolerance=1e-11 * max(1.0, V0),
+                    detail_en=(
+                        f"put err {err_bs_put:.2e}; delta err "
+                        f"{err_bs_delta:.2e}; MC equity err {err_mc_eq:.5f} "
+                        f"(tol {tol_mc_eq:.5f}); MC PD err "
+                        f"{err_mc_pd * 100.0:.3f}% "
+                        f"(tol {tol_mc_pd * 100.0:.3f}%)"
+                    ),
+                    detail_zh=(
+                        f"看跌期权误差 {err_bs_put:.2e}；Delta 误差 "
+                        f"{err_bs_delta:.2e}；蒙特卡洛股权误差 "
+                        f"{err_mc_eq:.5f}（容差 {tol_mc_eq:.5f}）；"
+                        f"蒙特卡洛违约概率误差 {err_mc_pd * 100.0:.3f}%"
+                        f"（容差 {tol_mc_pd * 100.0:.3f}%）"
+                    ),
+                ),
+            ],
+            lang=lang,
+            show_heading=False,
+        )
 
 
 if __name__ == "__main__":
