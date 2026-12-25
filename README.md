@@ -16,7 +16,7 @@
 * **Headless CLI (`mc_lab` / `mc-lab`) / 命令行接口**：Run European option pricing, implied volatility inversion, and preset listings directly from the terminal with JSON output support.
 * **Deterministic & Seed-Fixed / 固定种子可复现**：Monte Carlo and stochastic experiments use fixed seeds so every benchmark can be independently verified.
 * **Zero API Keys / 零外部密钥**：No external LLM keys, paid market-data tokens, or cloud accounts are needed to run the app, CLI, or test suite.
-* **Automated Verification / 自动化测试校验**：Backed by 258 tests verifying core financial math and benchmarks, plus home-catalog and README consistency checks.
+* **Automated Verification / 自动化测试校验**：Tests cover financial formulas, numerical benchmarks, the bilingual lab pages, and cross-page state persistence.
 
 ## 40-Lab Catalog · 40 个实验总览
 
@@ -114,20 +114,23 @@ python -m mc_lab presets --json
 **CLI conventions:**
 
 * Interest rates and volatilities are passed as **decimals** (for example, `0.05` for 5% and `0.20` for 20%).
-* Invalid inputs print a single `error: ...` line to `stderr` and exit with status code `2`.
+* For `iv`, `--tol` sets the maximum absolute repricing error in price units. `--max-iter` limits bisection steps after the initial bracket search. JSON reports the actual step count in `iterations` and preserves the full precision of the IV and repriced price.
+* When input validation fails or the solver cannot meet the requested tolerance, the CLI prints a single `error: ...` line to `stderr` and exits with status code `2`.
+
+反推隐含波动率时，`--tol` 指定回代价格与市价之差的绝对值上限。`--max-iter` 限制确定搜索区间后的二分次数。JSON 中的 `iterations` 记录实际二分次数，隐含波动率和回代价格保留完整浮点精度。参数校验失败或求解未达到指定精度时，命令返回退出码 `2`。
 
 ## Testing & Linting · 测试与代码检查
 
-Run the full test suite:
+Run the test groups in separate processes, as in CI. This isolates the page cache in Streamlit 1.50.
+与 CI 一致，分进程执行各组测试，以隔离 Streamlit 1.50 的页面缓存。
 
 ```bash
-python -m pytest tests/
-```
-
-Run the linter:
-
-```bash
-ruff check mc_lab tests
+python -m pip install -e ".[ui,dev]"
+python verify.py
+python -m pytest -m "not apptest and not revisit" tests/
+python -m pytest -m "apptest and not revisit" tests/
+python -m pytest -m "revisit" tests/
+ruff check .
 ```
 
 ## Maintenance & Polish Notes · 维护与打磨说明

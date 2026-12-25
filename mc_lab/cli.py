@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import sys
 from collections.abc import Sequence
 
@@ -71,9 +70,9 @@ def _build_parser() -> argparse.ArgumentParser:
     iv_cmd = sub.add_parser("iv", help="solve implied volatility from an observed option price")
     _add_market_args(iv_cmd)
     iv_cmd.add_argument("--price", type=float, required=True, help="observed option price")
-    iv_cmd.add_argument("--tol", type=float, default=1e-7, help="solver tolerance (default: 1e-7)")
+    iv_cmd.add_argument("--tol", type=float, default=1e-7, help="absolute price tolerance (default: 1e-7)")
     iv_cmd.add_argument(
-        "--max-iter", type=int, default=100, help="iteration cap (default: 100)"
+        "--max-iter", type=int, default=100, help="bisection step cap (default: 100)"
     )
     iv_cmd.add_argument("--json", action="store_true", help="print JSON instead of text")
 
@@ -137,10 +136,6 @@ def _cmd_price(args: argparse.Namespace) -> int:
 
 
 def _cmd_iv(args: argparse.Namespace) -> int:
-    if not math.isfinite(args.tol) or args.tol <= 0.0:
-        raise ValueError(f"tol must be finite and > 0, got {args.tol}")
-    if args.max_iter < 1:
-        raise ValueError(f"max_iter must be an integer >= 1, got {args.max_iter!r}")
     # Dynamic bracket expansion + residual verification (R4): the 1-day
     # S=K=100, price=12 case solves to 576.85%, not a capped 500%.
     iv_res = solve_implied_volatility(
@@ -151,6 +146,7 @@ def _cmd_iv(args: argparse.Namespace) -> int:
         args.rate,
         args.option_type,
         tol=args.tol,
+        max_iter=args.max_iter,
     )
     iv = iv_res.iv
     if args.json:
@@ -166,9 +162,10 @@ def _cmd_iv(args: argparse.Namespace) -> int:
                 "tol": args.tol,
                 "max_iter": args.max_iter,
             },
-            "implied_volatility": round(iv, 8),
-            "implied_volatility_pct": round(iv * 100.0, 4),
-            "repriced_price": round(iv_res.repriced, 8),
+            "implied_volatility": iv,
+            "implied_volatility_pct": iv * 100.0,
+            "repriced_price": iv_res.repriced,
+            "iterations": iv_res.iterations,
             "residual": iv_res.residual,
         }
         print(json.dumps(payload, indent=2))

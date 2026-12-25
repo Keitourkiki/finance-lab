@@ -31,9 +31,11 @@ project.
 ```bash
 git clone https://github.com/Keitourkiki/finance-lab.git
 cd finance-lab
-pip install -r requirements.txt
+python -m pip install -e ".[ui,dev]"
 python verify.py
-pytest -q
+python -m pytest -m "not apptest and not revisit" tests/
+python -m pytest -m "apptest and not revisit" tests/
+python -m pytest -m "revisit" tests/
 ruff check .
 streamlit run app.py
 ```
@@ -41,7 +43,7 @@ streamlit run app.py
 ## Ground rules · 基本规则
 
 1. **Never break numerical benchmarks / 不得破坏数值基准:**
-   `python verify.py`, `pytest -q`, and `ruff check .` must all pass.
+   `python verify.py`, all three pytest groups above, and `ruff check .` must pass.
    Lab #01 seed-42 numbers (`10.4205` endpoint / `10.4829` 252-step vs
    Black-Scholes `10.4506`, and `18.0072` vs `18.0230` at `σ = 40%`)
    must remain reproducible, and every lab's verification panel must pass

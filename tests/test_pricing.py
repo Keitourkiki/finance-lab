@@ -191,3 +191,32 @@ def test_build_pricing_handoff_is_json_serializable():
     plain = pricing.price_option(100, 100, 1.0, 0.05, 0.20, 5_000, 42)
     plain_handoff = pricing.build_pricing_handoff(plain, 100, 100, 1.0, 0.05, 0.20, 5_000, 42)
     assert plain_handoff["outputs"]["variance_reduction_ratio"] is None
+
+
+def test_iv_respects_volatility_ceiling_even_below_initial_bracket():
+    from mc_lab.review_helpers import solve_implied_volatility
+
+    args = (100, 100, 1, 0.05)
+    with pytest.raises(ValueError, match="max_vol"):
+        solve_implied_volatility(10.4506, *args, max_vol=0.10)
+    result = solve_implied_volatility(10.4506, *args, max_vol=0.25, initial_hi=0.01)
+    assert result.iv <= result.upper_bracket_used <= 0.25
+    assert result.residual <= 1e-8
+
+
+@pytest.mark.parametrize("settings", [
+    {"tol": float("nan")}, {"tol": 0}, {"max_iter": True}, {"max_iter": 0},
+    {"initial_hi": float("inf")}, {"max_vol": -1},
+])
+def test_iv_rejects_invalid_bisection_settings(settings):
+    from mc_lab.review_helpers import solve_implied_volatility
+
+    with pytest.raises(ValueError, match=next(iter(settings))):
+        solve_implied_volatility(10.4506, 100, 100, 1, 0.05, **settings)
+
+
+def test_newton_reprices_below_previous_volatility_floor():
+    args = (100, 100, 1, 0)
+    price = pricing.black_scholes_call(*args, 1e-7)[0]
+    iv = pricing.implied_volatility(price, *args, tol=1e-10)
+    assert abs(pricing.black_scholes_call(*args, iv)[0] - price) <= 1e-10

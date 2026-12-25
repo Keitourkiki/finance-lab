@@ -387,7 +387,8 @@ def implied_volatility(
 ) -> float:
     """Solve for Black-Scholes implied volatility using safeguarded Newton-Raphson.
 
-    Raises ValueError if market_price violates European no-arbitrage bounds.
+    Return only when the absolute price residual is at most tol. Raise
+    ValueError for out-of-bounds quotes or failure to converge.
     """
     opt = _validate_inputs(S0, K, T, r, 0.20, option_type)
     if not isfinite(market_price) or market_price <= 0.0:
@@ -413,7 +414,7 @@ def implied_volatility(
 
     # Dynamic upper-bracket expansion to max_vol = 100.0 (R4): never silently
     # cap at 500% (S=K=100, T=1/365, r=0, price=12 -> 576.85%).
-    low, high = 1e-6, 5.0
+    low, high = 0.0, 5.0
     while black_scholes_greeks(S0, K, T, r, high, opt)["price"] < market_price:
         if high >= 100.0:
             raise ValueError("Implied volatility exceeds 10000%; check inputs.")
@@ -429,7 +430,7 @@ def implied_volatility(
     for _ in range(max_iter):
         g = black_scholes_greeks(S0, K, T, r, sigma, opt)
         diff = g["price"] - market_price
-        if abs(diff) < tol:
+        if abs(diff) <= tol:
             return sigma
         if diff > 0.0:
             high = sigma
@@ -446,16 +447,6 @@ def implied_volatility(
             sigma = candidate
         else:
             sigma = 0.5 * (low + high)
-
-        if high - low < tol:
-            # Mandatory pricing-residual verification before returning (R4).
-            mid = 0.5 * (low + high)
-            residual = abs(
-                black_scholes_greeks(S0, K, T, r, mid, opt)["price"] - market_price
-            )
-            if residual <= max(tol * 100.0, 1e-5):
-                return mid
-            sigma = mid
 
     raise ValueError(
         f"implied volatility did not converge within {max_iter} iterations "

@@ -173,7 +173,6 @@ def solve_iv_bisection(
         }
 
     history = []
-    mid = 0.5 * (low + high)
     converged = False
 
     for step in range(1, max_iter + 1):
@@ -191,7 +190,7 @@ def solve_iv_bisection(
             }
         )
 
-        if abs_err < tol or 0.5 * (high - low) < tol:
+        if abs_err <= tol:
             converged = True
             break
 
@@ -200,13 +199,12 @@ def solve_iv_bisection(
         else:
             high = mid
 
-    final_price = bs_price(S, K, T, r, mid, option_type)
     return {
         "converged": converged,
-        "iv": mid,
+        "iv": mid if converged else None,
         "iterations": len(history),
-        "price_at_iv": final_price,
-        "round_trip_error": abs(final_price - market_price),
+        "price_at_iv": price_mid if converged else None,
+        "round_trip_error": abs_err if converged else None,
         "history": history,
         "status": "ok" if converged else "max_iter_reached",
     }
@@ -260,7 +258,7 @@ def solve_iv_newton(
             }
         )
 
-        if abs_err < tol:
+        if abs_err <= tol:
             converged = True
             status = "ok"
             break
@@ -278,21 +276,14 @@ def solve_iv_newton(
         elif next_sigma > max_sigma:
             next_sigma = max_sigma
 
-        if abs(next_sigma - sigma) < tol * 0.1 and abs_err < tol * 10.0:
-            sigma = next_sigma
-            converged = True
-            status = "ok"
-            break
-
         sigma = next_sigma
 
-    final_price = bs_price(S, K, T, r, sigma, option_type)
     return {
         "converged": converged,
         "iv": sigma if converged else None,
         "iterations": len(history),
-        "price_at_iv": final_price if converged else None,
-        "round_trip_error": abs(final_price - market_price) if converged else None,
+        "price_at_iv": price if converged else None,
+        "round_trip_error": abs_err if converged else None,
         "history": history,
         "status": status,
     }
@@ -378,7 +369,7 @@ TEXT = {
         "rate": "Risk-Free Rate r (%)",
         "market_price": "Observed Market Price",
         "solver_settings": "Solver Settings",
-        "tolerance": "Price / Root Tolerance",
+        "tolerance": "Absolute Price Tolerance",
         "max_iter": "Max Iterations",
         "nr_guess": "Newton-Raphson Initial Guess σ₀ (%)",
         "load_benchmark_btn": "Load Worked Example (C = 10.4506)",
@@ -399,6 +390,10 @@ TEXT = {
         "err_solver_bracket": (
             "The implied volatility exceeds the solver's practical numeric range (0.0001% to 5000%). "
             "Check whether the market price is extremely close to the no-arbitrage boundary."
+        ),
+        "err_bis_iterations": (
+            "Bisection did not meet the price tolerance in {n} steps. "
+            "Increase the iteration limit or check the tolerance."
         ),
         "metric_bis_iv": "Bisection IV",
         "metric_nr_iv": "Newton-Raphson IV",
@@ -457,8 +452,11 @@ TEXT = {
         "status_ok": "Valid",
         "status_nr_warn": "Bisection OK (NR stalled)",
         "status_invalid": "Out of bounds",
-        "smile_warning_count": "{n} strike(s) had prices outside valid no-arbitrage bounds and were omitted from the smile curve.",
-        "smile_no_valid": "No strikes currently have valid prices inside no-arbitrage bounds. Adjust prices or load a preset.",
+        "status_range": "Outside volatility range",
+        "status_limit": "Iteration limit reached",
+        "status_failed": "Not converged",
+        "smile_warning_count": "Omitted {n} strike(s) from the smile. See the status column below.",
+        "smile_no_valid": "No IVs to plot. Check the status column below for each strike.",
         "sec3_header": "3. Verification Panel — Reference Values & Error Checks",
         "verif_intro": (
             "This panel automatically audits solver accuracy using three independent tests: "
@@ -530,7 +528,7 @@ TEXT = {
         "rate": "无风险利率 r (%)",
         "market_price": "观测到的市场价格",
         "solver_settings": "数值求解器设置",
-        "tolerance": "收敛容差 (Tolerance)",
+        "tolerance": "定价绝对误差容限",
         "max_iter": "最大迭代次数",
         "nr_guess": "牛顿法初始猜测 σ₀ (%)",
         "load_benchmark_btn": "载入标准算例 (C = 10.4506)",
@@ -549,6 +547,9 @@ TEXT = {
         "err_solver_bracket": (
             "隐含波动率超出了求解器的实用数值范围（0.0001% 至 5000%）。"
             "请检查输入的市场价格是否过于贴近无套利边界。"
+        ),
+        "err_bis_iterations": (
+            "二分法在 {n} 次迭代内未达到定价误差要求。请增加迭代次数上限或检查容差设置。"
         ),
         "metric_bis_iv": "二分法求解 IV",
         "metric_nr_iv": "牛顿法求解 IV",
@@ -605,8 +606,11 @@ TEXT = {
         "status_ok": "有效",
         "status_nr_warn": "二分有效（牛顿停滞）",
         "status_invalid": "超出无套利区间",
-        "smile_warning_count": "有 {n} 个行权价的输入价格超出无套利有效区间，已从微笑曲线中排除。",
-        "smile_no_valid": "当前没有处于无套利有效区间内的行权价报价，请调整价格或点击上方预设按钮。",
+        "status_range": "超出波动率搜索范围",
+        "status_limit": "达到迭代上限",
+        "status_failed": "未收敛",
+        "smile_warning_count": "微笑曲线已排除 {n} 个行权价，原因见下表的状态栏。",
+        "smile_no_valid": "没有可绘制的隐含波动率，各行权价的原因见下表的状态栏。",
         "sec3_header": "3. 数值验证面板 — 参考值与误差校验",
         "verif_intro": (
             "本面板实时执行三项核心数值检验：(1) 价格 → IV → 价格回代误差检查；"
@@ -1134,7 +1138,10 @@ def main():
         )
 
         if not bis_res["converged"]:
-            st.warning(t["err_solver_bracket"])
+            if bis_res["status"] == "max_iter_reached":
+                st.warning(t["err_bis_iterations"].format(n=bis_res["iterations"]))
+            else:
+                st.warning(t["err_solver_bracket"])
         else:
             c1, c2, c3, c4, c5, c6 = st.columns(6)
             c1.metric(t["metric_bis_iv"], f"{bis_res['iv'] * 100.0:.4f}%")
@@ -1325,6 +1332,7 @@ def main():
                     "price": float(p_val),
                     "moneyness": float(k_val) / S if S > 0 else 0.0,
                     "valid": row_bis["converged"],
+                    "status": row_bis["status"],
                     "iv_bis": row_bis["iv"],
                     "iv_nr": row_nr["iv"] if row_nr["converged"] else None,
                     "iter_bis": row_bis["iterations"],
@@ -1364,7 +1372,12 @@ def main():
             iv_nr_str = "—"
             iter_str = "—"
             err_str = "—"
-            status_str = t["status_invalid"]
+            if row["status"] == "out_of_bounds":
+                status_str = t["status_invalid"]
+            elif row["status"] == "max_iter_reached":
+                status_str = t["status_limit"]
+            else:
+                status_str = t["status_range"]
 
         smile_table_rows.append(
             [
@@ -1405,7 +1418,6 @@ def main():
     st.markdown(t["verif_intro"])
 
     # Round 4 uniform verification summary (details remain below).
-    _rt_tol = max(tol * 10.0, 1e-6)
     _agree_tol = max(tol * 100.0, 1e-6)
     _solvers_ok = bool(
         input_valid
@@ -1444,10 +1456,10 @@ def main():
             VerificationCheck(
                 name_en="Price → IV → price round-trip",
                 name_zh="价格 → 隐含波动率 → 价格往返误差",
-                passed=bool(_solvers_ok and _max_rt_err <= _rt_tol),
+                passed=bool(_solvers_ok and _max_rt_err <= tol),
                 expected=0.0,
-                actual=_max_rt_err if _max_rt_err is not None else "not converged",
-                tolerance=_rt_tol,
+                actual=_max_rt_err if _max_rt_err is not None else t["status_failed"],
+                tolerance=tol,
                 detail_en="max round-trip error (bisection, Newton)",
                 detail_zh="最大往返误差（二分法、牛顿法）",
             ),
@@ -1456,7 +1468,7 @@ def main():
                 name_zh="二分法与牛顿法求解一致性",
                 passed=bool(_solvers_ok and _iv_diff <= _agree_tol),
                 expected=bis_res["iv"] if _solvers_ok else None,
-                actual=nr_res["iv"] if _solvers_ok else "not converged",
+                actual=nr_res["iv"] if _solvers_ok else t["status_failed"],
                 tolerance=_agree_tol,
             ),
             VerificationCheck(
@@ -1480,7 +1492,7 @@ def main():
 
     rt_rows = []
     if input_valid and bis_res is not None and bis_res["converged"]:
-        bis_rt_ok = bis_res["round_trip_error"] <= max(tol * 10.0, 1e-6)
+        bis_rt_ok = bis_res["round_trip_error"] <= tol
         rt_rows.append(
             [
                 t["lbl_bis_reprice"],
@@ -1494,7 +1506,7 @@ def main():
         rt_rows.append([t["lbl_bis_reprice"], f"{market_price:.4f}", "—", "—", t["badge_na"]])
 
     if input_valid and nr_res is not None and nr_res["converged"]:
-        nr_rt_ok = nr_res["round_trip_error"] <= max(tol * 10.0, 1e-6)
+        nr_rt_ok = nr_res["round_trip_error"] <= tol
         rt_rows.append(
             [
                 t["lbl_nr_reprice"],
@@ -1509,11 +1521,11 @@ def main():
 
     if valid_smile:
         max_smile_rt = max(row["rt_err"] for row in valid_smile)
-        smile_rt_ok = max_smile_rt <= max(tol * 10.0, 1e-6)
+        smile_rt_ok = max_smile_rt <= tol
         rt_rows.append(
             [
                 t["lbl_smile_max_err"],
-                f"<= {max(tol * 10.0, 1e-6):.1e}",
+                f"<= {tol:.1e}",
                 f"{max_smile_rt:.2e}",
                 f"{max_smile_rt:.2e}",
                 t["badge_pass"] if smile_rt_ok else t["badge_fail"],

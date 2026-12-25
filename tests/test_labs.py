@@ -792,3 +792,31 @@ def test_merton_portfolio_choice():
     for pi_naive in (1.0, 0.6, 0.0):
         assert ce_opt >= mc.analytic_ce_growth_rate(0.08, 0.03, 0.20, 3.0, pi_naive, kap)
     assert abs(mc.merton_optimal_weight(0.08, 0.03, 0.2, 1.0) - mc.kelly_weight(0.08, 0.03, 0.2)) < 1e-12
+
+
+@pytest.mark.parametrize("spot", [100, 10000])
+def test_iv_lab_checks_price_tolerance_and_reports_last_evaluation(ivlab, spot):
+    price = 10.4506 * spot / 100
+    for solve in (ivlab.solve_iv_bisection, ivlab.solve_iv_newton):
+        result = solve(price, spot, spot, 1, 0.05, tol=1e-8)
+        assert result["converged"]
+        assert result["round_trip_error"] <= 1e-8
+        assert result["iv"] == result["history"][-1]["sigma"]
+        failed = solve(price, spot, spot, 1, 0.05, max_iter=1)
+        assert failed["status"] == "max_iter_reached"
+        assert not failed["converged"] and failed["iv"] is None
+
+
+@pytest.mark.apptest
+def test_iv_lab_iteration_warning_in_both_languages():
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(PAGES / "5_Implied_Volatility.py")).run(timeout=45)
+    at.number_input(key="inp_max_iter").set_value(10).run(timeout=45)
+    assert not at.exception
+    assert any("in 10 steps" in w.value for w in at.warning)
+    assert any("Iteration limit reached" in m.value for m in at.markdown)
+    at.radio(key="lang").set_value("zh").run(timeout=45)
+    assert not at.exception
+    assert any("10 次迭代" in w.value for w in at.warning)
+    assert any("达到迭代上限" in m.value for m in at.markdown)
