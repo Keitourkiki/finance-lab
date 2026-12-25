@@ -1,8 +1,17 @@
 import math
+import sys
+from pathlib import Path
+
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1383,6 +1392,76 @@ def main():
     # -------------------------------------------------------------------------
     st.header(t["sec3_header"])
     st.markdown(t["verif_intro"])
+
+    # Round 4 uniform verification summary (details remain below).
+    _rt_tol = max(tol * 10.0, 1e-6)
+    _agree_tol = max(tol * 100.0, 1e-6)
+    _solvers_ok = bool(
+        input_valid
+        and bis_res is not None
+        and nr_res is not None
+        and bis_res["converged"]
+        and nr_res["converged"]
+    )
+    if _solvers_ok:
+        _max_rt_err = max(
+            bis_res["round_trip_error"], nr_res["round_trip_error"]
+        )
+        _iv_diff = abs(bis_res["iv"] - nr_res["iv"])
+    else:
+        _max_rt_err = None
+        _iv_diff = None
+    _bench_bis = solve_iv_bisection(
+        10.4506, 100.0, 100.0, 1.0, 0.05, "call", tol=1e-10, max_iter=200
+    )
+    _bench_nr = solve_iv_newton(
+        10.4506,
+        100.0,
+        100.0,
+        1.0,
+        0.05,
+        "call",
+        initial_guess=0.50,
+        tol=1e-10,
+        max_iter=100,
+    )
+    _bench_max_err = max(
+        abs(_bench_bis["iv"] - 0.20), abs(_bench_nr["iv"] - 0.20)
+    )
+    render_verification_panel(
+        [
+            VerificationCheck(
+                name_en="Price → IV → price round-trip",
+                name_zh="价格 → 隐含波动率 → 价格往返误差",
+                passed=bool(_solvers_ok and _max_rt_err <= _rt_tol),
+                expected=0.0,
+                actual=_max_rt_err if _max_rt_err is not None else "not converged",
+                tolerance=_rt_tol,
+                detail_en="max round-trip error (bisection, Newton)",
+                detail_zh="最大往返误差（二分法、牛顿法）",
+            ),
+            VerificationCheck(
+                name_en="Bisection vs Newton–Raphson agreement",
+                name_zh="二分法与牛顿法求解一致性",
+                passed=bool(_solvers_ok and _iv_diff <= _agree_tol),
+                expected=bis_res["iv"] if _solvers_ok else None,
+                actual=nr_res["iv"] if _solvers_ok else "not converged",
+                tolerance=_agree_tol,
+            ),
+            VerificationCheck(
+                name_en="Benchmark σ = 20% recovery (10.4506)",
+                name_zh="10.4506 基准价反推 20% 波动率",
+                passed=bool(_bench_max_err < 1e-5),
+                expected=0.20,
+                actual=_bench_nr["iv"],
+                tolerance=1e-5,
+                detail_en=f"max err (both solvers) {_bench_max_err:.2e}",
+                detail_zh=f"两种求解器的最大误差 {_bench_max_err:.2e}",
+            ),
+        ],
+        lang=lang,
+        show_heading=False,
+    )
 
     # Check 1: Price -> IV -> Price round-trip error
     st.subheader(t["check1_title"])

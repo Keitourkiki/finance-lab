@@ -1,8 +1,16 @@
 import math
+import sys
+from pathlib import Path
+
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = str(Path(__file__).resolve().parent.parent)
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1006,6 +1014,10 @@ def main():
     st.header(t["sec4_header"])
     st.markdown(t["verif_intro"])
 
+    # Round 4 uniform summary panel: slot reserved at the top of this section,
+    # filled at the end once every detailed check below has been computed.
+    verification_panel_slot = st.empty()
+
     # --- Check 1: Refit Residuals ---
     st.subheader(t["check1_title"])
     st.caption(t["check1_desc"])
@@ -1216,6 +1228,62 @@ def main():
         c3_rows,
         alignments=["left", "right", "right", "right", "center"],
     )
+
+
+    # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+    max_clean_param_err = max(
+        abs(fit_synth_clean[key] - SYNTHETIC_TRUE_PARAMS[key])
+        for _disp_name, key, _is_pct, _noisy_tol, _clean_tol in param_specs
+    )
+    recovery_ok = all(
+        abs(fit_synth_noisy[key] - SYNTHETIC_TRUE_PARAMS[key]) <= noisy_tol
+        and abs(fit_synth_clean[key] - SYNTHETIC_TRUE_PARAMS[key]) <= clean_tol
+        for _disp_name, key, _is_pct, noisy_tol, clean_tol in param_specs
+    )
+    with verification_panel_slot.container():
+        render_verification_panel(
+            [
+                VerificationCheck(
+                    name_en="Yield curve refit residuals",
+                    name_zh="收益率曲线拟合残差检验",
+                    passed=bool(fit_res["max_abs_err"] <= 0.0025),
+                    detail_en="max |residual| across input tenors (25 bps panel threshold)",
+                    detail_zh="各输入期限最大绝对残差（面板阈值 25 bps）",
+                    expected=0.0,
+                    actual=float(fit_res["max_abs_err"]),
+                    tolerance=0.0025,
+                ),
+                VerificationCheck(
+                    name_en="Noiseless Nelson–Siegel parameter recovery",
+                    name_zh="无噪声 Nelson–Siegel 参数还原",
+                    passed=bool(recovery_ok),
+                    detail_en="all 4 parameters, noiseless and seed-42 noisy refits",
+                    detail_zh="全部 4 个参数，无噪声与 seed-42 含噪重拟合",
+                    expected=0.0,
+                    actual=float(max_clean_param_err),
+                    tolerance="clean 1e-6 (beta) / 1e-5 (lambda), noisy per-parameter",
+                ),
+                VerificationCheck(
+                    name_en="Discount-factor monotonicity",
+                    name_zh="折现因子单调递减性",
+                    passed=bool(
+                        p0_err < 1e-12
+                        and mono["num_violations"] == 0
+                        and tenor_violations == 0
+                        and mono["min_fwd"] >= -1e-10
+                        and mono["min_df"] > 0.0
+                        and mono["max_df"] <= 1.0 + 1e-12
+                    ),
+                    detail_en="600-point grid and input tenors, P(0)=1, forwards >= 0",
+                    detail_zh="600 点网格与输入期限，P(0)=1，远期利率非负",
+                    expected="monotone decreasing",
+                    actual=f"max dP={mono['max_step_increase']:+.2e}",
+                    tolerance="dP <= 0",
+                ),
+            ],
+            lang=lang,
+            show_heading=False,
+        )
 
 
 if __name__ == "__main__":

@@ -1,8 +1,16 @@
 import math
+import sys
+from pathlib import Path
+
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = str(Path(__file__).resolve().parent.parent)
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1322,6 +1330,10 @@ def main():
     st.header(t["sec4_header"])
     st.markdown(t["verif_intro"])
 
+    # Round 4 uniform summary panel: slot reserved at the top of this section,
+    # filled at the end once every detailed check below has been computed.
+    verification_panel_slot = st.empty()
+
     # --- Check 1: Frontier Portfolio Variance vs. w^T Sigma w Recomputation ---
     st.subheader(t["check1_title"])
     st.caption(t["check1_desc"])
@@ -1337,11 +1349,15 @@ def main():
     )
 
     c1_rows = []
+    max_c1_var_err = 0.0
+    max_c1_kkt_err = 0.0
     for s_mu in sample_mus:
         fp = frontier_portfolio_analytic(s_mu, model, cov)
         w_kkt, _ = frontier_portfolio_kkt(s_mu, mu, cov)
         var_err = abs(fp["var_analytic"] - fp["var_direct"])
         kkt_w_err = float(np.max(np.abs(fp["weights"] - w_kkt)))
+        max_c1_var_err = max(max_c1_var_err, float(var_err))
+        max_c1_kkt_err = max(max_c1_kkt_err, kkt_w_err)
         ok = (var_err < 1e-12) and (kkt_w_err < 1e-10)
         c1_rows.append(
             [
@@ -1598,6 +1614,80 @@ def main():
         c4_rows,
         alignments=["left", "right", "right", "right", "center"],
     )
+
+
+    # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+    with verification_panel_slot.container():
+        render_verification_panel(
+            [
+                VerificationCheck(
+                    name_en="Analytic frontier vs KKT solution",
+                    name_zh="解析有效前沿与 KKT 解一致性",
+                    passed=bool(
+                        max_c1_var_err < 1e-12
+                        and max_c1_kkt_err < 1e-10
+                        and max_grid_var_err < 1e-12
+                    ),
+                    detail_en="sampled target returns and full frontier grid",
+                    detail_zh="采样目标收益与完整有效前沿网格",
+                    expected=0.0,
+                    actual=float(max(max_c1_kkt_err, max_grid_var_err)),
+                    tolerance="KKT weights <1e-10, variance <1e-12",
+                ),
+                VerificationCheck(
+                    name_en="Portfolio weights sum to 1",
+                    name_zh="组合权重加总为 1",
+                    passed=bool(
+                        err_sum_mvp < 1e-11
+                        and err_sum_tgt < 1e-11
+                        and max_grid_sum_err < 1e-11
+                        and (err_sum_tan < 1e-11 if tan["valid"] else True)
+                    ),
+                    detail_en="MVP, target, tangency (if valid) and frontier grid",
+                    detail_zh="最小方差、目标、切点（若有效）组合与前沿网格",
+                    expected=1.0,
+                    actual=sum_tgt,
+                    tolerance=1e-11,
+                ),
+                VerificationCheck(
+                    name_en="MVP variance ≤ every single-asset variance",
+                    name_zh="最小方差组合方差不高于任一单资产方差",
+                    passed=bool(mvp_var <= min_single_var + 1e-12),
+                    detail_en="against the smallest single-asset variance",
+                    detail_zh="与最小的单资产方差比较",
+                    expected=f"<= {min_single_var:.6f}",
+                    actual=float(mvp_var),
+                    tolerance=1e-12,
+                ),
+                VerificationCheck(
+                    name_en="Two-asset closed-form benchmark",
+                    name_zh="两资产闭式解基准对比",
+                    passed=bool(
+                        err_b_w1 < 1e-12
+                        and err_b_var < 1e-12
+                        and err_b_tan < 1e-12
+                        and err_c_w1 < 1e-12
+                        and err_c_var < 1e-12
+                        and (
+                            err_c_tan < 1e-12
+                            if (
+                                abs(c2_mu[0] - c2_mu[1]) > 1e-8
+                                and c2_tan["valid"]
+                                and c2_cf["tan_valid"]
+                            )
+                            else True
+                        )
+                    ),
+                    detail_en="textbook and current two-asset MVP/tangency weights and variance",
+                    detail_zh="教材与当前两资产的最小方差/切点权重及方差",
+                    expected=float(b_cf["var_mvp"]),
+                    actual=float(b_model["var_mvp_direct"]),
+                    tolerance=1e-12,
+                ),
+            ],
+            lang=lang,
+            show_heading=False,
+        )
 
 
 if __name__ == "__main__":

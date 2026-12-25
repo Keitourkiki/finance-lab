@@ -1,8 +1,17 @@
 import math
+import sys
+from pathlib import Path
+
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Page Configuration (must be the first Streamlit call)
@@ -1287,6 +1296,55 @@ def main():
     # Tab 4: Verification Panel (Finite-Diff, Parity, Benchmarks, Seeded MC)
     # -----------------------------------------------------------------------
     with tab_verify:
+        # Round 4 uniform verification summary (details remain below).
+        _bench_call_greeks = bs_greeks_raw(100.0, 100.0, 1.0, 0.05, 0.20, "call")
+        _bench_max_err = max(
+            abs(float(bs_price(100.0, 100.0, 1.0, 0.05, 0.20, "call")) - 10.4505835722),
+            abs(float(bs_price(100.0, 100.0, 1.0, 0.05, 0.20, "put")) - 5.5735260223),
+            abs(_bench_call_greeks["delta"] - 0.6368306512),
+            abs(_bench_call_greeks["gamma"] - 0.0187620173),
+            abs(_bench_call_greeks["vega"] - 37.5240346917),
+            abs(_bench_call_greeks["theta"] - (-6.4140275464)),
+            abs(_bench_call_greeks["rho"] - 53.2324815454),
+        )
+        _pcp_lhs = float(bs_price(S, K, T, r, sigma, "call")) - float(
+            bs_price(S, K, T, r, sigma, "put")
+        )
+        _pcp_rhs = S - K * math.exp(-r * T)
+        render_verification_panel(
+            [
+                VerificationCheck(
+                    name_en="Analytic vs finite-difference Greeks",
+                    name_zh="解析希腊字母与中心有限差分对比",
+                    passed=bool(all_pass),
+                    expected=0.0,
+                    actual=max_abs_err,
+                    tolerance="abs < 1e-5 or rel < 1e-4",
+                    detail_en=f"max rel err {max_rel_err:.2e}",
+                    detail_zh=f"最大相对误差 {max_rel_err:.2e}",
+                ),
+                VerificationCheck(
+                    name_en="Hull textbook benchmark",
+                    name_zh="Hull 教材基准校验",
+                    passed=bool(_bench_max_err <= 1e-8),
+                    expected=0.0,
+                    actual=_bench_max_err,
+                    tolerance=1e-8,
+                    detail_en="max err across price/Greeks benchmarks below",
+                    detail_zh="下方价格/希腊字母基准的最大误差",
+                ),
+                VerificationCheck(
+                    name_en="Put–call parity",
+                    name_zh="看涨–看跌平价检验",
+                    passed=bool(abs(_pcp_lhs - _pcp_rhs) <= 1e-10),
+                    expected=_pcp_rhs,
+                    actual=_pcp_lhs,
+                    tolerance=1e-10,
+                ),
+            ],
+            lang=lang,
+            show_heading=False,
+        )
         st.subheader(t["verify_header"])
         st.write(t["verify_intro"])
 

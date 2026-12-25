@@ -1,8 +1,16 @@
 import math
+import sys
+from pathlib import Path
+
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = str(Path(__file__).resolve().parent.parent)
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1386,6 +1394,10 @@ def main():
     st.header(t["sec4_header"])
     st.markdown(t["verif_intro"])
 
+    # Round 4 uniform summary panel: slot reserved at the top of this section,
+    # filled at the end once every detailed check below has been computed.
+    verification_panel_slot = st.empty()
+
     # --- Check 1: European tree price vs Black-Scholes at large N ---
     st.subheader(t["check1_title"].format(n_large=large_n_eff))
     st.caption(t["check1_desc"])
@@ -1583,6 +1595,58 @@ def main():
         c3_rows,
         alignments=["left", "right", "right", "right", "center"],
     )
+
+
+    # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+    with verification_panel_slot.container():
+        render_verification_panel(
+            [
+                VerificationCheck(
+                    name_en="CRR tree convergence to Black–Scholes",
+                    name_zh="CRR 二叉树收敛至 Black–Scholes",
+                    passed=bool(
+                        err_call_large <= tol_large
+                        and err_put_large <= tol_large
+                        and err_call_avg <= tol_avg
+                    ),
+                    detail_en=f"call, put and N/N+1 average at large N={large_n_eff}",
+                    detail_zh=f"大步数 N={large_n_eff} 的看涨、看跌及 N/N+1 平均",
+                    expected=bs_call_ref,
+                    actual=crr_eu_call_large,
+                    tolerance=tol_large,
+                ),
+                VerificationCheck(
+                    name_en="American put early-exercise premium ≥ 0",
+                    name_zh="美式看跌提前行权溢价非负",
+                    passed=bool(
+                        prem_put_small >= -1e-12
+                        and prem_put_large >= -1e-12
+                        and bench_prem > 0.0
+                    ),
+                    detail_en="minimum premium: current N, large N and benchmark",
+                    detail_zh="当前 N、大步数与基准三种情形的最小溢价",
+                    expected=">= 0",
+                    actual=min(prem_put_small, prem_put_large, bench_prem),
+                    tolerance=1e-12,
+                ),
+                VerificationCheck(
+                    name_en="Put–call parity on the tree",
+                    name_zh="二叉树看涨–看跌平价检验",
+                    passed=bool(
+                        err_pcp_small < 1e-10
+                        and err_pcp_large < 1e-9
+                        and err_pcp_bs < 1e-11
+                    ),
+                    detail_en="European tree at current/large N and Black–Scholes",
+                    detail_zh="当前/大步数欧式二叉树与 Black–Scholes",
+                    expected=parity_rhs,
+                    actual=lhs_large,
+                    tolerance=1e-9,
+                ),
+            ],
+            lang=lang,
+            show_heading=False,
+        )
 
 
 if __name__ == "__main__":

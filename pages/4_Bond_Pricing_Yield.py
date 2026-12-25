@@ -1,7 +1,16 @@
+import sys
+from pathlib import Path
+
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Page Configuration (must be the first Streamlit call)
@@ -1295,6 +1304,69 @@ def main():
     # Tab 4: Verification Panel
     # -----------------------------------------------------------------------
     with tab_verify:
+        # Round 4 uniform verification summary (details remain below).
+        _b_disc = bond_risk_metrics(1000.0, 0.06, 2, 0.10, 1)
+        _b_disc_y, _, _, _ = ytm_from_price_bisection(
+            _b_disc["price"], 1000.0, 0.06, 2, 1
+        )
+        _b_par = bond_risk_metrics(1000.0, 0.05, 10, 0.05, 2)
+        _b_zero = bond_risk_metrics(1000.0, 0.00, 10, 0.05, 2)
+        _bench_max_err = max(
+            abs(_b_disc["price"] - 930.5785123967),
+            abs(_b_disc_y - 0.1000000000),
+            abs(_b_disc["mac_dur"] - 1.9413854352),
+            abs(_b_disc["mod_dur"] - 1.7648958502),
+            abs(_b_disc["convexity"] - 4.7649105295),
+            abs(_b_disc["dv01"] - 0.1642374155),
+            abs(_b_par["price"] - 1000.0000000000),
+            abs(_b_zero["mac_dur"] - 10.0000000000),
+            abs(_b_zero["mod_dur"] - 9.7560975610),
+            abs(_b_zero["convexity"] - 99.9405116002),
+        )
+        render_verification_panel(
+            [
+                VerificationCheck(
+                    name_en="Price → YTM → price round-trip",
+                    name_zh="价格 → 到期收益率 → 价格往返误差",
+                    passed=bool(rt_conv and rt_price_err < 1e-8),
+                    expected=0.0,
+                    actual=rt_price_err,
+                    tolerance=1e-8,
+                    detail_en=f"{rt_iters} bisection steps",
+                    detail_zh=f"{rt_iters} 步二分迭代",
+                ),
+                VerificationCheck(
+                    name_en="Annuity vs cash-flow DCF identity",
+                    name_zh="年金公式与现金流折现一致性",
+                    passed=bool(ann_err < 1e-9),
+                    expected=price,
+                    actual=price_ann,
+                    tolerance=1e-9,
+                ),
+                VerificationCheck(
+                    name_en="Textbook bond benchmarks",
+                    name_zh="教材债券定价基准",
+                    passed=bool(_bench_max_err < 1e-8),
+                    expected=0.0,
+                    actual=_bench_max_err,
+                    tolerance=1e-8,
+                    detail_en="max err across textbook benchmarks below",
+                    detail_zh="下方教材基准的最大误差",
+                ),
+                VerificationCheck(
+                    name_en="Analytic vs finite-difference duration/convexity",
+                    name_zh="解析久期/凸性与有限差分对比",
+                    passed=bool(max_fd_rel_err < 1e-5),
+                    expected=0.0,
+                    actual=max_fd_rel_err,
+                    tolerance=1e-5,
+                    detail_en="max relative error",
+                    detail_zh="最大相对误差",
+                ),
+            ],
+            lang=lang,
+            show_heading=False,
+        )
         st.subheader(t["verify_header"])
         st.write(t["verify_intro"])
 

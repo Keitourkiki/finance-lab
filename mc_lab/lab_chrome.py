@@ -11,11 +11,13 @@ financial formulas, random seeds, or verification math:
   category caption).
 - Standard language-toggle label, options, and helper renderer.
 - Standard verification-panel renderer (uniform ``Verification · 验证``
-  heading and pass/fail status summary).
+  summary banner, pass/fail counts, and per-check expected/actual/tolerance
+  formatting that works cleanly inside tabs, containers, and expanders).
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -93,16 +95,21 @@ class LabMeta:
 
 @dataclass(frozen=True)
 class VerificationCheck:
-    """Single verification assertion displayed in the standard panel."""
+    """Single verification assertion displayed in the standard panel.
+
+    ``expected``, ``actual``, and ``tolerance`` may be passed either as
+    pre-formatted strings (e.g. ``"10.4205"``, ``"~1e-11"``, ``"3 SE"``) or
+    as numeric values (``float`` / ``int``), which are formatted consistently.
+    """
 
     name_en: str
     passed: bool
     detail_en: str = ""
     name_zh: str = ""
     detail_zh: str = ""
-    expected: str | None = None
-    actual: str | None = None
-    tolerance: str | None = None
+    expected: float | int | str | None = None
+    actual: float | int | str | None = None
+    tolerance: float | int | str | None = None
 
 
 CATEGORIES: tuple[CategoryMeta, ...] = (
@@ -269,6 +276,137 @@ def format_verification_heading(lang: str = "bilingual") -> str:
     return VERIFICATION_HEADING_BILINGUAL
 
 
+def format_check_value(
+    value: float | int | str | None,
+    *,
+    decimals: int = 4,
+) -> str | None:
+    """Format a check's ``expected`` or ``actual`` value cleanly.
+
+    Pre-formatted strings are preserved verbatim (stripped); numeric values
+    use fixed-point formatting in typical ranges and scientific notation for
+    very small/large magnitudes.
+    """
+    if value is None:
+        return None
+    if isinstance(value, str):
+        cleaned = value.strip()
+        return cleaned or None
+    if isinstance(value, bool):
+        return str(value)
+    if isinstance(value, int):
+        return str(value)
+    num = float(value)
+    if not math.isfinite(num):
+        return str(num)
+    if num == 0.0:
+        return "0"
+    abs_num = abs(num)
+    if abs_num < 1e-3 or abs_num >= 1e6:
+        return f"{num:.2e}"
+    return f"{num:.{decimals}f}"
+
+
+def format_tolerance(tolerance: float | int | str | None) -> str | None:
+    """Format a verification check tolerance cleanly.
+
+    Pre-formatted strings (e.g. ``"3 SE"``, ``"<= 1e-10"``, ``"±0.05"``) are
+    preserved verbatim. Numeric tolerances are rendered with compact ``±``
+    notation (e.g. ``1e-8`` -> ``"±1e-08"``, ``0.05`` -> ``"±0.05"``).
+    """
+    if tolerance is None:
+        return None
+    if isinstance(tolerance, str):
+        cleaned = tolerance.strip()
+        return cleaned or None
+    if isinstance(tolerance, bool):
+        return str(tolerance)
+    if isinstance(tolerance, int):
+        return f"±{tolerance}"
+    num = float(tolerance)
+    if not math.isfinite(num):
+        return str(num)
+    if num == 0.0:
+        return "0"
+    abs_num = abs(num)
+    if abs_num < 1e-3 or abs_num >= 1e6:
+        return f"±{abs_num:.2g}"
+    return f"±{abs_num:g}"
+
+
+def format_verification_summary(
+    passed_count: int,
+    total_count: int,
+    lang: str = "bilingual",
+) -> str:
+    """Format the uniform pass-count summary line for EN, ZH, or bilingual mode."""
+    mode = normalize_lang(lang)
+    if total_count <= 0:
+        return _pick_bilingual(
+            mode,
+            "No verification checks registered.",
+            "当前视图尚未注册验证项。",
+        )
+
+    if passed_count == total_count:
+        return _pick_bilingual(
+            mode,
+            f"{passed_count}/{total_count} checks passed",
+            f"{passed_count}/{total_count} 项验证通过",
+        )
+
+    failed_count = total_count - passed_count
+    return _pick_bilingual(
+        mode,
+        f"{passed_count}/{total_count} checks passed ({failed_count} failed)",
+        f"{passed_count}/{total_count} 项验证通过（{failed_count} 项未通过）",
+    )
+
+
+def format_check_metrics(check: VerificationCheck, lang: str = "bilingual") -> str:
+    """Format ``expected`` / ``actual`` / ``tolerance`` metadata for one check."""
+    mode = normalize_lang(lang)
+    exp_str = format_check_value(check.expected)
+    act_str = format_check_value(check.actual)
+    tol_str = format_tolerance(check.tolerance)
+
+    labels = {
+        "en": ("expected", "actual", "tol"),
+        "zh": ("预期", "实际", "容差"),
+        "bilingual": ("expected/预期", "actual/实际", "tol/容差"),
+    }[mode]
+
+    parts: list[str] = []
+    if exp_str is not None:
+        parts.append(f"{labels[0]}={exp_str}")
+    if act_str is not None:
+        parts.append(f"{labels[1]}={act_str}")
+    if tol_str is not None:
+        parts.append(f"{labels[2]}={tol_str}")
+    return ", ".join(parts)
+
+
+def format_check_line(check: VerificationCheck, lang: str = "bilingual") -> str:
+    """Format a single Markdown bullet row for a :class:`VerificationCheck`."""
+    mode = normalize_lang(lang)
+    status_tag = (
+        _pick_bilingual(mode, "PASS", "通过")
+        if check.passed
+        else _pick_bilingual(mode, "FAIL", "未通过")
+    )
+    icon = "✅" if check.passed else "❌"
+    label = _pick_bilingual(mode, check.name_en, check.name_zh)
+    detail = _pick_bilingual(mode, check.detail_en, check.detail_zh)
+    metrics = format_check_metrics(check, mode)
+
+    line = f"- {icon} **[{status_tag}] {label}**"
+    if detail:
+        line += f" — {detail}"
+    if metrics:
+        line += f" ({metrics})"
+    return line
+
+
 def _coerce_check(item: VerificationCheck | Mapping[str, Any]) -> VerificationCheck:
     if isinstance(item, VerificationCheck):
         return item
@@ -283,9 +421,9 @@ def _coerce_check(item: VerificationCheck | Mapping[str, Any]) -> VerificationCh
             detail_en=detail_en,
             name_zh=name_zh,
             detail_zh=detail_zh,
-            expected=None if item.get("expected") is None else str(item["expected"]),
-            actual=None if item.get("actual") is None else str(item["actual"]),
-            tolerance=None if item.get("tolerance") is None else str(item["tolerance"]),
+            expected=item.get("expected"),
+            actual=item.get("actual"),
+            tolerance=item.get("tolerance"),
         )
     raise TypeError(f"Unsupported verification check item: {type(item).__name__}")
 
@@ -371,75 +509,57 @@ def render_verification_panel(
     expanded: bool = True,
     note: str | None = None,
     use_expander: bool = False,
+    show_heading: bool = True,
+    show_details: bool = True,
+    container: Any | None = None,
     st_mod: Any | None = None,
 ) -> bool:
-    """Render a uniform ``Verification · 验证`` panel and return ``all_passed``."""
-    mod = _require_streamlit(st_mod)
+    """Render a uniform ``Verification · 验证`` summary panel and return ``all_passed``.
+
+    Designed to sit at the top of a lab's existing verification tab or section
+    without replacing its detailed tables/charts:
+
+    - Works directly inside ``with st.tabs(...)[i]:`` or ``with st.expander(...):``
+      (default ``container=None`` uses ``st``), or when given an explicit
+      ``container`` object.
+    - When ``use_expander=True``, wraps the panel in ``expander(section_heading)``.
+    - Displays an all-pass ``success`` banner, a failures-present ``error``
+      banner, or an ``info`` notice when ``checks`` is empty.
+    """
+    mod = container if container is not None else _require_streamlit(st_mod)
     coerced = [_coerce_check(item) for item in checks]
     passed_count, total_count, all_passed = summarize_verification(coerced)
     section_heading = heading or format_verification_heading(lang)
+    summary_line = format_verification_summary(passed_count, total_count, lang)
 
-    def _body(container: Any) -> None:
+    def _body(target: Any) -> None:
         if total_count == 0:
-            container.info(
-                _pick_bilingual(
-                    lang,
-                    "No verification checks registered for this view.",
-                    "当前视图尚未注册验证项。",
-                )
-            )
+            target.info(summary_line)
             return
 
         if all_passed:
-            container.success(
-                _pick_bilingual(
-                    lang,
-                    f"All {passed_count}/{total_count} verification checks passed.",
-                    f"全部 {passed_count}/{total_count} 项数值验证通过。",
-                )
-            )
+            target.success(summary_line)
         else:
-            container.error(
-                _pick_bilingual(
-                    lang,
-                    f"{passed_count}/{total_count} verification checks passed ({total_count - passed_count} failed).",
-                    f"通过 {passed_count}/{total_count} 项验证（{total_count - passed_count} 项未通过）。",
-                )
-            )
+            target.error(summary_line)
 
-        for check in coerced:
-            status_tag = (
-                _pick_bilingual(lang, "PASS", "通过")
-                if check.passed
-                else _pick_bilingual(lang, "FAIL", "未通过")
-            )
-            icon = "✅" if check.passed else "❌"
-            label = _pick_bilingual(lang, check.name_en, check.name_zh)
-            detail = _pick_bilingual(lang, check.detail_en, check.detail_zh)
-
-            metrics_parts: list[str] = []
-            if check.actual is not None:
-                metrics_parts.append(f"actual={check.actual}")
-            if check.expected is not None:
-                metrics_parts.append(f"expected={check.expected}")
-            if check.tolerance is not None:
-                metrics_parts.append(f"tol={check.tolerance}")
-            metrics_suffix = f" ({', '.join(metrics_parts)})" if metrics_parts else ""
-
-            line = f"- {icon} **[{status_tag}] {label}**"
-            if detail:
-                line += f" — {detail}"
-            line += metrics_suffix
-            container.markdown(line)
+        if show_details:
+            for check in coerced:
+                target.markdown(format_check_line(check, lang))
 
         if note:
-            container.caption(note)
+            target.caption(note)
 
     if use_expander:
-        with mod.expander(section_heading, expanded=expanded):
-            _body(mod)
+        with mod.expander(section_heading, expanded=expanded) as exp_ctx:
+            inner = (
+                exp_ctx
+                if hasattr(exp_ctx, "markdown") and hasattr(exp_ctx, "success")
+                else mod
+            )
+            _body(inner)
     else:
-        mod.subheader(section_heading)
+        if show_heading:
+            mod.subheader(section_heading)
         _body(mod)
 
     return all_passed

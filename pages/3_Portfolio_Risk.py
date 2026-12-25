@@ -1,8 +1,17 @@
 import math
+import sys
+from pathlib import Path
+
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Page Configuration (must be the first Streamlit call)
@@ -1392,6 +1401,43 @@ def main():
     # Tab 4: Verification Panel
     # -----------------------------------------------------------------------
     with tab_verify:
+        # Round 4 uniform verification summary (details remain below).
+        _step_vol_tol = max(4.0 * step_se_vol, 0.002)
+        _ctr_sum = float(np.sum(ana["ctr"]))
+        render_verification_panel(
+            [
+                VerificationCheck(
+                    name_en="Simulated vs analytic portfolio volatility",
+                    name_zh="模拟波动率与解析波动率对比",
+                    passed=bool(step_vol_err <= _step_vol_tol),
+                    expected=f"{ana['vol_p']:.4%}",
+                    actual=f"{sim['sim_step_vol_ann']:.4%}",
+                    tolerance=f"{_step_vol_tol:.4%}",
+                    detail_en=f"step-level, seed={seed}",
+                    detail_zh=f"步长层面，种子 {seed}",
+                ),
+                VerificationCheck(
+                    name_en="Euler risk-contribution identity",
+                    name_zh="欧拉风险贡献加总恒等式",
+                    passed=bool(abs(_ctr_sum - ana["vol_p"]) <= 1e-12),
+                    expected=ana["vol_p"],
+                    actual=_ctr_sum,
+                    tolerance=1e-12,
+                ),
+                VerificationCheck(
+                    name_en="Diversification benefit bound",
+                    name_zh="分散化风险降低基准",
+                    passed=bool(ana["vol_p"] <= ana["weighted_avg_vol"] + 1e-12),
+                    expected=f"<= {ana['weighted_avg_vol']:.4%}",
+                    actual=f"{ana['vol_p']:.4%}",
+                    tolerance=1e-12,
+                    detail_en=f"benefit {ana['div_benefit']:.4%}",
+                    detail_zh=f"分散化收益 {ana['div_benefit']:.4%}",
+                ),
+            ],
+            lang=lang,
+            show_heading=False,
+        )
         st.subheader(t["verify_header"])
         st.write(t["verify_intro"])
 

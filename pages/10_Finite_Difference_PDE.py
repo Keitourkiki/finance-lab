@@ -1,8 +1,16 @@
 import math
+import sys
+from pathlib import Path
+
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = str(Path(__file__).resolve().parent.parent)
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1454,6 +1462,10 @@ def main():
     st.header(t["sec4_header"])
     st.markdown(t["verif_intro"])
 
+    # Round 4 uniform summary panel: slot reserved at the top of this section,
+    # filled at the end once every detailed check below has been computed.
+    verification_panel_slot = st.empty()
+
     bS = DEFAULT_BENCH["S"]
     bK = DEFAULT_BENCH["K"]
     bT = DEFAULT_BENCH["T"]
@@ -1691,6 +1703,80 @@ def main():
         c3_rows,
         alignments=["left", "right", "right", "right", "center"],
     )
+
+
+    # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+    cn_observed_order = math.log2(cn_errs[0] / max(cn_errs[-1], 1e-16)) / (len(cn_errs) - 1)
+    exp_observed_order = math.log2(exp_errs[0] / max(exp_errs[-1], 1e-16)) / (len(exp_errs) - 1)
+    with verification_panel_slot.container():
+        render_verification_panel(
+            [
+                VerificationCheck(
+                    name_en="PDE vs Black–Scholes closed form",
+                    name_zh="有限差分 PDE 与 Black–Scholes 闭式解对比",
+                    passed=bool(
+                        err_cn_call < 0.005
+                        and err_exp_call < 0.01
+                        and err_cn_put < 0.005
+                        and err_exp_put < 0.01
+                        and err_curr_cn < curr_tol
+                    ),
+                    detail_en="CN/explicit call and put at benchmark, plus current CN",
+                    detail_zh="基准参数下 CN/显式格式看涨与看跌，及当前 CN",
+                    expected=bs_def_call,
+                    actual=float(cn_def_call["price"]),
+                    tolerance=0.005,
+                ),
+                VerificationCheck(
+                    name_en="Second-order grid convergence",
+                    name_zh="二阶网格收敛性检验",
+                    passed=bool(
+                        cn_mono_ok
+                        and exp_mono_ok
+                        and abs(cn_observed_order - 2.0) <= 0.5
+                    ),
+                    detail_en=(
+                        f"CN overall order M=40 to 320; explicit order "
+                        f"{exp_observed_order:.2f}; errors decrease monotonically"
+                    ),
+                    detail_zh=(
+                        f"CN 在 M=40 至 320 的整体收敛阶；显式格式 "
+                        f"{exp_observed_order:.2f}；误差单调减小"
+                    ),
+                    expected="~2.0",
+                    actual=float(cn_observed_order),
+                    tolerance="+-0.5 plus monotone error decrease",
+                ),
+                VerificationCheck(
+                    name_en="American put ≥ European put",
+                    name_zh="美式看跌价格不低于欧式看跌",
+                    passed=bool(
+                        prem_bench_cn >= -1e-10
+                        and prem_bench_exp >= -1e-10
+                        and prem_curr_cn >= -1e-10
+                        and min_grid_gap_cn >= -1e-8
+                        and (
+                            prem_curr_exp >= -1e-10
+                            if (
+                                stab["is_vn_stable"]
+                                and not exp_curr_eu_put["blew_up"]
+                                and not exp_curr_am_put["blew_up"]
+                            )
+                            else False
+                        )
+                    ),
+                    detail_en="minimum premium/gap: benchmark, current and full grid",
+                    detail_zh="基准、当前参数与完整网格的最小溢价/间隔",
+                    expected=">= 0",
+                    actual=float(
+                        min(prem_bench_cn, prem_bench_exp, prem_curr_cn, min_grid_gap_cn)
+                    ),
+                    tolerance=1e-10,
+                ),
+            ],
+            lang=lang,
+            show_heading=False,
+        )
 
 
 if __name__ == "__main__":

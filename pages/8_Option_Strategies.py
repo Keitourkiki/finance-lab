@@ -1,8 +1,16 @@
 import math
+import sys
+from pathlib import Path
+
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = str(Path(__file__).resolve().parent.parent)
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1419,6 +1427,10 @@ def main():
     st.header(t["sec5_header"])
     st.markdown(t["verif_intro"])
 
+    # Round 4 uniform summary panel: slot reserved at the top of this section,
+    # filled at the end once every detailed check below has been computed.
+    verification_panel_slot = st.empty()
+
     # --- Check 1: Payoff at Expiry vs. Analytic Piecewise-Linear Payoff ---
     st.subheader(t["check1_title"])
     st.caption(t["check1_desc"])
@@ -1614,6 +1626,63 @@ def main():
         c3_rows,
         alignments=["left", "right", "right", "right", "center"],
     )
+
+
+    # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+    with verification_panel_slot.container():
+        render_verification_panel(
+            [
+                VerificationCheck(
+                    name_en="Expiry payoff vs piecewise-linear identity",
+                    name_zh="到期损益与解析分段线性公式对比",
+                    passed=bool(max_c1_err < 1e-10),
+                    detail_en="max error across sampled expiry spots",
+                    detail_zh="各采样到期价格点的最大误差",
+                    expected=0.0,
+                    actual=float(max_c1_err),
+                    tolerance=1e-10,
+                ),
+                VerificationCheck(
+                    name_en="Synthetic-forward put–call parity from legs",
+                    name_zh="合成远期组合的看涨–看跌平价",
+                    passed=bool(
+                        err_atm < 1e-10
+                        and err_otm < 1e-10
+                        and synth_exp_err < 1e-10
+                        and err_synth_delta < 1e-10
+                        and err_synth_gv < 1e-10
+                    ),
+                    detail_en="ATM/OTM value, expiry payoff, delta=1, gamma=vega=0",
+                    detail_zh="ATM/OTM 价值、到期损益、delta=1、gamma=vega=0",
+                    expected=fwd_pv_atm,
+                    actual=synth_atm_val,
+                    tolerance=1e-10,
+                ),
+                VerificationCheck(
+                    name_en="Strategy value vs sum of leg BS prices",
+                    name_zh="组合价值与各腿 Black–Scholes 价格加总",
+                    passed=bool(
+                        err_add_s0 < 1e-10
+                        and max_grid_add_err < 1e-10
+                        and err_delta_fd < 1e-5
+                        and mc_err <= mc_tol
+                    ),
+                    detail_en=(
+                        "spot and grid additivity, finite-difference delta, "
+                        f"seed-42 MC within 4 SE ({mc_tol:.4f})"
+                    ),
+                    detail_zh=(
+                        "当前价与网格加总一致性、有限差分 delta、"
+                        f"seed-42 蒙特卡洛在 4 倍标准误内（{mc_tol:.4f}）"
+                    ),
+                    expected=explicit_leg_sum_s0,
+                    actual=curr_val_s0,
+                    tolerance=1e-10,
+                ),
+            ],
+            lang=lang,
+            show_heading=False,
+        )
 
 
 if __name__ == "__main__":

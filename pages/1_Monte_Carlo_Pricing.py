@@ -33,6 +33,7 @@ from mc_lab.charts import (
     sample_display_paths,
 )
 from mc_lab.i18n import PATH_OPTIONS, PRESETS, TEXT, sanitize_csv_cell
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel
 from mc_lab.pricing import (  # noqa: F401 (re-exported for backwards compatibility)
     black_scholes_call,
     black_scholes_greeks,
@@ -415,6 +416,37 @@ def main() -> None:
             st.caption(t["c4r_cap"])
 
     with tab_lab:
+        # Round 4 uniform verification summary (no dedicated verification
+        # tab on this page; the parity/IV lab tab is the nearest equivalent).
+        parity_se = (
+            discount
+            * float(res["s_terminal"].std(ddof=1))
+            / (len(res["s_terminal"]) ** 0.5)
+        )
+        render_verification_panel(
+            [
+                VerificationCheck(
+                    name_en="MC vs Black–Scholes benchmark",
+                    name_zh="蒙特卡洛与 Black–Scholes 基准",
+                    passed=bool(abs(res["mc_price"] - res["bs_price"]) <= 3.0 * res["mc_se"]),
+                    expected=res["bs_price"],
+                    actual=res["mc_price"],
+                    tolerance=f"3 SE ({3.0 * res['mc_se']:.4f})",
+                    detail_en=f"seed={int(seed)}, N={int(n_paths):,}",
+                    detail_zh=f"种子 {int(seed)}，{int(n_paths):,} 条路径",
+                ),
+                VerificationCheck(
+                    name_en="Put–call parity",
+                    name_zh="看涨–看跌平价检验",
+                    passed=bool(res["parity_mc_gap"] <= 3.0 * parity_se),
+                    expected=res["parity_rhs"],
+                    actual=res["parity_mc_lhs"],
+                    tolerance=f"3 SE ({3.0 * parity_se:.4f})",
+                ),
+            ],
+            lang=lang,
+            show_heading=True,
+        )
         st.subheader(f"⚖️ {t['parity_title']}")
         st.caption(t["parity_desc"])
         if option_type == "call":
