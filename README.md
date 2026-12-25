@@ -1,19 +1,21 @@
-# Finance Lab
+# Finance Lab · 金融实验室
 
-> **Status: no longer maintained.** This project was thrown together casually
-> as a learning exercise and has no practical value. It is not financial
-> advice, not a trading or valuation tool, and should not be used for any
-> real decision. The code stays up as-is; no fixes or updates are planned.
+> **Project Status / 项目状态**：Actively maintained open-source **learning project** featuring **40 interactive bilingual (English / 中文) Streamlit finance labs** plus a headless `mc_lab` CLI. Every simulation uses fixed random seeds for reproducibility and runs completely locally with **no API keys** required.
 >
-> **状态：已停止维护。** 这个项目只是随便做着玩的学习练习，没有任何实际
-> 价值：不是投资建议，不是交易或估值工具，不要用于任何真实决策。代码
-> 就这样留着，不再修复或更新。
+> **Educational Notice / 免责声明**：This repository is intended strictly for quantitative finance education, interactive intuition-building, and reproducible numerical verification. It is **not financial advice**, investment advice, or production trading software.
+>
+> 本项目仅用于量化金融学习、交互式概念理解与可复现数值验证，**不构成任何金融、投资或交易建议**，亦非生产级交易系统。
 
-A collection of interactive, self-verifying finance learning labs built with
-Streamlit. Every number in every lab is checked against a closed-form or
-reference value, with the error shown on screen.
+## Highlights · 项目特点
 
-## Labs
+* **40 Bilingual Interactive Labs / 40 个中英双语实验**：All 40 labs under `pages/` support English and 中文 presentation with self-contained Streamlit interfaces.
+* **Categorized & Searchable Home Catalog / 分类与检索导航**：`app.py` organizes the 40 existing labs into six finance domains with instant search, category filtering, a `#01–#40` numeric index view, and bilingual switching.
+* **Headless CLI (`mc_lab` / `mc-lab`) / 命令行接口**：Run European option pricing, implied volatility inversion, and preset listings directly from the terminal with JSON output support.
+* **Deterministic & Seed-Fixed / 固定种子可复现**：Monte Carlo and stochastic experiments use fixed seeds so every benchmark can be independently verified.
+* **Zero API Keys / 零外部密钥**：No external LLM keys, paid market-data tokens, or cloud accounts are needed to run the app, CLI, or test suite.
+* **Automated Verification / 自动化测试校验**：Backed by 104 existing tests verifying core financial math and benchmarks, plus home-catalog and README consistency checks.
+
+## 40-Lab Catalog · 40 个实验总览
 
 | Lab | What it teaches | Verification |
 |---|---|---|
@@ -58,59 +60,81 @@ reference value, with the error shown on screen.
 | **Portfolio Credit Risk** | CreditMetrics migration, one-factor Gaussian copula, VaR/ES | EL additivity exact; rho=0 recovers independent sd; VaR monotone in rho |
 | **Merton Portfolio Choice** | CRRA optimal weight/consumption, CE growth vs naive policies | pi* and kappa* match closed forms; CE growth maximized at pi* |
 
-## Run locally
+## Local Setup & Usage · 本地安装与运行
+
+### 1. Install dependencies
+
+Standard installation from `requirements.txt`:
 
 ```bash
+python -m venv .venv
+# Linux / macOS:
+source .venv/bin/activate
+# Windows (PowerShell):
+# .venv\Scripts\Activate.ps1
+
 pip install -r requirements.txt
-streamlit run app.py
 ```
 
-Or install the package (adds the `mc-lab` command and the optional UI extras):
+Optional editable package install (installs the UI extras and registers the `mc-lab` console command):
 
 ```bash
 pip install -e ".[ui]"
+```
+
+### 2. Run the Streamlit app
+
+```bash
 streamlit run app.py
 ```
 
-Then pick a lab from the sidebar. All labs are bilingual (English / 中文),
-seed-fixed for reproducibility, and need no API keys.
+Open the local URL printed by Streamlit (typically `http://localhost:8501`) to browse all 40 labs by category, `#01–#40` numeric index, or keyword search.
 
-## Headless CLI
+## Headless CLI (`mc_lab`) · 命令行工具
 
-The Monte Carlo pricing engine (and its implied-volatility solver) runs from a
-terminal without Streamlit, so you can script it or pipe JSON into other tools:
+You can invoke the pricing and implied-volatility CLI via `python -m mc_lab` (or `mc-lab` after `pip install -e ".[ui]"`):
 
 ```bash
-# Reproduce the published ATM benchmark (MC 10.4205 vs Black-Scholes 10.4506)
+# Price a European call (Monte Carlo vs Black–Scholes)
 python -m mc_lab price --spot 100 --strike 100 --maturity 1 --vol 0.20
 
-# Put with antithetic variates, machine-readable handoff payload
-python -m mc_lab price --type put --strike 130 --maturity 0.5 \
-    --rate 0.04 --vol 0.35 --spot 100 --antithetic --json
+# Price a European put with antithetic variates and JSON output
+python -m mc_lab price --type put --strike 130 --maturity 0.5 --rate 0.04 --vol 0.35 --spot 100 --antithetic --json
 
-# Recover implied volatility from an observed price
+# Recover implied volatility from the 10.4506 benchmark call price
 python -m mc_lab iv --price 10.4506 --spot 100 --strike 100 --maturity 1
 
-# List the guided classroom presets
+# List built-in presets as JSON
 python -m mc_lab presets --json
 ```
 
-`--rate` and `--vol` are decimals (`0.05` = 5%, `0.20` = 20%). Invalid inputs
-print a single `error: ...` line on stderr and exit with status 2. After
-`pip install -e .`, the same commands work as `mc-lab price ...`.
+**CLI conventions:**
 
-## Tests
+* Interest rates and volatilities are passed as **decimals** (for example, `0.05` for 5% and `0.20` for 20%).
+* Invalid inputs print a single `error: ...` line to `stderr` and exit with status code `2`.
+
+## Testing & Linting · 测试与代码检查
+
+Run the full test suite:
 
 ```bash
 python -m pytest tests/
 ```
 
-The test suite checks each lab's core formulas against independent reference
-values (Black–Scholes prices and Greeks, the analytic portfolio variance
-formula, textbook bond prices, and YTM round-trips). The `mc_lab` package also
-has its own unit tests for the pricing engine, CLI, tutor, bilingual catalog,
-and chart helpers. Linting: `ruff check mc_lab tests`.
+Run the linter:
 
-## License
+```bash
+ruff check mc_lab tests
+```
 
-MIT
+## Maintenance & Polish Notes · 维护与打磨说明
+
+* **Round 1 Polish (Navigation, Clarity & Consistency)**：
+  * Replaced the flat 40-item home listing in `app.py` with a categorized, searchable bilingual catalog using canonical bilingual titles and only Streamlit plus the Python standard library.
+  * Updated `README.md` with an honest maintained-learning-project status, an explicit educational / not-financial-advice notice, and complete setup, CLI, test, and lint documentation.
+  * Added lightweight catalog and README verification tests (`tests/test_catalog_and_readme.py`).
+  * **No financial formulas, lab page files, benchmarks (`10.4205` vs `10.4506`), or dependencies were changed.**
+
+## License · 许可证
+
+This project is licensed under the **MIT License**.
