@@ -6,12 +6,20 @@ Run with: streamlit run app.py
 """
 
 import math
+import sys
+from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1696,6 +1704,10 @@ def main() -> None:
         st.subheader(t["t4_hdr"])
         st.write(t["t4_plain"])
 
+        # Round 4 uniform summary panel: slot reserved at the top of this tab,
+        # filled at the end once every detailed check below has been computed.
+        verification_panel_slot = st.empty()
+
         if verif["used_hybrid_s"]:
             st.info(t["ver_hybrid_note"].format(s0=s0, sv=verif["s_mon"]))
 
@@ -1879,6 +1891,87 @@ def main() -> None:
                 mon_tbl,
             )
         )
+
+        # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+        with verification_panel_slot.container():
+            render_verification_panel(
+                [
+                    VerificationCheck(
+                        name_en="Price \u2265 max(bond floor, conversion value)",
+                        name_zh="\u53ef\u8f6c\u503a\u4ef7\u683c\u4e0d\u4f4e\u4e8e\u7eaf\u503a\u5e95\u7ebf\u4e0e\u8f6c\u6362\u4ef7\u503c\u4e4b\u5927\u8005",
+                        passed=bool(chk1a_ok and chk1b_ok),
+                        expected=f">= {lb_ref:.4f}",
+                        actual=float(p_plain),
+                        tolerance="1e-9 (lower bound)",
+                        detail_en=(
+                            f"bond floor {verif['bf']:.4f}, conversion value "
+                            f"{verif['parity']:.4f}; callable {p_call:.4f} <= plain "
+                            f"{p_plain:.4f} <= puttable {p_put:.4f}; TF split err "
+                            f"{split_err:.1e}"
+                        ),
+                        detail_zh=(
+                            f"\u7eaf\u503a\u5e95 {verif['bf']:.4f}\uff0c\u8f6c\u80a1\u4ef7\u503c "
+                            f"{verif['parity']:.4f}\uff1b\u53ef\u8d4e\u56de {p_call:.4f} <= \u57fa\u7840 "
+                            f"{p_plain:.4f} <= \u53ef\u56de\u552e {p_put:.4f}\uff1bTF \u62c6\u89e3\u8bef\u5dee "
+                            f"{split_err:.1e}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Price \u2192 bond floor as S \u2192 0",
+                        name_zh="\u80a1\u4ef7\u8d8b\u96f6\u65f6\u53ef\u8f6c\u503a\u4ef7\u683c\u6536\u655b\u81f3\u7eaf\u503a\u5e95\u7ebf",
+                        passed=bool(chk2_ok),
+                        expected=float(verif["bf"]),
+                        actual=float(low_last["price"]),
+                        tolerance=tol_low,
+                        detail_en=(
+                            f"abs err {low_last['abs_err']:.2e} at "
+                            f"S = {low_last['s0']:.4f}"
+                        ),
+                        detail_zh=(
+                            f"S = {low_last['s0']:.4f} \u65f6\u7edd\u5bf9\u8bef\u5dee "
+                            f"{low_last['abs_err']:.2e}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Price \u2192 conversion value deep ITM (S \u2192 large)",
+                        name_zh="\u6df1\u5ea6\u5b9e\u503c\u65f6\u4ef7\u683c\u6536\u655b\u81f3\u8f6c\u6362\u4ef7\u503c",
+                        passed=bool(chk3_ok),
+                        expected=float(hi_last["parity"]),
+                        actual=float(hi_last["price"]),
+                        tolerance=f"{tol_hi_pct:.0f}% relative",
+                        detail_en=(
+                            f"rel err {hi_last['rel_err'] * 100.0:.4f}% at "
+                            f"S = {hi_last['s0']:.0f}; monotone decay: {hi_mono}"
+                        ),
+                        detail_zh=(
+                            f"S = {hi_last['s0']:.0f} \u65f6\u76f8\u5bf9\u8bef\u5dee "
+                            f"{hi_last['rel_err'] * 100.0:.4f}%\uff1b\u5355\u8c03\u8870\u51cf\uff1a{hi_mono}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Price monotonicity in volatility & credit spread",
+                        name_zh="\u4ef7\u683c\u5bf9\u6ce2\u52a8\u7387\u4e0e\u4fe1\u7528\u5229\u5dee\u7684\u5355\u8c03\u6027",
+                        passed=bool(chk4a_ok and chk4b_ok),
+                        expected="min \u03c3-step > 0, max spread-step < 0",
+                        actual=f"{min(dv_steps):+.4f} / {max(ds_steps):+.4f}",
+                        tolerance="strict sign on every step",
+                        detail_en=(
+                            f"vol ladder {verif['vol_prices'][0]:.2f} \u2192 "
+                            f"{verif['vol_prices'][-1]:.2f}; spread ladder "
+                            f"{verif['spr_prices'][0]:.2f} \u2192 "
+                            f"{verif['spr_prices'][-1]:.2f}"
+                        ),
+                        detail_zh=(
+                            f"\u6ce2\u52a8\u7387\u9636\u68af {verif['vol_prices'][0]:.2f} \u2192 "
+                            f"{verif['vol_prices'][-1]:.2f}\uff1b\u5229\u5dee\u9636\u68af "
+                            f"{verif['spr_prices'][0]:.2f} \u2192 "
+                            f"{verif['spr_prices'][-1]:.2f}"
+                        ),
+                    ),
+                ],
+                lang=lang,
+                show_heading=False,
+            )
 
     # -------------------------------------------------------------------------
     # TAB 5: Plain-Language Guide & Core Equations

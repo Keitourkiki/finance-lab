@@ -6,12 +6,20 @@ Run with: streamlit run app.py
 """
 
 import math
+import sys
+from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1658,6 +1666,10 @@ def main() -> None:
         st.subheader(t["t4_hdr"])
         st.write(t["t4_plain"])
 
+        # Round 4 uniform summary panel: slot reserved at the top of this tab,
+        # filled at the end once every detailed check below has been computed.
+        verification_panel_slot = st.empty()
+
         if verif["used_canon_bin"]:
             st.info(
                 t["ver_note_canon"].format(
@@ -1826,6 +1838,119 @@ def main() -> None:
                 edge_tbl_rows,
             )
         )
+
+
+        # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+        with verification_panel_slot.container():
+            render_verification_panel(
+                [
+                    VerificationCheck(
+                        name_en="Binary Kelly exact match (f* = p \u2212 q/b)",
+                        name_zh="二元凯利解析解与数值解精确一致（f* = p \u2212 q/b）",
+                        passed=bool(chk1_ok),
+                        expected=float(verif["f_bin_ana"]),
+                        actual=float(verif["f_bin_num"]),
+                        tolerance=float(tol_opt),
+                        detail_en=(
+                            f"|df| = {verif['f_bin_err']:.2e}, "
+                            f"|g'(f*)| = {verif['foc_err']:.2e}"
+                        ),
+                        detail_zh=(
+                            f"|df| = {verif['f_bin_err']:.2e}，"
+                            f"|g'(f*)| = {verif['foc_err']:.2e}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Normal Kelly matches (\u03bc \u2212 r_f) / \u03c3\u00b2",
+                        name_zh="正态凯利比例等于 (\u03bc \u2212 r_f) / \u03c3\u00b2",
+                        passed=bool(
+                            abs(
+                                verif["f_norm_ana"]
+                                - (verif["mu_v"] - verif["rf_v"])
+                                / (verif["sig_v"] * verif["sig_v"])
+                            )
+                            <= tol_opt
+                        ),
+                        expected=float(
+                            (verif["mu_v"] - verif["rf_v"])
+                            / (verif["sig_v"] * verif["sig_v"])
+                        ),
+                        actual=float(verif["f_norm_ana"]),
+                        tolerance=float(tol_opt),
+                        detail_en=(
+                            f"mu={verif['mu_v'] * 100:.1f}%, r_f={verif['rf_v'] * 100:.1f}%, "
+                            f"sigma={verif['sig_v'] * 100:.1f}%"
+                        ),
+                        detail_zh=(
+                            f"mu={verif['mu_v'] * 100:.1f}%，r_f={verif['rf_v'] * 100:.1f}%，"
+                            f"sigma={verif['sig_v'] * 100:.1f}%"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en=(
+                            "Simulated long-run growth matches analytic g(f*) "
+                            "(binary & normal)"
+                        ),
+                        name_zh="模拟长期增长率匹配解析 g(f*)（二元与正态）",
+                        passed=bool(chk2a_ok and chk2b_ok),
+                        expected=float(verif["b_full"]["g_ana"]),
+                        actual=float(verif["b_full"]["g_sim_mean"]),
+                        tolerance=f"{z_tol} SE",
+                        detail_en=(
+                            f"binary shown (z = {verif['b_g_z']:.2f}); normal "
+                            f"{verif['n_full']['g_sim_mean']:.6f} vs "
+                            f"{verif['n_full']['g_ana']:.6f} (z = {verif['n_g_z']:.2f})"
+                        ),
+                        detail_zh=(
+                            f"显示二元（z = {verif['b_g_z']:.2f}）；正态 "
+                            f"{verif['n_full']['g_sim_mean']:.6f} vs "
+                            f"{verif['n_full']['g_ana']:.6f}（z = {verif['n_g_z']:.2f}）"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Growth rate ordering (g(full) > g(half) > 0)",
+                        name_zh="对数增长率排序（全凯利 > 半凯利 > 0）",
+                        passed=bool(chk3a_ok and chk3b_ok),
+                        expected="g(full) > g(half), Var(half) < Var(full)",
+                        actual=(
+                            f"binary dg={verif['b_dg_ana']:+.2e}, "
+                            f"normal dg={verif['n_dg_ana']:+.2e}"
+                        ),
+                        tolerance="dg > 0 & var ratio < 1 (analytic & simulated)",
+                        detail_en=(
+                            f"var ratios binary {verif['b_vr_ana']:.3f}, "
+                            f"normal {verif['n_vr_ana']:.3f}; simulated dg "
+                            f"{verif['b_dg_sim']:+.2e} / {verif['n_dg_sim']:+.2e}"
+                        ),
+                        detail_zh=(
+                            f"方差比 二元 {verif['b_vr_ana']:.3f}，"
+                            f"正态 {verif['n_vr_ana']:.3f}；模拟 dg "
+                            f"{verif['b_dg_sim']:+.2e} / {verif['n_dg_sim']:+.2e}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Kelly fraction \u2192 0 as edge \u2192 0 (binary & normal)",
+                        name_zh="优势趋近 0 时凯利比例单调趋近 0（二元与正态）",
+                        passed=bool(chk4_ok),
+                        expected="monotone decrease to 0",
+                        actual=(
+                            f"bin(1e-4)={e_rows[-2]['f_bin']:.2e}, "
+                            f"norm(1e-4)={e_rows[-2]['f_norm']:.2e}"
+                        ),
+                        tolerance="strictly decreases; 0 at edge=0",
+                        detail_en=(
+                            f"at edge=0: bin={e_rows[-1]['f_bin']:.1e}, "
+                            f"norm={e_rows[-1]['f_norm']:.1e}"
+                        ),
+                        detail_zh=(
+                            f"优势=0 时：二元={e_rows[-1]['f_bin']:.1e}，"
+                            f"正态={e_rows[-1]['f_norm']:.1e}"
+                        ),
+                    ),
+                ],
+                lang=lang,
+                show_heading=False,
+            )
 
     # -------------------------------------------------------------------------
     # TAB 5: Plain-Language Guide & Core Formulas

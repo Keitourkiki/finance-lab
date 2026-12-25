@@ -6,12 +6,20 @@ Run with: streamlit run app.py
 """
 
 import math
+import sys
+from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1499,6 +1507,10 @@ def main() -> None:
         st.subheader(t["t4_hdr"])
         st.write(t["t4_plain"])
 
+        # Round 4 uniform summary panel: slot reserved at the top of this tab,
+        # filled at the end once every detailed check below has been computed.
+        verification_panel_slot = st.empty()
+
         tol_rep = 1e-8
         tol_flat = 1e-5
         tol_zero = 1e-12
@@ -1626,6 +1638,77 @@ def main() -> None:
         st.markdown(
             markdown_table([t["col_freq"], t["col_spar_m"], t["col_lim_ref"], t["col_lim_err"]], flat_tbl)
         )
+
+        # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+        with verification_panel_slot.container():
+            render_verification_panel(
+                [
+                    VerificationCheck(
+                        name_en="Bootstrapped curve reprices all input par spreads",
+                        name_zh="\u62d4\u9774\u8fdd\u7ea6\u5f3a\u5ea6\u66f2\u7ebf\u7cbe\u786e\u91cd\u5b9a\u4ef7\u6240\u6709\u8f93\u5165\u5e73\u4ef7\u5229\u5dee",
+                        passed=bool(chk1_ok),
+                        expected=0.0,
+                        actual=float(verif["max_reprice_err"]),
+                        tolerance=tol_rep,
+                        detail_en=(
+                            f"max repricing error over 5 tenors shown "
+                            f"({verif['max_reprice_err'] * 10000.0:.2e} bps)"
+                        ),
+                        detail_zh=(
+                            f"\u663e\u793a 5 \u4e2a\u671f\u9650\u7684\u6700\u5927\u91cd\u5b9a\u4ef7\u8bef\u5dee"
+                            f"\uff08{verif['max_reprice_err'] * 10000.0:.2e} bps\uff09"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Survival probability curve monotone decreasing",
+                        name_zh="\u751f\u5b58\u6982\u7387\u66f2\u7ebf\u4e25\u683c\u5355\u8c03\u9012\u51cf",
+                        passed=bool(chk2_ok),
+                        expected="strictly decreasing on [0, 10Y]",
+                        actual=float(verif["max_dq"]),
+                        tolerance="max step increase < 0",
+                        detail_en=(
+                            f"Q(0) = {verif['q0']:.4f} \u2192 Q(10Y) = "
+                            f"{verif['q_end']:.4f}; max step change shown"
+                        ),
+                        detail_zh=(
+                            f"Q(0) = {verif['q0']:.4f} \u2192 Q(10Y) = "
+                            f"{verif['q_end']:.4f}\uff1b\u663e\u793a\u5355\u6b65\u53d8\u5316\u6700\u5927\u503c"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Flat-hazard par spread \u2192 \u03bb(1 \u2212 R) as frequency \u2192 \u221e",
+                        name_zh="\u5e73\u5766\u8fdd\u7ea6\u5f3a\u5ea6\u4e0b\u5e73\u4ef7\u5229\u5dee\u968f\u4ed8\u606f\u9891\u7387\u6536\u655b\u81f3 \u03bb(1 \u2212 R)",
+                        passed=bool(chk3_ok),
+                        expected=float(verif["ref_flat_spread"]),
+                        actual=float(f_rows[-1]["par_spread"]),
+                        tolerance=tol_flat,
+                        detail_en=(
+                            f"abs err {f_errs[-1]:.2e} at m=2000; monotone decay: "
+                            f"{f_mono}"
+                        ),
+                        detail_zh=(
+                            f"m=2000 \u65f6\u7edd\u5bf9\u8bef\u5dee {f_errs[-1]:.2e}\uff1b"
+                            f"\u5355\u8c03\u8870\u51cf\uff1a{f_mono}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Upfront sign flips cleanly around par spread",
+                        name_zh="\u4fdd\u62a4\u4e70\u65b9 Upfront \u7b26\u53f7\u5728\u5e73\u4ef7\u5229\u5dee\u4e24\u4fa7\u7cbe\u786e\u7ffb\u8f6c",
+                        passed=bool(chk4_ok),
+                        expected="u(c<par) > 0, u(par) = 0, u(c>par) < 0",
+                        actual=(
+                            f"{verif['u_lo'] * 100.0:+.4f}% / "
+                            f"{verif['u_eq'] * 100.0:+.2e}% / "
+                            f"{verif['u_hi'] * 100.0:+.4f}%"
+                        ),
+                        tolerance=tol_zero,
+                        detail_en="upfront at coupon below / at / above par shown",
+                        detail_zh="\u663e\u793a\u7968\u606f\u4f4e\u4e8e / \u7b49\u4e8e / \u9ad8\u4e8e\u5e73\u4ef7\u5229\u5dee\u65f6\u7684\u524d\u671f\u8d39\u7528",
+                    ),
+                ],
+                lang=lang,
+                show_heading=False,
+            )
 
     # -------------------------------------------------------------------------
     # TAB 5: Plain-Language Guide & Core Formulas

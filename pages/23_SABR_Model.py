@@ -6,12 +6,20 @@ Run with: streamlit run app.py
 """
 
 import math
+import sys
+from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1664,6 +1672,10 @@ def main() -> None:
         st.subheader(t["t4_hdr"])
         st.write(t["t4_plain"])
 
+        # Round 4 uniform summary panel: slot reserved at the top of this tab,
+        # filled at the end once every detailed check below has been computed.
+        verification_panel_slot = st.empty()
+
         # Check 1: Calibrated parameters recover synthetic truth
         tol_cal = 1e-3
         chk1_ok = verif["max_param_err"] <= tol_cal
@@ -1823,6 +1835,78 @@ def main() -> None:
                 skew_tbl_rows,
             )
         )
+
+
+        # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+        with verification_panel_slot.container():
+            render_verification_panel(
+                [
+                    VerificationCheck(
+                        name_en="Calibration recovers synthetic (\u03b1, \u03c1, \u03bd)",
+                        name_zh="校准还原合成微笑的真实参数（\u03b1, \u03c1, \u03bd）",
+                        passed=bool(chk1_ok),
+                        expected=0.0,
+                        actual=float(verif["max_param_err"]),
+                        tolerance=float(tol_cal),
+                        detail_en=(
+                            f"max normalized param err; recovered "
+                            f"a={cc['alpha']:.4f}, r={cc['rho']:+.3f}, v={cc['nu']:.4f}"
+                        ),
+                        detail_zh=(
+                            f"最大归一化参数误差；还原 "
+                            f"a={cc['alpha']:.4f}, r={cc['rho']:+.3f}, v={cc['nu']:.4f}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Hagan ATM vol matches analytic ATM formula",
+                        name_zh="Hagan 平值波动率与解析平值公式一致",
+                        passed=bool(chk2_ok),
+                        expected=float(verif["atm_analytic"]),
+                        actual=float(verif["atm_exact_k"]),
+                        tolerance=f"exact <= 1e-12; K->F limit <= {tol_atm:.0e}",
+                        detail_en=(
+                            f"exact err {verif['atm_exact_err']:.2e}, "
+                            f"limit err {verif['atm_limit_err']:.2e}"
+                        ),
+                        detail_zh=(
+                            f"精确误差 {verif['atm_exact_err']:.2e}，"
+                            f"极限误差 {verif['atm_limit_err']:.2e}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en=(
+                            "MC vs Hagan price agreement improves "
+                            "as maturity shrinks"
+                        ),
+                        name_zh="MC 价格与 Hagan-Black 价格一致性随期限缩短而改善",
+                        passed=bool(chk3_ok),
+                        expected=(
+                            f"MAE(T={m_rows[0]['T']:.2f}) < MAE(T={m_rows[2]['T']:.2f})"
+                            f" < MAE(T={m_rows[3]['T']:.2f})"
+                        ),
+                        actual=f"{e_short:.2e} < {e_mid:.2e} < {e_long:.2e}",
+                        tolerance="strictly smaller at short T",
+                        detail_en=f"short/long MAE ratio {ratio_sl:.3f}",
+                        detail_zh=f"短/长 MAE 比值 {ratio_sl:.3f}",
+                    ),
+                    VerificationCheck(
+                        name_en="Smile skew sign follows \u03c1",
+                        name_zh="微笑偏度符号跟随 \u03c1",
+                        passed=bool(chk4_ok),
+                        expected="sign(skew) == sign(\u03c1)",
+                        actual=f"(-): {sb1[0]:+.3f}, (0): {sb1[2]:+.4f}, (+): {sb1[4]:+.3f}",
+                        tolerance="negative for \u03c1<0, positive for \u03c1>0",
+                        detail_en=(
+                            f"beta-adjusted (-): {sadj[0]:+.3f}, (+): {sadj[4]:+.3f}"
+                        ),
+                        detail_zh=(
+                            f"扣骨干 (-): {sadj[0]:+.3f}，(+): {sadj[4]:+.3f}"
+                        ),
+                    ),
+                ],
+                lang=lang,
+                show_heading=False,
+            )
 
     # -------------------------------------------------------------------------
     # TAB 5: Plain-Language Guide & Formulas

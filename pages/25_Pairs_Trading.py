@@ -6,12 +6,20 @@ Run with: streamlit run app.py
 """
 
 import math
+import sys
+from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1628,6 +1636,10 @@ def main() -> None:
         st.subheader(t["t4_hdr"])
         st.write(t["t4_plain"])
 
+        # Round 4 uniform summary panel: slot reserved at the top of this tab,
+        # filled at the end once every detailed check below has been computed.
+        verification_panel_slot = st.empty()
+
         tol_beta = max(0.05, 0.05 * beta_true)
         tol_acct = 1e-8
         eg_crit_5 = adf_coint["eg_crit"]["5%"]
@@ -1765,6 +1777,73 @@ def main() -> None:
             fig_v2.tight_layout()
             st.pyplot(fig_v2)
             plt.close(fig_v2)
+
+
+        # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+        with verification_panel_slot.container():
+            render_verification_panel(
+                [
+                    VerificationCheck(
+                        name_en="OLS hedge ratio within 3 SE of truth",
+                        name_zh="OLS 对冲比率在真实值 3 倍标准误内",
+                        passed=bool(chk1_ok),
+                        expected=float(beta_true),
+                        actual=float(ols_res["beta_hat"]),
+                        tolerance=float(tol_beta),
+                        detail_en=f"|beta_hat - beta_true| = {abs(beta_err):.2e} (page tolerance)",
+                        detail_zh=f"|beta_hat - beta_true| = {abs(beta_err):.2e}（页面容差）",
+                    ),
+                    VerificationCheck(
+                        name_en="ADF test rejects unit root",
+                        name_zh="ADF 检验拒绝单位根（存在协整）",
+                        passed=bool(chk2a_ok and chk2b_ok),
+                        expected=f"< {eg_crit_5:.2f} (5% EG)",
+                        actual=float(adf_coint["t_stat"]),
+                        tolerance="t_coint < crit < t_rw",
+                        detail_en=(
+                            f"cointegrated shown; random-walk t = "
+                            f"{adf_rw['t_stat']:.3f} > {adf_rw['eg_crit']['5%']:.2f} "
+                            f"(no rejection)"
+                        ),
+                        detail_zh=(
+                            f"显示协整价差；随机游走 t = "
+                            f"{adf_rw['t_stat']:.3f} > {adf_rw['eg_crit']['5%']:.2f}"
+                            f"（不拒绝）"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Balance-sheet & flow accounting identities",
+                        name_zh="资产负债表与现金流勾稽恒等式",
+                        passed=bool(chk3a_ok and chk3b_ok),
+                        expected=0.0,
+                        actual=float(max(bt["max_bs_err"], bt["max_flow_err"])),
+                        tolerance=float(tol_acct),
+                        detail_en=(
+                            f"max err shown; balance-sheet {bt['max_bs_err']:.2e}, "
+                            f"flow {bt['max_flow_err']:.2e}"
+                        ),
+                        detail_zh=(
+                            f"显示最大误差；资产负债表 {bt['max_bs_err']:.2e}，"
+                            f"现金流 {bt['max_flow_err']:.2e}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en=(
+                            "Pairs strategy Sharpe exceeds "
+                            "buy-and-hold pair Sharpe"
+                        ),
+                        name_zh="配对策略夏普比率高于买入持有配对基准",
+                        passed=bool(chk4_ok),
+                        expected=f"> {sr_bh:.2f} (50/50 B&H)",
+                        actual=float(sr_pairs),
+                        tolerance="Sharpe_pairs > Sharpe_BH",
+                        detail_en=f"Sharpe gap {sr_pairs - sr_bh:+.2f}",
+                        detail_zh=f"夏普差 {sr_pairs - sr_bh:+.2f}",
+                    ),
+                ],
+                lang=lang,
+                show_heading=False,
+            )
 
     # -------------------------------------------------------------------------
     # TAB 5: Plain-Language Guide & Core Equations

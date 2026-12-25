@@ -6,12 +6,20 @@ Run with: streamlit run app.py
 """
 
 import math
+import sys
+from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1370,6 +1378,10 @@ def main() -> None:
         st.subheader(t["t4_hdr"])
         st.write(t["t4_plain"])
 
+        # Round 4 uniform summary panel: slot reserved at the top of this tab,
+        # filled at the end once every detailed check below has been computed.
+        verification_panel_slot = st.empty()
+
         tol_dir = max(0.05, 3.0 * ols_dir_is["se_h"])
         tol_crs = max(0.05, 3.0 * ols_crs_is["se_h"])
         tol_id = 1e-12
@@ -1545,6 +1557,90 @@ def main() -> None:
                 eq_tbl,
             )
         )
+
+        # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+        with verification_panel_slot.container():
+            render_verification_panel(
+                [
+                    VerificationCheck(
+                        name_en="Min-variance hedge ratio within SE of truth",
+                        name_zh="\u6700\u5c0f\u65b9\u5dee\u5bf9\u51b2\u6bd4\u7387\u4f30\u8ba1\u5728\u771f\u5b9e\u503c\u6807\u51c6\u8bef\u5185",
+                        passed=bool(chk1a_ok and chk1b_ok),
+                        expected=float(h_true_dir),
+                        actual=float(h_hat_dir),
+                        tolerance=f"max(0.05, 3 SE) ({tol_dir:.4f})",
+                        detail_en=(
+                            f"direct err {err_dir:.4f}; cross-hedge true "
+                            f"{h_true_crs:.4f}, est {h_hat_crs:.4f}, err "
+                            f"{err_crs:.4f} (tol {tol_crs:.4f})"
+                        ),
+                        detail_zh=(
+                            f"\u76f4\u63a5\u5bf9\u51b2\u8bef\u5dee {err_dir:.4f}\uff1b\u4ea4\u53c9\u5bf9\u51b2\u771f\u503c "
+                            f"{h_true_crs:.4f}\u3001\u4f30\u8ba1 {h_hat_crs:.4f}\u3001\u8bef\u5dee "
+                            f"{err_crs:.4f}\uff08\u5bb9\u5dee {tol_crs:.4f}\uff09"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Hedged-variance identity exact",
+                        name_zh="\u5bf9\u51b2\u540e\u65b9\u5dee\u5206\u89e3\u6052\u7b49\u5f0f\u7cbe\u786e\u6210\u7acb",
+                        passed=bool(chk2_ok),
+                        expected=0.0,
+                        actual=float(ols_dir_is["identity_rel_err"]),
+                        tolerance=tol_id,
+                        detail_en=(
+                            f"Var(r_H) = {ols_dir_is['var_h']:.8e} vs "
+                            f"(1 - \u03c1\u0302\u00b2)Var(r_S) = "
+                            f"{ols_dir_is['var_h_identity']:.8e} (relative error shown)"
+                        ),
+                        detail_zh=(
+                            f"Var(r_H) = {ols_dir_is['var_h']:.8e} vs "
+                            f"(1 - \u03c1\u0302\u00b2)Var(r_S) = "
+                            f"{ols_dir_is['var_h_identity']:.8e}\uff08\u663e\u793a\u76f8\u5bf9\u8bef\u5dee\uff09"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Hedge ratio \u2192 1 as correlation \u2192 1 (equal vols)",
+                        name_zh="\u7b49\u6ce2\u52a8\u7387\u4e0b\u76f8\u5173\u7cfb\u6570\u8d8b\u8fd1 1 \u65f6\u5bf9\u51b2\u6bd4\u7387\u6536\u655b\u81f3 1",
+                        passed=bool(chk3_ok),
+                        expected=1.0,
+                        actual=float(eq_vol_rows[-1]["h_hat"]),
+                        tolerance=tol_lim,
+                        detail_en=(
+                            f"|h(1) - 1| = {eq_vol_rows[-1]['err_to_1']:.2e}; "
+                            f"monotone approach: {eq_monotone}"
+                        ),
+                        detail_zh=(
+                            f"|h(1) - 1| = {eq_vol_rows[-1]['err_to_1']:.2e}\uff1b"
+                            f"\u5355\u8c03\u6536\u655b\uff1a{eq_monotone}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Out-of-sample hedging effectiveness positive (direct & cross)",
+                        name_zh="\u6837\u672c\u5916\u5957\u671f\u4fdd\u503c\u6709\u6548\u6027\u4e3a\u6b63\uff08\u76f4\u63a5\u4e0e\u4ea4\u53c9\u5bf9\u51b2\uff09",
+                        passed=bool(chk4a_ok and chk4b_ok),
+                        expected="> 0",
+                        actual=float(eval_dir_oos_opt["he"]),
+                        tolerance="OOS variance reduction > 0",
+                        detail_en=(
+                            f"direct OOS HE shown (IS {ols_dir_is['he_is']:.4f} vs "
+                            f"\u03c1\u00b2 = {rho * rho:.4f}); cross OOS HE "
+                            f"{eval_crs_oos_opt['he']:.4f} (IS "
+                            f"{ols_crs_is['he_is']:.4f} vs \u03c1_X\u00b2 = "
+                            f"{rho_x * rho_x:.4f})"
+                        ),
+                        detail_zh=(
+                            f"\u663e\u793a\u76f4\u63a5\u5bf9\u51b2\u6837\u672c\u5916 HE\uff08\u6837\u672c\u5185 "
+                            f"{ols_dir_is['he_is']:.4f} vs \u03c1\u00b2 = {rho * rho:.4f}\uff09\uff1b"
+                            f"\u4ea4\u53c9\u5bf9\u51b2\u6837\u672c\u5916 HE "
+                            f"{eval_crs_oos_opt['he']:.4f}\uff08\u6837\u672c\u5185 "
+                            f"{ols_crs_is['he_is']:.4f} vs \u03c1_X\u00b2 = "
+                            f"{rho_x * rho_x:.4f}\uff09"
+                        ),
+                    ),
+                ],
+                lang=lang,
+                show_heading=False,
+            )
 
     # -------------------------------------------------------------------------
     # TAB 5: Plain-Language Guide & Core Equations

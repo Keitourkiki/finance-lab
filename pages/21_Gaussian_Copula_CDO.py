@@ -1,8 +1,17 @@
 import math
+import sys
+from pathlib import Path
+
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1576,6 +1585,10 @@ def main():
     st.header(t["sec4_header"])
     st.markdown(t["verif_intro"])
 
+    # Round 4 uniform summary panel: slot reserved at the top of this section,
+    # filled at the end once every detailed check below has been computed.
+    verification_panel_slot = st.empty()
+
     # --- Check 1: Tranche Expected Losses Sum to Portfolio Expected Loss ---
     st.subheader(t["check1_title"])
     st.caption(t["check1_desc"])
@@ -1771,6 +1784,106 @@ def main():
         c4_rows,
         alignments=["left", "right", "right", "right", "center"],
     )
+
+
+    # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+    with verification_panel_slot.container():
+        render_verification_panel(
+            [
+                VerificationCheck(
+                    name_en="Tranche ELs sum to portfolio EL (PD \u00d7 LGD)",
+                    name_zh="分层预期损失之和等于组合预期损失（PD \u00d7 LGD）",
+                    passed=bool(
+                        err_sa_exact < 1e-11
+                        and err_sa_port < 1e-13
+                        and err_mc_port < 1e-13
+                        and abs(z_mc_exact) <= 3.0
+                    ),
+                    expected=float(exact_port_el),
+                    actual=float(tranche_sum_sa),
+                    tolerance=1e-11,
+                    detail_en=(
+                        f"semi-analytic sum; MC portfolio diff {diff_mc_exact:+.2e} "
+                        f"(|z| = {abs(z_mc_exact):.2f}, 3 SE)"
+                    ),
+                    detail_zh=(
+                        f"半解析分层之和；MC 组合差 {diff_mc_exact:+.2e}"
+                        f"（|z| = {abs(z_mc_exact):.2f}，3 SE）"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en="Monte Carlo vs semi-analytic agreement",
+                    name_zh="蒙特卡洛与半解析解一致性",
+                    passed=bool(
+                        abs(z_eq) <= 3.0
+                        and abs(z_mz) <= 3.0
+                        and abs(z_sn) <= 3.0
+                        and abs(z_pt) <= 3.0
+                    ),
+                    expected=float(sa_res["el_port"]),
+                    actual=float(mc_res["el_port"]),
+                    tolerance=f"3 SE ({3.0 * mc_res['se_port']:.4f})",
+                    detail_en=(
+                        f"portfolio shown; max tranche |z| = "
+                        f"{max(abs(z_eq), abs(z_mz), abs(z_sn)):.2f}"
+                    ),
+                    detail_zh=(
+                        f"显示组合层；各分层最大 |z| = "
+                        f"{max(abs(z_eq), abs(z_mz), abs(z_sn)):.2f}"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en=(
+                        "Convergence to independent-defaults value "
+                        "as correlation \u03c1 \u2192 0"
+                    ),
+                    name_zh="相关性 \u03c1 \u2192 0 时收敛至独立违约二项分布基准",
+                    passed=bool(
+                        err_r0_eq < 1e-12
+                        and err_r0_mz < 1e-12
+                        and err_r0_sn < 1e-12
+                        and all(
+                            err_v < max(0.05, 5.0 * rv)
+                            for rv, err_v in zip(rho_decay_grid, decay_eq_errs)
+                        )
+                        and decay_mono_ok
+                    ),
+                    expected=float(ind_eq),
+                    actual=float(sa_rho0["el_eq"]),
+                    tolerance=1e-12,
+                    detail_en=(
+                        f"equity at \u03c1=0; max tranche err "
+                        f"{max(err_r0_eq, err_r0_mz, err_r0_sn):.2e}, "
+                        f"decay errs {decay_eq_errs[0]:.2e} \u2192 {decay_eq_errs[-1]:.2e}"
+                    ),
+                    detail_zh=(
+                        f"\u03c1=0 股权层；各分层最大误差 "
+                        f"{max(err_r0_eq, err_r0_mz, err_r0_sn):.2e}，"
+                        f"衰减误差 {decay_eq_errs[0]:.2e} \u2192 {decay_eq_errs[-1]:.2e}"
+                    ),
+                ),
+                VerificationCheck(
+                    name_en=(
+                        "Correlation monotonicity "
+                        "(senior EL \u2191, equity EL \u2193)"
+                    ),
+                    name_zh="相关性单调性（优先层 EL 上升、股权层 EL 下降）",
+                    passed=bool(
+                        eq_strict_dec and sn_strict_inc and max_pt_dev < 1e-11
+                    ),
+                    expected="senior \u2191, equity \u2193",
+                    actual=(
+                        f"eq {eq_seq[0] * 100.0:.4f}% \u2192 {eq_seq[-1] * 100.0:.4f}%, "
+                        f"sn {sn_seq[0] * 100.0:.4f}% \u2192 {sn_seq[-1] * 100.0:.4f}%"
+                    ),
+                    tolerance="strict; portfolio dev < 1e-11",
+                    detail_en=f"max portfolio EL deviation {max_pt_dev:.2e}",
+                    detail_zh=f"组合 EL 最大偏离 {max_pt_dev:.2e}",
+                ),
+            ],
+            lang=lang,
+            show_heading=False,
+        )
 
 
 if __name__ == "__main__":

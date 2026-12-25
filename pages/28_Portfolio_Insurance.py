@@ -6,12 +6,20 @@ Run with: streamlit run app.py
 """
 
 import math
+import sys
+from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1427,6 +1435,10 @@ def main() -> None:
         st.subheader(t["t4_hdr"])
         st.write(t["t4_plain"])
 
+        # Round 4 uniform summary panel: slot reserved at the top of this tab,
+        # filled at the end once every detailed check below has been computed.
+        verification_panel_slot = st.empty()
+
         tol_disc = 0.002 * floor  # 0.2% discretization tolerance for continuous GBM CPPI
         tol_id = 1e-10
 
@@ -1553,6 +1565,69 @@ def main() -> None:
             fig_v2.tight_layout()
             st.pyplot(fig_v2)
             plt.close(fig_v2)
+
+        # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+        with verification_panel_slot.container():
+            render_verification_panel(
+                [
+                    VerificationCheck(
+                        name_en="CPPI terminal wealth \u2265 floor on GBM paths",
+                        name_zh="GBM \u8def\u5f84\u4e0b CPPI \u671f\u672b\u8d22\u5bcc\u4e0d\u4f4e\u4e8e\u4fdd\u672c\u5e95\u7ebf",
+                        passed=bool(chk1_ok),
+                        expected=f">= {floor:.2f}",
+                        actual=float(pure_min_w),
+                        tolerance=f"shortfall <= {tol_disc:.4f} (0.2% of floor)",
+                        detail_en=f"max shortfall {pure_max_sf:.2e} (min terminal wealth shown)",
+                        detail_zh=f"\u6700\u5927\u7f3a\u53e3 {pure_max_sf:.2e}\uff08\u663e\u793a\u671f\u672b\u8d22\u5bcc\u6700\u5c0f\u503c\uff09",
+                    ),
+                    VerificationCheck(
+                        name_en="Protective-put & OBPI payoff identities exact",
+                        name_zh="\u4fdd\u62a4\u6027\u770b\u8dcc\u4e0e OBPI \u5230\u671f\u6536\u76ca\u6052\u7b49\u5f0f\u7cbe\u786e\u6210\u7acb",
+                        passed=bool(chk2a_ok and chk2b_ok),
+                        expected=0.0,
+                        actual=float(max(unit_payoff_err, obpi_gbm["obpi_id_err"])),
+                        tolerance=tol_id,
+                        detail_en=(
+                            f"unit put err {unit_payoff_err:.2e}; OBPI identity err "
+                            f"{obpi_gbm['obpi_id_err']:.2e}, OBPI min W_T "
+                            f"{obpi_min_w:.4f} vs floor {floor:.2f}"
+                        ),
+                        detail_zh=(
+                            f"\u5355\u4f4d\u770b\u8dcc\u8bef\u5dee {unit_payoff_err:.2e}\uff1bOBPI \u6052\u7b49\u5f0f\u8bef\u5dee "
+                            f"{obpi_gbm['obpi_id_err']:.2e}\uff0cOBPI \u671f\u672b\u8d22\u5bcc\u6700\u5c0f\u503c "
+                            f"{obpi_min_w:.4f} vs \u5e95\u7ebf {floor:.2f}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="CPPI multiplier / cushion identity exact",
+                        name_zh="CPPI \u4e58\u6570\u4e0e\u7f13\u51b2\u57ab\u6052\u7b49\u5f0f\u7cbe\u786e\u6210\u7acb",
+                        passed=bool(chk3_ok),
+                        expected=0.0,
+                        actual=float(cppi_gbm_pure["max_mult_err"]),
+                        tolerance=tol_id,
+                        detail_en=f"max |E_t - {multiplier:.1f} * C_t| over all steps shown",
+                        detail_zh=f"\u663e\u793a\u5168\u90e8\u6b65\u9aa4 max |E_t - {multiplier:.1f} * C_t|",
+                    ),
+                    VerificationCheck(
+                        name_en="Insurance cost strictly increases with volatility",
+                        name_zh="\u4fdd\u9669\u6210\u672c\u968f\u6ce2\u52a8\u7387\u4e25\u683c\u9012\u589e",
+                        passed=bool(chk4_ok),
+                        expected="strictly increasing (unit put & OBPI)",
+                        actual=f"min step {min(min(d_unit), min(d_obpi)):+.2e}",
+                        tolerance="every step > 0",
+                        detail_en=(
+                            f"min unit-put step {min(d_unit):+.2e}; min OBPI step "
+                            f"{min(d_obpi):+.2e} over {len(d_unit)} vol steps"
+                        ),
+                        detail_zh=(
+                            f"\u5355\u4f4d\u770b\u8dcc\u6700\u5c0f\u6b65\u8fdb {min(d_unit):+.2e}\uff1bOBPI \u6700\u5c0f\u6b65\u8fdb "
+                            f"{min(d_obpi):+.2e}\uff08{len(d_unit)} \u4e2a\u6ce2\u52a8\u7387\u6b65\u9aa4\uff09"
+                        ),
+                    ),
+                ],
+                lang=lang,
+                show_heading=False,
+            )
 
     # -------------------------------------------------------------------------
     # TAB 5: Plain-Language Guide & Core Equations

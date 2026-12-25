@@ -6,12 +6,20 @@ Run with: streamlit run app.py
 """
 
 import math
+import sys
+from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1639,6 +1647,10 @@ def main() -> None:
         st.subheader(t["t4_hdr"])
         st.write(t["t4_plain"])
 
+        # Round 4 uniform summary panel: slot reserved at the top of this tab,
+        # filled at the end once every detailed check below has been computed.
+        verification_panel_slot = st.empty()
+
         if verif["used_canon_sig"]:
             st.info(
                 t["ver_canon_note"].format(
@@ -1800,6 +1812,87 @@ def main() -> None:
                 sig_tbl,
             )
         )
+
+        # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+        with verification_panel_slot.container():
+            render_verification_panel(
+                [
+                    VerificationCheck(
+                        name_en="Real option value \u2265 static NPV",
+                        name_zh="\u5b9e\u7269\u671f\u6743\u4ef7\u503c\u4e0d\u4f4e\u4e8e\u9759\u6001\u51c0\u73b0\u503c\uff08NPV\uff09",
+                        passed=bool(chk1a_ok and chk1b_ok),
+                        expected=f">= {verif['static_npv']:.4f}",
+                        actual=float(verif["def_val"]),
+                        tolerance="margin >= 0 (1e-10)",
+                        detail_en=(
+                            f"deferral vs max(NPV, 0) = {verif['static_rule']:.4f}; "
+                            f"flexible NPV {verif['flex_npv']:+.4f} vs static "
+                            f"{verif['static_npv']:+.4f}"
+                        ),
+                        detail_zh=(
+                            f"\u5ef6\u8fdf\u671f\u6743 vs max(NPV, 0) = {verif['static_rule']:.4f}\uff1b"
+                            f"\u7075\u6d3b\u6027 NPV {verif['flex_npv']:+.4f} vs \u9759\u6001 "
+                            f"{verif['static_npv']:+.4f}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Deferral value \u2192 static NPV as \u03c3 \u2192 0",
+                        name_zh="\u6ce2\u52a8\u7387\u8d8b\u96f6\u65f6\u5ef6\u8fdf\u671f\u6743\u4ef7\u503c\u6536\u655b\u81f3\u9759\u6001 NPV",
+                        passed=bool(chk2_ok),
+                        expected=float(last_sig["npv_ref"]),
+                        actual=float(last_sig["opt_val"]),
+                        tolerance=tol_sig,
+                        detail_en=(
+                            f"abs err {last_sig['abs_err']:.2e} at "
+                            f"\u03c3 = {last_sig['sigma']:.0e}; immediate exercise "
+                            f"{'optimal' if last_sig['exercise_now'] else 'not optimal'}"
+                        ),
+                        detail_zh=(
+                            f"\u03c3 = {last_sig['sigma']:.0e} \u65f6\u7edd\u5bf9\u8bef\u5dee "
+                            f"{last_sig['abs_err']:.2e}\uff1b\u7acb\u5373\u6295\u8d44"
+                            f"{'最优' if last_sig['exercise_now'] else '非最优'}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Finite-horizon investment trigger above break-even (I)",
+                        name_zh="\u6709\u9650\u671f\u9650\u6295\u8d44\u4e34\u754c\u503c\u9ad8\u4e8e\u76c8\u4e8f\u5e73\u8861\u70b9\uff08I\uff09",
+                        passed=bool(chk3_ok),
+                        expected=f"> {capex:.2f}",
+                        actual=fmt_trigger(verif["trig_0"]),
+                        tolerance="trigger multiple > 1.0",
+                        detail_en=(
+                            f"margin {trig_margin}; perpetual Dixit\u2013Pindyck "
+                            f"trigger {fmt_trigger(dp_trig)}"
+                        ),
+                        detail_zh=(
+                            f"\u4f59\u91cf {trig_margin}\uff1b\u6c38\u7eed Dixit\u2013Pindyck "
+                            f"\u4e34\u754c\u503c {fmt_trigger(dp_trig)}"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Binomial lattice convergence as steps N increase",
+                        name_zh="\u4e8c\u53c9\u6811\u6b65\u6570 N \u589e\u52a0\u65f6\u4f30\u503c\u6536\u655b",
+                        passed=bool(chk4a_ok and chk4b_ok),
+                        expected=float(verif["ref_def"]),
+                        actual=float(c_rows[-1]["def_val"]),
+                        tolerance=tol_conv,
+                        detail_en=(
+                            f"deferral err N25 {c_rows[0]['def_err']:.2e} \u2192 "
+                            f"N400 {c_rows[-1]['def_err']:.2e}; expand/abandon err "
+                            f"N25 {c_rows[0]['flx_err']:.2e} \u2192 "
+                            f"N400 {c_rows[-1]['flx_err']:.2e} (vs N=1000)"
+                        ),
+                        detail_zh=(
+                            f"\u5ef6\u8fdf\u8bef\u5dee N25 {c_rows[0]['def_err']:.2e} \u2192 "
+                            f"N400 {c_rows[-1]['def_err']:.2e}\uff1b\u6269\u5f20/\u653e\u5f03\u8bef\u5dee "
+                            f"N25 {c_rows[0]['flx_err']:.2e} \u2192 "
+                            f"N400 {c_rows[-1]['flx_err']:.2e}\uff08\u5bf9\u7167 N=1000\uff09"
+                        ),
+                    ),
+                ],
+                lang=lang,
+                show_heading=False,
+            )
 
     # -------------------------------------------------------------------------
     # TAB 5: Plain-Language Guide & Core Equations

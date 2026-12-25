@@ -5,12 +5,20 @@ Run with: streamlit run app.py
 """
 
 import math
+import sys
+from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from mc_lab.lab_chrome import VerificationCheck, render_verification_panel  # noqa: E402
 
 
 # =============================================================================
@@ -1497,6 +1505,10 @@ def main() -> None:
         st.subheader(t["verify_title"])
         st.write(t["verify_plain"])
 
+        # Round 4 uniform summary panel: slot reserved at the top of this tab,
+        # filled at the end once every detailed check below has been computed.
+        verification_panel_slot = st.empty()
+
         # Check 1: Flat-vol replication vs BS sigma^2
         flat_ref = atm_vol * atm_vol
         flat_comp = verif["flat_rep"]["k_var"]
@@ -1644,6 +1656,64 @@ def main() -> None:
             fig_v2.tight_layout()
             st.pyplot(fig_v2)
             plt.close(fig_v2)
+
+
+        # --- Round 4 uniform summary panel (rendered in the slot at the top) ---
+        with verification_panel_slot.container():
+            render_verification_panel(
+                [
+                    VerificationCheck(
+                        name_en="Flat-vol log-contract replication strike = \u03c3\u00b2",
+                        name_zh="平波动率对数合约复制行权方差等于 \u03c3\u00b2",
+                        passed=bool(chk1_pass),
+                        expected=float(flat_ref),
+                        actual=float(flat_comp),
+                        tolerance=float(flat_tol),
+                        detail_en=f"abs err {flat_err:.2e} ({flat_rel_bps:.3f} bps in vol)",
+                        detail_zh=f"绝对误差 {flat_err:.2e}（波动率 {flat_rel_bps:.3f} bps）",
+                    ),
+                    VerificationCheck(
+                        name_en="MC realized variance matches fair strike",
+                        name_zh="蒙特卡洛已实现方差匹配公平方差行权价",
+                        passed=bool(chk2_pass and chk3_pass),
+                        expected=float(bs_mc["analytic_kvar"]),
+                        actual=float(bs_mc["mc_kvar"]),
+                        tolerance=f"{z_tol} SE ({z_tol * bs_mc['mc_se']:.2e})",
+                        detail_en=(
+                            f"BS shown (z = {bs_z:.2f}); Heston MC "
+                            f"{heston_mc['mc_kvar']:.6f} vs {heston_mc['analytic_kvar']:.6f} "
+                            f"(z = {he_z:.2f})"
+                        ),
+                        detail_zh=(
+                            f"显示 BS（z = {bs_z:.2f}）；Heston MC "
+                            f"{heston_mc['mc_kvar']:.6f} vs {heston_mc['analytic_kvar']:.6f}"
+                            f"（z = {he_z:.2f}）"
+                        ),
+                    ),
+                    VerificationCheck(
+                        name_en="Smile convexity raises fair variance strike",
+                        name_zh="波动率微笑凸性抬升公平方差行权价",
+                        passed=bool(chk4_pass),
+                        expected=f"> {ladder_vals[0]:.6f}",
+                        actual=float(ladder_vals[-1]),
+                        tolerance="every step > 0",
+                        detail_en=f"min ladder step {min_step:+.2e} over {len(step_deltas)} steps",
+                        detail_zh=f"{len(step_deltas)} 步中最小步长 {min_step:+.2e}",
+                    ),
+                    VerificationCheck(
+                        name_en="Jensen's inequality (Heston K_vol \u2264 \u221aK_var)",
+                        name_zh="琴生不等式检验（Heston K_vol \u2264 \u221aK_var）",
+                        passed=bool(chk5_pass),
+                        expected=f"<= {heston_mc['mc_kvol_eq']:.6f}",
+                        actual=float(heston_mc["mc_kvol"]),
+                        tolerance="diff <= 0",
+                        detail_en=f"K_vol - sqrt(K_var) = {jensen_diff * 10000.0:+.2f} bps",
+                        detail_zh=f"K_vol - sqrt(K_var) = {jensen_diff * 10000.0:+.2f} bps",
+                    ),
+                ],
+                lang=lang,
+                show_heading=False,
+            )
 
     # -------------------------------------------------------------------------
     # TAB 5: Plain-Language Guide & Formulas
