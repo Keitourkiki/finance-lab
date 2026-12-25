@@ -24,7 +24,12 @@ jobs:
           pip install "${{ matrix.streamlit-spec }}"
       - name: Lint
         run: ruff check mc_lab tests app.py pages
-      - name: Fast unit & integration suite
+      # Three distinct OS processes: Streamlit 1.50's PagesManager caches
+      # page state process-wide, so single-page AppTest and multipage
+      # revisit suites must not share a pytest process (R6).
+      - name: 1. Fast pure unit & integration tests (no Streamlit)
         run: python -m pytest -m "not apptest and not revisit" tests/
-      - name: Full suite (incl. AppTest & revisit)
-        run: python -m pytest tests/
+      - name: 2. Single-page AppTest suite (isolated process)
+        run: python -m pytest -m "apptest and not revisit" tests/
+      - name: 3. Multipage revisit suite (isolated process)
+        run: python -m pytest -m "revisit" tests/
