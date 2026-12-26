@@ -64,14 +64,6 @@ def _find_language_radio(at):
     return None
 
 
-def _select_zh_on_page(at) -> str:
-    radio = _find_language_radio(at)
-    assert radio is not None, "Language toggle radio not found on page"
-    zh_opt = next(opt for opt in radio.options if "中文" in str(opt))
-    radio.set_value(zh_opt).run(timeout=45)
-    return str(zh_opt)
-
-
 def _assert_single_lab_revisit(lab: lab_chrome.LabMeta) -> None:
     """Run ``home -> lab -> home -> lab`` in a shared session and assert state invariance."""
     page_path = PAGES_DIR / lab.filename
@@ -120,8 +112,13 @@ if pytest is not None:
 
         at = AppTest.from_file(str(APP_PATH)).run(timeout=45)
         assert len(at.exception) == 0
-        _select_zh_on_page(at)
+        # Streamlit 1.50 expects the underlying option in set_value.
+        # The localized label is only the result of the home format_func.
+        home_language = at.radio(key="flab::w::home::lang")
+        assert "中文" in home_language.options
+        home_language.set_value("zh").run(timeout=45)
         assert len(at.exception) == 0
+        assert at.radio(key="flab::w::home::lang").value == "zh"
 
         at.switch_page(str(page_01)).run(timeout=45)
         assert len(at.exception) == 0
