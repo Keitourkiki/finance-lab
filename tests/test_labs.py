@@ -142,10 +142,20 @@ def test_iv_lab_iteration_warning_in_both_languages():
     assert not at.exception
     assert any("in 10 steps" in w.value for w in at.warning)
     assert any("Iteration limit reached" in m.value for m in at.markdown)
+    # Edit a slider and change language together. Streamlit 1.50 can
+    # otherwise discard both the live edit and the default tolerance.
+    at.slider(key="inp_nr_guess_pct").set_value(37.0)
     at.radio(key="lang").set_value("zh").run(timeout=45)
     assert not at.exception
     assert any("10 次迭代" in w.value for w in at.warning)
     assert any("达到迭代上限" in m.value for m in at.markdown)
+    assert at.slider(key="inp_nr_guess_pct").value == 37.0
+    assert at.select_slider(key="inp_tol_exp").value == -8
+    at.radio(key="lang").set_value("en").run(timeout=45)
+    assert not at.exception
+    assert at.slider(key="inp_nr_guess_pct").value == 37.0
+    assert at.select_slider(key="inp_tol_exp").value == -8
+
 
 # --- Binomial tree lab --------------------------------------------------------
 
