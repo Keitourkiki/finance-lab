@@ -658,6 +658,26 @@ def test_cap_floor_parity(caps):
     assert cal["flat_vol"] == pytest.approx(0.20, abs=1e-6) if "flat_vol" in cal else cal["vol"] == pytest.approx(0.20, abs=1e-6)
 
 
+@pytest.mark.apptest
+@pytest.mark.parametrize(("filename", "key", "selection"), [
+    ("30_CDS_Hazard_Rate.py", "flab::w::lab30::side", "side_sell"),
+    ("31_Interest_Rate_Caps.py", "flab::w::lab31::target_source", "cal_mode_custom"),
+])
+def test_translated_contract_choices_survive_language_switch(filename, key, selection):
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(PAGES / filename)).run(timeout=45)
+    at.radio(key=key).set_value(selection)
+    if filename.startswith("31"):
+        at.selectbox(key="flab::w::lab31::freq").set_value(2)
+    lang_key = key.rsplit("::", 1)[0] + "::lang"
+    at.radio(key=lang_key).set_value("中文").run(timeout=45)
+    assert not at.exception
+    assert at.radio(key=key).value == selection
+    if filename.startswith("31"):
+        assert at.selectbox(key="flab::w::lab31::freq").value == 2
+
+
 # --- Factor attribution lab ---------------------------------------------------
 
 @pytest.fixture(scope="module")

@@ -32,7 +32,7 @@ PERSISTED_PARAMS = {
     'flab::w::lab31::b2_pct': 1.5,
     'flab::w::lab31::lam': 2.0,
     'flab::w::lab31::maturity': 5.0,
-    'flab::w::lab31::freq_label': NO_DEFAULT,
+    'flab::w::lab31::freq': NO_DEFAULT,
     'flab::w::lab31::strike_pct': 4.25,
     'flab::w::lab31::notional_m': 10.0,
     'flab::w::lab31::vol_a': 0.02,
@@ -40,7 +40,7 @@ PERSISTED_PARAMS = {
     'flab::w::lab31::vol_c': 0.65,
     'flab::w::lab31::vol_d': 0.14,
     'flab::w::lab31::flat_vol_pct': 20.0,
-    'flab::w::lab31::cal_mode': NO_DEFAULT,
+    'flab::w::lab31::target_source': NO_DEFAULT,
     'flab::w::lab31::mc_paths': 6000,
     'flab::w::lab31::seed': 42,
 }
@@ -1085,8 +1085,11 @@ def main() -> None:
     # Sidebar: Cap / Floor Contract
     st.sidebar.markdown(f"### {t['sb_cap_hdr']}")
     maturity = st.sidebar.slider(t["inp_mat"], min_value=1.0, max_value=10.0, step=0.5, key="flab::w::lab31::maturity")
-    freq_label = st.sidebar.selectbox(t["inp_freq"], options=[t["freq_q"], t["freq_s"]], index=0, key="flab::w::lab31::freq_label")
-    freq = 4 if freq_label == t["freq_q"] else 2
+    freq = st.sidebar.selectbox(
+        t["inp_freq"], options=[4, 2],
+        format_func=lambda f: t["freq_q"] if f == 4 else t["freq_s"],
+        key="flab::w::lab31::freq",
+    )
     strike_pct = st.sidebar.slider(t["inp_strike"], min_value=0.50, max_value=10.00, step=0.25, key="flab::w::lab31::strike_pct")
     notional_m = st.sidebar.number_input(
         t["inp_notional"], min_value=1.0, max_value=500.0, step=1.0, key="flab::w::lab31::notional_m"
@@ -1113,7 +1116,8 @@ def main() -> None:
     vol_d = st.sidebar.slider(t["inp_vol_d"], min_value=0.05, max_value=0.40, step=0.01, key="flab::w::lab31::vol_d")
     flat_vol_pct = st.sidebar.slider(t["inp_flat_vol"], min_value=5.0, max_value=80.0, step=1.0, key="flab::w::lab31::flat_vol_pct")
     cal_mode = st.sidebar.radio(
-        t["inp_cal_mode"], options=[t["cal_mode_hump"], t["cal_mode_custom"]], help=t["help_cal"], key="flab::w::lab31::cal_mode"
+        t["inp_cal_mode"], options=["cal_mode_hump", "cal_mode_custom"],
+        format_func=t.__getitem__, help=t["help_cal"], key="flab::w::lab31::target_source",
     )
 
     # Default custom target price near the humped cap price
@@ -1131,7 +1135,7 @@ def main() -> None:
         max_value=500000000.0,
         value=float(max(1.0, default_custom_px)),
         step=5000.0,
-        disabled=(cal_mode == t["cal_mode_hump"]), key="flab::w::lab31::custom_px_dlr",
+        disabled=(cal_mode == "cal_mode_hump"), key="flab::w::lab31::custom_px_dlr",
     )
 
     # Sidebar: Forward-Measure MC Cross-Check
@@ -1169,7 +1173,7 @@ def main() -> None:
     res_flat = black_caplets_unit(t_reset, annuities, forwards, strike, flat_vol)
 
     # Calibration target
-    if cal_mode == t["cal_mode_hump"]:
+    if cal_mode == "cal_mode_hump":
         target_cap_unit = res_hump["cap_unit"]
     else:
         target_cap_unit = custom_px_dlr / notional
@@ -1594,7 +1598,7 @@ def main() -> None:
             plt.close(fig_cv)
 
         # Caplet-by-caplet difference: Humped Vol vs Equivalent Calibrated Flat Vol
-        if cal_mode == t["cal_mode_hump"]:
+        if cal_mode == "cal_mode_hump":
             fig_df, ax_df = plt.subplots(figsize=(9.5, 3.2))
             diffs_dlr = notional * (res_hump["caplets"] - cal_res["caplets_flat"])
             bar_cols = ["#1f77b4" if v >= 0.0 else "#d62728" for v in diffs_dlr]
