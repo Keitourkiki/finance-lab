@@ -39,6 +39,7 @@ from typing import Any
 import numpy as np
 
 from mc_lab import stats_helpers
+from mc_lab.validation import validate_positive, validate_positive_int
 
 CANONICAL_REPO_SLUG = "finance-lab"
 FEEDBACK_CSV_COLUMNS: tuple[str, ...] = (
@@ -482,10 +483,19 @@ def solve_implied_volatility(
     dividend_yield: float = 0.0,
     *,
     tol: float = 1e-8,
+    max_iter: int = 140,
     initial_hi: float = 5.0,
     max_vol: float = 100.0,
 ) -> ImpliedVolResult:
-    """Invert Black–Scholes price with dynamic upper-bracket expansion & residual check (R4)."""
+    """Invert Black–Scholes with absolute price tolerance and a bisection budget.
+
+    Bracket expansion is separate from the counted bisections. Only a
+    repricing error at or below tol constitutes convergence.
+    """
+    tol = validate_positive(tol, "tol")
+    max_iter = validate_positive_int(max_iter, "max_iter")
+    max_vol = validate_positive(max_vol, "max_vol")
+    initial_hi = validate_positive(initial_hi, "initial_hi")
     p_target = float(target_price)
     if not math.isfinite(p_target):
         raise ValueError(f"target_price must be a finite number (got {target_price!r}).")
@@ -496,12 +506,12 @@ def solve_implied_volatility(
             f"Quote {p_target:.6g} violates no-arbitrage bounds ({lower:.6f}, {upper:.6f})."
         )
 
-    lo = 1e-8
-    hi = max(float(initial_hi), 1.0)
+    lo = 0.0
+    hi = min(initial_hi, max_vol)
     p_hi = stats_helpers.bs_price(spot, strike, maturity, rate, hi, option_type, dividend_yield)
     while p_hi < p_target and hi < max_vol:
         lo = hi
-        hi = min(hi * 2.0, float(max_vol))
+        hi = min(hi * 2.0, max_vol)
         p_hi = stats_helpers.bs_price(spot, strike, maturity, rate, hi, option_type, dividend_yield)
 
     if p_hi < p_target:
@@ -511,33 +521,27 @@ def solve_implied_volatility(
         )
 
     upper_used = hi
-    iters = 0
-    mid = 0.5 * (lo + hi)
-    p_mid = stats_helpers.bs_price(spot, strike, maturity, rate, mid, option_type, dividend_yield)
+    if p_hi == p_target:
+        return ImpliedVolResult(hi, p_hi, 0.0, upper_used, 0)
 
-    for _step in range(1, 141):
-        iters = _step
-        mid = 0.5 * (lo + hi)
+    for step in range(1, max_iter + 1):
+        mid = lo + 0.5 * (hi - lo)
+        if mid == lo or mid == hi:
+            raise ValueError(
+                f"IV solver reached floating-point precision before meeting tol={tol:g}."
+            )
         p_mid = stats_helpers.bs_price(spot, strike, maturity, rate, mid, option_type, dividend_yield)
-        if abs(p_mid - p_target) <= tol or (hi - lo) <= 1e-12:
-            break
+        residual = abs(p_mid - p_target)
+        if residual <= tol:
+            return ImpliedVolResult(mid, p_mid, residual, upper_used, step)
         if p_mid < p_target:
             lo = mid
         else:
             hi = mid
 
-    residual = abs(p_mid - p_target)
-    if residual > max(tol * 100.0, 1e-5):
-        raise ValueError(
-            f"IV solver failed residual verification: |BS({mid:.6f}) - {p_target:.6f}| = {residual:.2e}."
-        )
-
-    return ImpliedVolResult(
-        iv=mid,
-        repriced=p_mid,
-        residual=residual,
-        upper_bracket_used=upper_used,
-        iterations=iters,
+    raise ValueError(
+        f"IV solver did not converge at the bisection limit of {max_iter} "
+        f"(price residual {residual:.3g}, tol={tol:g})."
     )
 
 

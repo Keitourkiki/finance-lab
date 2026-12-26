@@ -120,6 +120,43 @@ def test_iv_recovery(ivlab):
     assert ivlab.solve_iv_bisection(put_price, 90, 110, 0.5, 0.03, "put")["iv"] == pytest.approx(0.35, abs=1e-6)
 
 
+@pytest.mark.parametrize("spot", [100, 10000])
+def test_iv_lab_checks_price_tolerance_and_reports_last_evaluation(ivlab, spot):
+    price = 10.4506 * spot / 100
+    for solve in (ivlab.solve_iv_bisection, ivlab.solve_iv_newton):
+        result = solve(price, spot, spot, 1, 0.05, tol=1e-8)
+        assert result["converged"]
+        assert result["round_trip_error"] <= 1e-8
+        assert result["iv"] == result["history"][-1]["sigma"]
+        failed = solve(price, spot, spot, 1, 0.05, max_iter=1)
+        assert failed["status"] == "max_iter_reached"
+        assert not failed["converged"] and failed["iv"] is None
+
+
+@pytest.mark.apptest
+def test_iv_lab_iteration_warning_in_both_languages():
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(PAGES / "5_Implied_Volatility.py")).run(timeout=45)
+    at.number_input(key="inp_max_iter").set_value(10).run(timeout=45)
+    assert not at.exception
+    assert any("in 10 steps" in w.value for w in at.warning)
+    assert any("Iteration limit reached" in m.value for m in at.markdown)
+    # Edit a slider and change language together. Streamlit 1.50 can
+    # otherwise discard both the live edit and the default tolerance.
+    at.slider(key="inp_nr_guess_pct").set_value(37.0)
+    at.radio(key="lang").set_value("zh").run(timeout=45)
+    assert not at.exception
+    assert any("10 次迭代" in w.value for w in at.warning)
+    assert any("达到迭代上限" in m.value for m in at.markdown)
+    assert at.slider(key="inp_nr_guess_pct").value == 37.0
+    assert at.select_slider(key="inp_tol_exp").value == -8
+    at.radio(key="lang").set_value("en").run(timeout=45)
+    assert not at.exception
+    assert at.slider(key="inp_nr_guess_pct").value == 37.0
+    assert at.select_slider(key="inp_tol_exp").value == -8
+
+
 # --- Binomial tree lab --------------------------------------------------------
 
 @pytest.fixture(scope="module")
@@ -619,6 +656,26 @@ def test_cap_floor_parity(caps):
     assert out["parity_err_unit"] < 1e-12
     cal = caps.calibrate_flat_cap_vol(sch["t_reset"], sch["annuities"], sch["forwards"], 0.04, out["cap_unit"])
     assert cal["flat_vol"] == pytest.approx(0.20, abs=1e-6) if "flat_vol" in cal else cal["vol"] == pytest.approx(0.20, abs=1e-6)
+
+
+@pytest.mark.apptest
+@pytest.mark.parametrize(("filename", "key", "selection"), [
+    ("30_CDS_Hazard_Rate.py", "flab::w::lab30::side", "side_sell"),
+    ("31_Interest_Rate_Caps.py", "flab::w::lab31::target_source", "cal_mode_custom"),
+])
+def test_translated_contract_choices_survive_language_switch(filename, key, selection):
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(PAGES / filename)).run(timeout=45)
+    at.radio(key=key).set_value(selection)
+    if filename.startswith("31"):
+        at.selectbox(key="flab::w::lab31::freq").set_value(2)
+    lang_key = key.rsplit("::", 1)[0] + "::lang"
+    at.radio(key=lang_key).set_value("中文").run(timeout=45)
+    assert not at.exception
+    assert at.radio(key=key).value == selection
+    if filename.startswith("31"):
+        assert at.selectbox(key="flab::w::lab31::freq").value == 2
 
 
 # --- Factor attribution lab ---------------------------------------------------

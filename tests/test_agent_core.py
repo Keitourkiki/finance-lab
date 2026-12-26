@@ -139,3 +139,14 @@ def test_session_store_isolation_and_reset():
 
     reply, next_state = price_with_state("重置", prev=store.get("user_a"))
     assert next_state is None and "已清空" in reply
+
+
+def test_local_and_hosted_iv_reprice_small_quotes():
+    from mc_lab.agent import core, hosted
+
+    for engine in (core, hosted):
+        params = engine.OptionParams(rate=0)
+        result = engine.solve_implied_volatility(params, 1e-8)
+        assert result is not None
+        assert 0 < result.iv < 1e-8
+        assert abs(result.repriced - 1e-8) <= 1e-10

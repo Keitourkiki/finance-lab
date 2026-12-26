@@ -136,3 +136,36 @@ def test_python_dash_m_entrypoint_runs():
     )
     assert proc.returncode == 0, proc.stderr
     assert [p["id"] for p in json.loads(proc.stdout)][0] == "atm_benchmark"
+
+
+def test_iv_enforces_bisection_budget_and_reports_actual_iterations(capsys):
+    args = ["iv", "--spot", "100", "--strike", "100", "--maturity", "1",
+            "--price", "10.4506", "--tol", "1e-12", "--json"]
+    code, out, err = run([*args, "--max-iter", "1"], capsys)
+    assert code == 2 and not out
+    assert len(err.splitlines()) == 1 and "did not converge" in err
+
+    code, out, err = run(args, capsys)
+    assert code == 0 and not err
+    result = json.loads(out)
+    steps = result["iterations"]
+    assert 1 < steps <= result["inputs"]["max_iter"]
+    assert result["residual"] <= 1e-12
+    assert result["residual"] == abs(result["repriced_price"] - 10.4506)
+    assert run([*args, "--max-iter", str(steps)], capsys)[0] == 0
+    assert run([*args, "--max-iter", str(steps - 1)], capsys)[0] == 2
+
+
+def test_iv_json_keeps_small_positive_volatility_and_reprices(capsys):
+    from mc_lab.stats_helpers import bs_price
+
+    code, out, err = run(
+        ["iv", "--spot", "100", "--strike", "100", "--maturity", "1", "--rate", "0",
+         "--price", "1e-8", "--tol", "1e-12", "--json"], capsys
+    )
+    assert code == 0 and not err
+    result = json.loads(out)
+    sigma = result["implied_volatility"]
+    assert 0 < sigma < 1e-8
+    assert result["implied_volatility_pct"] == sigma * 100
+    assert abs(bs_price(100, 100, 1, 0, sigma) - 1e-8) <= 1e-12

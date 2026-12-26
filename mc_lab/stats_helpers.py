@@ -269,10 +269,12 @@ def bs_price(
         fwd_diff = s * disc_q - k * disc_r
         return max(fwd_diff, 0.0) if opt == "call" else max(-fwd_diff, 0.0)
 
+    # Phi(x) = SF(-x). Direct erfc evaluation retains both probabilities
+    # when erf would round to -1 for a deeply out-of-the-money option.
     d1, d2 = bs_d1_d2(s, k, t, r, vol, q)
     if opt == "call":
-        return s * disc_q * norm_cdf(d1) - k * disc_r * norm_cdf(d2)
-    return k * disc_r * norm_cdf(-d2) - s * disc_q * norm_cdf(-d1)
+        return s * disc_q * norm_sf(-d1) - k * disc_r * norm_sf(-d2)
+    return k * disc_r * norm_sf(d2) - s * disc_q * norm_sf(d1)
 
 
 def bs_call_price(
@@ -331,23 +333,23 @@ def bs_greeks(
     d1, d2 = bs_d1_d2(s, k, t, r, vol, q)
 
     pdf_d1 = norm_pdf(d1)
-    cdf_d1 = norm_cdf(d1)
-    cdf_d2 = norm_cdf(d2)
 
     gamma = disc_q * pdf_d1 / (s * vol * sqrt_t)
     vega = s * disc_q * pdf_d1 * sqrt_t
     common_theta = -(s * disc_q * pdf_d1 * vol) / (2.0 * sqrt_t)
 
     if opt == "call":
+        cdf_d1 = norm_sf(-d1)
+        cdf_d2 = norm_sf(-d2)
         price = s * disc_q * cdf_d1 - k * disc_r * cdf_d2
         delta = disc_q * cdf_d1
         theta = common_theta - r * k * disc_r * cdf_d2 + q * s * disc_q * cdf_d1
         rho = k * t * disc_r * cdf_d2
     else:
-        cdf_neg_d1 = norm_cdf(-d1)
-        cdf_neg_d2 = norm_cdf(-d2)
+        cdf_neg_d1 = norm_sf(d1)
+        cdf_neg_d2 = norm_sf(d2)
         price = k * disc_r * cdf_neg_d2 - s * disc_q * cdf_neg_d1
-        delta = disc_q * (cdf_d1 - 1.0)
+        delta = -disc_q * cdf_neg_d1
         theta = common_theta + r * k * disc_r * cdf_neg_d2 - q * s * disc_q * cdf_neg_d1
         rho = -k * t * disc_r * cdf_neg_d2
 

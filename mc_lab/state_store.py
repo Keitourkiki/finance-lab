@@ -531,8 +531,9 @@ def run_with_state_persistence(
     Pre-render (arrival only): allowlisted keys are restored from the saved
     snapshot ``flab::saved::<ns>::__snapshot__`` -- or seeded with their
     declared default / dropped so page init applies -- overwriting any
-    same-named foreign keys left by other labs.  On a live rerun of the same
-    page nothing is touched, so the user's just-made edit wins.
+    same-named foreign keys left by other labs. On a language change, rebind
+    the current values before rendering translated widgets. Live edits take
+    precedence over the snapshot on all same-page reruns.
 
     Post-render: every allowlisted key present in session state is copied
     into the snapshot (surviving Streamlit's page-switch widget GC), and
@@ -566,7 +567,8 @@ def run_with_state_persistence(
         if style_hint is NO_DEFAULT:
             style_hint = None
     live_wins = session_state.get(ACTIVE_NS_KEY) == namespace
-    prepare_page_language(
+    previous_lang = session_state.get(LANG_STATE_KEY)
+    _, current_lang = prepare_page_language(
         session_state,
         namespace,
         query_params=query_params,
@@ -580,7 +582,14 @@ def run_with_state_persistence(
     if not isinstance(snapshot, dict):
         snapshot = {}
 
-    if not live_wins:
+    if live_wins and previous_lang != current_lang and defaults is not None:
+        # Streamlit 1.50 treats a translated slider label as a new widget,
+        # even with an explicit key. Copy the live value into session state
+        # before registration so it survives the widget ID change.
+        for key in snapshot:
+            if key in session_state and _matches_allowlist(key, defaults):
+                session_state[key] = _deepcopy(session_state[key])
+    elif not live_wins:
         if defaults is None:
             for key, value in snapshot.items():
                 if key not in ("lang", "lang_choice", w_lang_key) and not isinstance(

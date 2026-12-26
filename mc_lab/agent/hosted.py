@@ -23,7 +23,7 @@ from uuid import uuid4
 
 
 def _norm_cdf(x: float) -> float:
-    return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
+    return 0.5 * math.erfc(-x / math.sqrt(2.0))
 
 
 def _norm_pdf(x: float) -> float:
@@ -113,7 +113,7 @@ def black_scholes(p: OptionParams) -> dict:
         theta = (theta_common - r * k * disc * _norm_cdf(d2)) / 365.0
         rho = k * t * disc * _norm_cdf(d2) / 100.0
     else:
-        price, delta = put, _norm_cdf(d1) - 1.0
+        price, delta = put, -_norm_cdf(-d1)
         theta = (theta_common + r * k * disc * _norm_cdf(-d2)) / 365.0
         rho = -k * t * disc * _norm_cdf(-d2) / 100.0
     parity_gap = (call - put) - (s - k * disc)
@@ -200,8 +200,7 @@ def solve_implied_volatility(
     The upper bracket doubles from 500% up to ``max_vol = 100.0`` instead of
     silently capping at 500% (S=K=100, T=1/365, r=0, price=12 -> 576.85%).
     Returns ``None`` when the quote breaks no-arbitrage bounds, is
-    non-finite, exceeds ``max_vol``, or fails the mandatory residual check
-    ``abs(BS(iv) - market_price) <= max(tol * 100, 1e-5)`` with tol=1e-8.
+    non-finite, exceeds ``max_vol``, or cannot be repriced within 1e-10.
     Mirrors ``mc_lab.review_helpers.solve_implied_volatility``; duplicated
     here so the hosted agent stays single-file / standard-library only.
     """
@@ -228,7 +227,7 @@ def solve_implied_volatility(
         probe.vol = vol
         return black_scholes(probe)["price"]
 
-    lo, hi = 1e-8, 5.0
+    lo, hi = 0.0, 5.0
     p_hi = price_at(hi)
     while p_hi < market_price and hi < 100.0:
         lo = hi
@@ -238,30 +237,19 @@ def solve_implied_volatility(
         return None
 
     upper_used = hi
-    mid = 0.5 * (lo + hi)
-    p_mid = price_at(mid)
-    iterations = 0
-    for _iteration in range(1, 201):
-        iterations = _iteration
+    for step in range(1, 201):
         mid = 0.5 * (lo + hi)
+        if mid == lo or mid == hi:
+            return None
         p_mid = price_at(mid)
-        if abs(p_mid - market_price) <= 1e-10 or (hi - lo) <= 1e-13:
-            break
+        residual = abs(p_mid - market_price)
+        if residual <= 1e-10:
+            return ImpliedVolResult(mid, p_mid, residual, upper_used, step)
         if p_mid < market_price:
             lo = mid
         else:
             hi = mid
-
-    residual = abs(p_mid - market_price)
-    if residual > max(1e-8 * 100.0, 1e-5):
-        return None
-    return ImpliedVolResult(
-        iv=mid,
-        repriced=p_mid,
-        residual=residual,
-        upper_bracket_used=upper_used,
-        iterations=iterations,
-    )
+    return None
 
 
 def implied_vol(p: OptionParams, market_price: float) -> float | None:

@@ -37,7 +37,7 @@ PERSISTED_PARAMS = {
     'flab::w::lab30::trade_t': 5.0,
     'flab::w::lab30::coupon_bps': 100.0,
     'flab::w::lab30::notional_m': 10.0,
-    'flab::w::lab30::side_choice': NO_DEFAULT,
+    'flab::w::lab30::side': NO_DEFAULT,
     'flab::w::lab30::n_paths': 10000,
     'flab::w::lab30::seed': 42,
 }
@@ -1123,8 +1123,12 @@ def main() -> None:
     notional_m = st.sidebar.number_input(
         t["inp_notional"], min_value=1.0, max_value=500.0, step=1.0, key="flab::w::lab30::notional_m"
     )
-    side_choice = st.sidebar.radio(t["inp_side"], options=[t["side_buy"], t["side_sell"]], key="flab::w::lab30::side_choice")
-    is_buyer = side_choice == t["side_buy"]
+    side = st.sidebar.radio(
+        t["inp_side"], options=["side_buy", "side_sell"],
+        format_func=t.__getitem__, key="flab::w::lab30::side",
+    )
+    is_buyer = side == "side_buy"
+    side_choice = t[side]
 
     # Sidebar: Simulation
     st.sidebar.markdown(f"### {t['sb_sim_hdr']}")
